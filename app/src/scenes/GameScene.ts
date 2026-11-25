@@ -4,7 +4,8 @@ import { SceneKeys, TextureKeys } from '../config/keys';
 import { DifficultyParams, getDifficulty } from '../logic/difficulty';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
-import { getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
+import { getWeaponSpec, nextPowerLevel, PLAYER_BULLET_SPEED, shouldDropPowerup } from '../logic/weapon';
+import { Hud } from '../ui/Hud';
 import type { GameOverData } from './GameOverScene';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
@@ -17,6 +18,7 @@ const OFFSCREEN_MARGIN = 40;
 const STARFIELD_SPEED = 60; // px/s
 const MAX_FRAME_DELTA_MS = 50; // avoid time jumps after a hiccup / tab switch
 const GAME_OVER_DELAY_MS = 700;
+const POWERUP_FALL_SPEED = 110; // px/s
 
 export class GameScene extends Phaser.Scene {
   // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
@@ -25,6 +27,8 @@ export class GameScene extends Phaser.Scene {
   private playerBullets!: Phaser.Physics.Arcade.Group;
   private enemies!: Phaser.Physics.Arcade.Group;
   private enemyBullets!: Phaser.Physics.Arcade.Group;
+  private powerups!: Phaser.Physics.Arcade.Group;
+  private hud!: Hud;
   private starfield!: Phaser.GameObjects.TileSprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: {
@@ -38,6 +42,18 @@ export class GameScene extends Phaser.Scene {
     super(SceneKeys.Game);
   }
 
+  /** Arrow field: the same reference is passed to on() and off(). */
+  private pauseGame = (): void => {
+    if (!this.run || this.run.isOver || !this.scene.isActive()) return;
+    this.scene.launch(SceneKeys.Pause);
+    this.scene.pause();
+  };
+
+  private resetKeysOnResume = (): void => {
+    // keys released while paused would otherwise stay "down" and move the player by itself
+    this.input.keyboard?.resetKeys();
+  };
+
   create(): void {
     this.run = createRunState();
     // a previous run ends with physics.pause(); make sure the world runs again
@@ -48,6 +64,7 @@ export class GameScene extends Phaser.Scene {
     this.playerBullets = this.physics.add.group({ defaultKey: TextureKeys.PlayerBullet, maxSize: 200 });
     this.enemies = this.physics.add.group({ defaultKey: TextureKeys.Enemy, maxSize: 60 });
     this.enemyBullets = this.physics.add.group({ defaultKey: TextureKeys.EnemyBullet, maxSize: 300 });
+    this.powerups = this.physics.add.group({ defaultKey: TextureKeys.Powerup, maxSize: 20 });
 
     this.player = this.physics.add.sprite(GAME_WIDTH / 2, PLAYER_START_Y, TextureKeys.Player);
     this.player.setCollideWorldBounds(true).setDepth(10);
@@ -61,6 +78,21 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.playerBullets, this.enemies, this.onBulletHitEnemy, undefined, this);
     this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, undefined, this);
     this.physics.add.overlap(this.player, this.enemyBullets, this.onPlayerHitBullet, undefined, this);
+    this.physics.add.overlap(this.player, this.powerups, this.onPlayerGetPowerup, undefined, this);
+
+    this.hud = new Hud(this);
+    this.hud.update(this.run);
+
+    kb.on('keydown-ESC', this.pauseGame);
+    // game.events outlives this scene: listeners MUST be removed on shutdown or they pile up per restart
+    this.game.events.on(Phaser.Core.Events.BLUR, this.pauseGame);
+    this.game.events.on(Phaser.Core.Events.HIDDEN, this.pauseGame);
+    this.events.on(Phaser.Scenes.Events.RESUME, this.resetKeysOnResume);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(Phaser.Core.Events.BLUR, this.pauseGame);
+      this.game.events.off(Phaser.Core.Events.HIDDEN, this.pauseGame);
+      this.events.off(Phaser.Scenes.Events.RESUME, this.resetKeysOnResume);
+    });
   }
 
   update(_time: number, delta: number): void {
@@ -98,8 +130,10 @@ export class GameScene extends Phaser.Scene {
     this.recycleOffscreen(this.playerBullets);
     this.recycleOffscreen(this.enemies);
     this.recycleOffscreen(this.enemyBullets);
+    this.recycleOffscreen(this.powerups);
 
     this.player.setAlpha(isInvincible(this.run.health, now) ? (Math.floor(now / 100) % 2 ? 0.3 : 1) : 1);
+    this.hud.update(this.run);
   }
 
   private updateMovement(): void {
@@ -180,10 +214,28 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** Extension point for powerup drops (T04). */
-  protected killEnemy(enemy: Sprite): void {
+  private killEnemy(enemy: Sprite): void {
+    const { x, y } = enemy; // read before disabling
     this.run.kills += 1;
     enemy.disableBody(true, true);
+    if (shouldDropPowerup(Math.random())) this.dropPowerup(x, y);
+  }
+
+  private dropPowerup(x: number, y: number): void {
+    const powerup = this.powerups.get() as Sprite | null;
+    if (!powerup) return;
+    powerup.enableBody(true, x, y, true, true);
+    powerup.setVelocity(0, POWERUP_FALL_SPEED);
+    powerup.setAngularVelocity(90);
+  }
+
+  private onPlayerGetPowerup(_playerObj: unknown, powerupObj: unknown): void {
+    const powerup = powerupObj as Sprite;
+    if (!powerup.active) return;
+    powerup.disableBody(true, true);
+    const before = this.run.powerLevel;
+    this.run.powerLevel = nextPowerLevel(before);
+    this.hud.flash(this.run.powerLevel > before ? 'POWER UP!' : 'MAX POWER');
   }
 
   private onPlayerHitEnemy(_playerObj: unknown, enemyObj: unknown): void {
