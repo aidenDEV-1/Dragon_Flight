@@ -1,0 +1,26 @@
+// Mutable state of a single run. Pure module: must not import phaser.
+import { createHealth, HealthState } from './playerHealth';
+import { MIN_POWER_LEVEL } from './weapon';
+
+export interface RunState {
+  /** accumulated game time; stops while the scene is paused */
+  elapsedMs: number;
+  kills: number;
+  health: HealthState;
+  powerLevel: number;
+  nextFireAtMs: number;
+  spawnAccumulatorMs: number;
+  isOver: boolean;
+}
+
+export function createRunState(): RunState {
+  return {
+    elapsedMs: 0,
+    kills: 0,
+    health: createHealth(),
+    powerLevel: MIN_POWER_LEVEL,
+    nextFireAtMs: 0,
+    spawnAccumulatorMs: 0,
+    isOver: false,
+  };
+}

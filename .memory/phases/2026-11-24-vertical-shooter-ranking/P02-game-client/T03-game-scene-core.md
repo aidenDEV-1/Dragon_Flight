@@ -1,6 +1,6 @@
 # Task: T03 GameScene 핵심 플레이 루프
 
-## Status: pending
+## Status: done
 
 ## Goal
 타이틀에서 Enter/Space 로 시작해 플레이어가 방향키/WASD 로 8방향 이동하고, 현재 무기 단계대로 자동 발사하며, 시간 비례로 강해지는 적이 위에서 내려오며 플레이어를 조준 사격하고, 충돌 시 적 체력·플레이어 HP·처치 수·생존 시간이 갱신되어 HP 0 이면 결과(`kills`, `survivalMs`)를 들고 GameOverScene(임시)으로 넘어가는 **플레이 가능한 게임 루프**를 만든다.
@@ -111,6 +111,10 @@
   `init(data: GameOverData)` 에서 필드 저장, `create()` 에서 "GAME OVER", `처치 {kills}`, `생존 {formatClock(survivalMs)}`, `점수 {calculateScore(kills, survivalMs)}`(`@shared/scoring`), `Enter: 다시 하기 / ESC: 타이틀` 표시. `kb.once('keydown-ENTER', () => this.scene.start(SceneKeys.Game))`, `kb.once('keydown-ESC', () => this.scene.start(SceneKeys.Title))`. (점수 제출·랭킹은 T05)
 - **`TitleScene` 수정**: `'준비 중…'` 을 `'Enter / Space 로 시작'` 으로 바꾸고 `kb.once('keydown-ENTER', start)`, `kb.once('keydown-SPACE', start)` — `start = () => this.scene.start(SceneKeys.Game)`. 두 리스너가 연달아 발화해 씬을 두 번 시작하지 않도록 `create()` 에서 `let started = false;` 를 두고 `start` 첫 줄 `if (started) return; started = true;` 로 가드(`kb.removeAllListeners()` 는 플러그인 내부 리스너까지 지울 수 있어 사용 금지). 조작 안내 텍스트 `'이동: 방향키 / WASD    일시정지: ESC'` 추가.
 
+## Execution Notes (2026-11-25)
+- 개발 모드 전용 `window.__SKY_GAME__` 훅을 `main.ts` 에 추가(`import.meta.env.DEV` 가드, 프로덕션 번들에서 제거됨 확인). 로컬 자동 검증(playwright-core + 설치된 Chrome)용.
+- 자동 검증 결과: 자동 발사, 이동 속도 300, 대각선 정규화, 화면 경계, WASD, 적 스폰/조준 사격, 무적, 3회 피격 게임오버, 결과 정수화, 재시작 초기화, FPS 60, 페이지 오류 없음.
+
 ## Acceptance Criteria
 - [ ] Enter 로 게임 시작, 방향키·WASD 로 8방향 이동, 대각선 속도가 직선과 같고 화면 밖으로 못 나감
 - [ ] 키 입력 없이도 탄이 250ms 간격으로 자동 발사됨
@@ -136,9 +140,10 @@ Task: T03-game-scene-core
 - add 8-way keyboard movement with world bounds and small hitbox
 - auto-fire by weapon level and spawn aimed-firing enemies by difficulty
 - handle collisions, invincibility, game-time based survival and game over
+- expose the game instance on window in dev builds only for local checks
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

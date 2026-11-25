@@ -1,0 +1,224 @@
+import Phaser from 'phaser';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
+import { SceneKeys, TextureKeys } from '../config/keys';
+import { DifficultyParams, getDifficulty } from '../logic/difficulty';
+import { applyHit, isInvincible } from '../logic/playerHealth';
+import { createRunState, RunState } from '../logic/runState';
+import { getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
+import type { GameOverData } from './GameOverScene';
+
+type Sprite = Phaser.Physics.Arcade.Sprite;
+
+const PLAYER_SPEED = 300; // px/s
+const PLAYER_HITBOX = 12; // smaller than the 32px texture (bullet-hell convention)
+const PLAYER_START_Y = GAME_HEIGHT - 100;
+const ENEMY_SPAWN_MARGIN_X = 30;
+const OFFSCREEN_MARGIN = 40;
+const STARFIELD_SPEED = 60; // px/s
+const MAX_FRAME_DELTA_MS = 50; // avoid time jumps after a hiccup / tab switch
+const GAME_OVER_DELAY_MS = 700;
+
+export class GameScene extends Phaser.Scene {
+  // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
+  private run!: RunState;
+  private player!: Sprite;
+  private playerBullets!: Phaser.Physics.Arcade.Group;
+  private enemies!: Phaser.Physics.Arcade.Group;
+  private enemyBullets!: Phaser.Physics.Arcade.Group;
+  private starfield!: Phaser.GameObjects.TileSprite;
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasd!: {
+    up: Phaser.Input.Keyboard.Key;
+    down: Phaser.Input.Keyboard.Key;
+    left: Phaser.Input.Keyboard.Key;
+    right: Phaser.Input.Keyboard.Key;
+  };
+
+  constructor() {
+    super(SceneKeys.Game);
+  }
+
+  create(): void {
+    this.run = createRunState();
+    // a previous run ends with physics.pause(); make sure the world runs again
+    this.physics.resume();
+
+    this.starfield = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, TextureKeys.Starfield).setOrigin(0, 0);
+
+    this.playerBullets = this.physics.add.group({ defaultKey: TextureKeys.PlayerBullet, maxSize: 200 });
+    this.enemies = this.physics.add.group({ defaultKey: TextureKeys.Enemy, maxSize: 60 });
+    this.enemyBullets = this.physics.add.group({ defaultKey: TextureKeys.EnemyBullet, maxSize: 300 });
+
+    this.player = this.physics.add.sprite(GAME_WIDTH / 2, PLAYER_START_Y, TextureKeys.Player);
+    this.player.setCollideWorldBounds(true).setDepth(10);
+    (this.player.body as Phaser.Physics.Arcade.Body).setSize(PLAYER_HITBOX, PLAYER_HITBOX, true);
+
+    const kb = this.input.keyboard!;
+    this.cursors = kb.createCursorKeys();
+    this.wasd = kb.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' }) as GameScene['wasd'];
+
+    // Callback argument order follows the overlap() argument order.
+    this.physics.add.overlap(this.playerBullets, this.enemies, this.onBulletHitEnemy, undefined, this);
+    this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, undefined, this);
+    this.physics.add.overlap(this.player, this.enemyBullets, this.onPlayerHitBullet, undefined, this);
+  }
+
+  update(_time: number, delta: number): void {
+    if (this.run.isOver) return;
+
+    const dt = Math.min(delta, MAX_FRAME_DELTA_MS);
+    this.run.elapsedMs += dt;
+    const now = this.run.elapsedMs;
+    const diff = getDifficulty(now);
+
+    this.starfield.tilePositionY -= (STARFIELD_SPEED * dt) / 1000;
+
+    this.updateMovement();
+
+    // Auto fire. No catch-up loop: after a frame drop we fire once, not a burst.
+    if (now >= this.run.nextFireAtMs) {
+      this.fireWeapon();
+      this.run.nextFireAtMs = now + getWeaponSpec(this.run.powerLevel).intervalMs;
+    }
+
+    this.run.spawnAccumulatorMs += dt;
+    if (this.run.spawnAccumulatorMs >= diff.spawnIntervalMs) {
+      this.run.spawnAccumulatorMs -= diff.spawnIntervalMs;
+      this.spawnEnemy(diff);
+    }
+
+    for (const enemy of this.enemies.getChildren() as Sprite[]) {
+      if (!enemy.active || enemy.y < 0) continue;
+      if (now >= (enemy.getData('nextFireAt') as number)) {
+        this.fireEnemyBullet(enemy, diff.enemyBulletSpeed);
+        enemy.setData('nextFireAt', now + diff.enemyFireIntervalMs);
+      }
+    }
+
+    this.recycleOffscreen(this.playerBullets);
+    this.recycleOffscreen(this.enemies);
+    this.recycleOffscreen(this.enemyBullets);
+
+    this.player.setAlpha(isInvincible(this.run.health, now) ? (Math.floor(now / 100) % 2 ? 0.3 : 1) : 1);
+  }
+
+  private updateMovement(): void {
+    const right = this.cursors.right.isDown || this.wasd.right.isDown;
+    const left = this.cursors.left.isDown || this.wasd.left.isDown;
+    const down = this.cursors.down.isDown || this.wasd.down.isDown;
+    const up = this.cursors.up.isDown || this.wasd.up.isDown;
+
+    let x = (right ? 1 : 0) - (left ? 1 : 0);
+    let y = (down ? 1 : 0) - (up ? 1 : 0);
+    if (x !== 0 && y !== 0) {
+      x /= Math.SQRT2;
+      y /= Math.SQRT2;
+    }
+    this.player.setVelocity(x * PLAYER_SPEED, y * PLAYER_SPEED);
+  }
+
+  private fireWeapon(): void {
+    const spec = getWeaponSpec(this.run.powerLevel);
+    for (const shot of spec.shots) {
+      const bullet = this.playerBullets.get() as Sprite | null;
+      if (!bullet) return;
+      bullet.enableBody(true, this.player.x + shot.offsetX, this.player.y - 18, true, true);
+      bullet.setRotation(Phaser.Math.DegToRad(shot.angleDeg));
+      const v = this.physics.velocityFromAngle(-90 + shot.angleDeg, PLAYER_BULLET_SPEED);
+      bullet.setVelocity(v.x, v.y);
+    }
+  }
+
+  private spawnEnemy(diff: DifficultyParams): void {
+    const enemy = this.enemies.get() as Sprite | null;
+    if (!enemy) return;
+    const x = Phaser.Math.Between(ENEMY_SPAWN_MARGIN_X, GAME_WIDTH - ENEMY_SPAWN_MARGIN_X);
+    enemy.enableBody(true, x, -30, true, true);
+    enemy.setVelocity(0, diff.enemySpeed);
+    enemy.setData('hp', diff.enemyHp);
+    enemy.setData('nextFireAt', this.run.elapsedMs + Phaser.Math.Between(400, diff.enemyFireIntervalMs));
+    enemy.clearTint();
+  }
+
+  private fireEnemyBullet(enemy: Sprite, speed: number): void {
+    const bullet = this.enemyBullets.get() as Sprite | null;
+    if (!bullet) return;
+    bullet.enableBody(true, enemy.x, enemy.y + 14, true, true);
+    (bullet.body as Phaser.Physics.Arcade.Body).setCircle(4, 1, 1);
+    const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
+    const v = this.physics.velocityFromRotation(angle, speed);
+    bullet.setVelocity(v.x, v.y);
+  }
+
+  private recycleOffscreen(group: Phaser.Physics.Arcade.Group): void {
+    const m = OFFSCREEN_MARGIN;
+    for (const obj of group.getChildren() as Sprite[]) {
+      if (!obj.active) continue;
+      // enemies spawn at y=-30, so allow extra room above the screen
+      if (obj.x < -m || obj.x > GAME_WIDTH + m || obj.y < -m - 40 || obj.y > GAME_HEIGHT + m) {
+        obj.disableBody(true, true);
+      }
+    }
+  }
+
+  private onBulletHitEnemy(bulletObj: unknown, enemyObj: unknown): void {
+    const bullet = bulletObj as Sprite;
+    const enemy = enemyObj as Sprite;
+    // One bullet can overlap two enemies in the same frame: ignore already-consumed objects.
+    if (!bullet.active || !enemy.active) return;
+
+    bullet.disableBody(true, true);
+    const hp = (enemy.getData('hp') as number) - 1;
+    if (hp <= 0) {
+      this.killEnemy(enemy);
+      return;
+    }
+    enemy.setData('hp', hp);
+    enemy.setTintFill(0xffffff);
+    this.time.delayedCall(50, () => {
+      if (enemy.active) enemy.clearTint();
+    });
+  }
+
+  /** Extension point for powerup drops (T04). */
+  protected killEnemy(enemy: Sprite): void {
+    this.run.kills += 1;
+    enemy.disableBody(true, true);
+  }
+
+  private onPlayerHitEnemy(_playerObj: unknown, enemyObj: unknown): void {
+    const enemy = enemyObj as Sprite;
+    if (!enemy.active) return;
+    // ramming does not count as a kill
+    enemy.disableBody(true, true);
+    this.damagePlayer();
+  }
+
+  private onPlayerHitBullet(_playerObj: unknown, bulletObj: unknown): void {
+    const bullet = bulletObj as Sprite;
+    if (!bullet.active) return;
+    bullet.disableBody(true, true);
+    this.damagePlayer();
+  }
+
+  private damagePlayer(): void {
+    if (this.run.isOver) return;
+    const result = applyHit(this.run.health, this.run.elapsedMs);
+    this.run.health = result.state;
+    if (result.damaged) this.cameras.main.shake(120, 0.008);
+    if (result.dead) this.endRun();
+  }
+
+  private endRun(): void {
+    this.run.isOver = true;
+    this.physics.pause();
+    this.player.setTint(0xff0000).setAlpha(1);
+
+    const data: GameOverData = {
+      kills: this.run.kills,
+      // the server rejects non-integers
+      survivalMs: Math.floor(this.run.elapsedMs),
+    };
+    this.time.delayedCall(GAME_OVER_DELAY_MS, () => this.scene.start(SceneKeys.GameOver, data));
+  }
+}
