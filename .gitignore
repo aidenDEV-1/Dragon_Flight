@@ -1,0 +1,10 @@
+/.memory/current.md
+/.agents
+node_modules/
+dist/
+.azurite/
+api/local.settings.json
+*.log
+.DS_Store
+.env
+.env.*

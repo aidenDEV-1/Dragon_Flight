@@ -1,0 +1,24 @@
+{
+  "name": "sky-adventure-api",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/functions/*.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -w -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "prestart": "npm run clean && npm run build",
+    "start": "func start --port 7071",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/data-tables": "^13.3.2",
+    "@azure/functions": "^4.17.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "azure-functions-core-tools": "^4.17.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

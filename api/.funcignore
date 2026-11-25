@@ -1,0 +1,7 @@
+*.ts
+!dist/**
+test/
+tsconfig.json
+vitest.config.ts
+local.settings*.json
+.vscode/
