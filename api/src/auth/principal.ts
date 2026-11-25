@@ -34,6 +34,15 @@ function nonEmptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
+/** The leaderboard shows real names only (D04): anything that looks like an email/UPN is never displayed. */
+export function looksLikeEmail(value: string): boolean {
+  return value.includes('@');
+}
+
+function displayNameCandidate(value: string | undefined): string | undefined {
+  return value !== undefined && !looksLikeEmail(value) ? value : undefined;
+}
+
 function normalizeName(raw: string | undefined): string {
   const trimmed = (raw ?? '').trim();
   // Array.from splits by code point, so Korean / emoji surrogate pairs are never cut in half.
@@ -63,7 +72,11 @@ export function parseClientPrincipal(headerValue: string | null | undefined): Au
   const oid = (findClaim(claims, OID_CLAIM_TYPES) ?? nonEmptyString(principal.userId) ?? '').trim();
   if (oid === '') return null;
 
-  const name = normalizeName(findClaim(claims, NAME_CLAIM_TYPES) ?? nonEmptyString(principal.userDetails));
+  // In production SWA strips claims from this header; `userDetails` carries the Entra display name
+  // because staticwebapp.config.json sets "userDetailsClaim": "name".
+  const name = normalizeName(
+    displayNameCandidate(findClaim(claims, NAME_CLAIM_TYPES)) ?? displayNameCandidate(nonEmptyString(principal.userDetails)),
+  );
 
   return { oid, name };
 }

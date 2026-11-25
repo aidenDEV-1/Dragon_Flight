@@ -8,6 +8,7 @@
 | T03 | `done` ✅ | GameScene 핵심: 이동, 자동 발사, 적 스폰/발사, 충돌, HP, 게임오버 전환 | [T03](./T03-game-scene-core.md) |
 | T04 | `done` ✅ | 파워업 드롭/획득, HUD, ESC·포커스 이탈 일시정지 | [T04](./T04-powerup-hud-pause.md) |
 | T05 | `done` ✅ | API 클라이언트, 미전송 기록 보관, Title/GameOver 씬, Top10 랭킹 뷰 | [T05](./T05-ranking-ui-and-submit.md) |
+| T06 | `done` ✅ | 랭킹 실명 표시: `userDetailsClaim: "name"` + 이메일 표시 차단 | [T06](./T06-real-name-display.md) |
 
 ## Progress
-- done: 5/5 (active: -)
+- done: 6/6 (active: -)

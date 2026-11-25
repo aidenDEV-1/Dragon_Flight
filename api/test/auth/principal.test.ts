@@ -44,8 +44,19 @@ describe('parseClientPrincipal', () => {
     expect(user?.oid).toBe('short-oid');
   });
 
-  it('falls back to userId and userDetails without claims', () => {
-    expect(parseClientPrincipal(encode(base))).toEqual({ oid: 'swa-user-id', name: 'hong@contoso.com' });
+  it('uses userDetails as the display name when claims are stripped (userDetailsClaim = name)', () => {
+    expect(parseClientPrincipal(encode({ ...base, userDetails: '홍길동' }))).toEqual({ oid: 'swa-user-id', name: '홍길동' });
+  });
+
+  it('never displays an email: falls back when userDetails is an email/UPN', () => {
+    expect(parseClientPrincipal(encode(base))).toEqual({ oid: 'swa-user-id', name: FALLBACK_NAME });
+  });
+
+  it('never displays an email from the name claim either', () => {
+    const user = parseClientPrincipal(
+      encode({ ...base, userDetails: '홍길동', claims: [{ typ: 'name', val: 'hong@contoso.com' }] }),
+    );
+    expect(user?.name).toBe('홍길동');
   });
 
   it('ignores malformed claims', () => {
