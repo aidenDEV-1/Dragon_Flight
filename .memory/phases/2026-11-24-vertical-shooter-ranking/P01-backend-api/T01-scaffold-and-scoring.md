@@ -259,4 +259,4 @@ Task: T01-scaffold-and-scoring
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 3bf4177
