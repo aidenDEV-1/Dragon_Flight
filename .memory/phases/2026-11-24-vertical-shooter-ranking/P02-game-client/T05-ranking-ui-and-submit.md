@@ -9,7 +9,7 @@
 - D07: Top 10(순위·이름·점수·처치·생존) + 내 최고기록/순위, 타이틀·게임오버 양쪽, 신기록 시 'NEW BEST'.
 - D15: 실패 시 메시지 + 재제출, 401 은 sessionStorage 보관 → 재로그인 → 자동 제출 후 삭제.
 - D12: 메뉴 조작도 키보드(Enter/ESC/R/L).
-- `staticwebapps.config.json` 의 `/*` 인증 + 401→302 설정 때문에, 배포 환경에서 세션 만료된 `fetch` 는 401 이 아니라 **로그인 페이지로의 리다이렉트**가 된다(외부 도메인이면 CORS 로 TypeError). 그래서 `redirect: 'manual'` 로 받아 `opaqueredirect` 를 세션 만료로 판정한다.
+- `staticwebapp.config.json` 의 `/*` 인증 + 401→302 설정 때문에, 배포 환경에서 세션 만료된 `fetch` 는 401 이 아니라 **로그인 페이지로의 리다이렉트**가 된다(외부 도메인이면 CORS 로 TypeError). 그래서 `redirect: 'manual'` 로 받아 `opaqueredirect` 를 세션 만료로 판정한다.
 
 ## Implementation
 

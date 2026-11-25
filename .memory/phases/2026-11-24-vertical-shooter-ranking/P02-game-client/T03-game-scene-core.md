@@ -122,7 +122,7 @@
 ## Validation
 - `npm --prefix app run typecheck` — 오류 없음
 - `npm --prefix app test` — 기존 테스트 PASS
-- `npm --prefix app run dev` → `http://localhost:5173` 직접 접속(인증 불필요한 화면이므로 SWA 없이 확인 가능) 후 위 Acceptance 항목 수동 확인
+- `npm --prefix app run dev` → `http://localhost:5180` 직접 접속(인증 불필요한 화면이므로 SWA 없이 확인 가능) 후 위 Acceptance 항목 수동 확인
 - 수동 재시작 검증: 적 5기 처치 후 사망 → Enter → HUD 없이도 GameOver 재진입 시 값이 새 판 기준인지 확인
 
 ## Commit Message

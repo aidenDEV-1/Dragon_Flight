@@ -1,0 +1,98 @@
+import Phaser from 'phaser';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
+import { SceneKeys, TextureKeys } from '../config/keys';
+
+type Draw = (g: Phaser.GameObjects.Graphics) => void;
+
+interface TextureSpec {
+  key: string;
+  width: number;
+  height: number;
+  draw: Draw;
+}
+
+const STAR_COUNT = 120;
+
+const TEXTURES: TextureSpec[] = [
+  {
+    key: TextureKeys.Player,
+    width: 32,
+    height: 32,
+    draw: (g) => {
+      g.fillStyle(COLORS.player);
+      g.fillTriangle(16, 0, 32, 32, 0, 32);
+      g.fillStyle(0xffffff);
+      g.fillRect(14, 12, 4, 10);
+    },
+  },
+  {
+    key: TextureKeys.Enemy,
+    width: 32,
+    height: 28,
+    draw: (g) => {
+      g.fillStyle(COLORS.enemy);
+      g.fillTriangle(0, 0, 32, 0, 16, 28);
+      g.fillStyle(COLORS.enemyCore);
+      g.fillCircle(16, 9, 4);
+    },
+  },
+  {
+    key: TextureKeys.PlayerBullet,
+    width: 4,
+    height: 14,
+    draw: (g) => {
+      g.fillStyle(COLORS.playerBullet);
+      g.fillRect(0, 0, 4, 14);
+    },
+  },
+  {
+    key: TextureKeys.EnemyBullet,
+    width: 10,
+    height: 10,
+    draw: (g) => {
+      g.fillStyle(COLORS.enemyBullet);
+      g.fillCircle(5, 5, 5);
+    },
+  },
+  {
+    key: TextureKeys.Powerup,
+    width: 20,
+    height: 20,
+    draw: (g) => {
+      g.fillStyle(COLORS.powerup);
+      g.fillCircle(10, 10, 10);
+      g.fillStyle(0xffffff);
+      g.fillTriangle(10, 3, 16, 10, 10, 17);
+      g.fillTriangle(10, 3, 4, 10, 10, 17);
+    },
+  },
+  {
+    key: TextureKeys.Starfield,
+    width: GAME_WIDTH,
+    height: GAME_HEIGHT,
+    draw: (g) => {
+      for (let i = 0; i < STAR_COUNT; i += 1) {
+        const size = Phaser.Math.Between(1, 2);
+        g.fillStyle(0xffffff, Phaser.Math.FloatBetween(0.3, 1));
+        g.fillRect(Phaser.Math.Between(0, GAME_WIDTH - 1), Phaser.Math.Between(0, GAME_HEIGHT - 1), size, size);
+      }
+    },
+  },
+];
+
+export class BootScene extends Phaser.Scene {
+  constructor() {
+    super(SceneKeys.Boot);
+  }
+
+  create(): void {
+    for (const spec of TEXTURES) {
+      if (this.textures.exists(spec.key)) continue;
+      const g = this.make.graphics({ x: 0, y: 0 }, false);
+      spec.draw(g);
+      g.generateTexture(spec.key, spec.width, spec.height);
+      g.destroy();
+    }
+    this.scene.start(SceneKeys.Title);
+  }
+}

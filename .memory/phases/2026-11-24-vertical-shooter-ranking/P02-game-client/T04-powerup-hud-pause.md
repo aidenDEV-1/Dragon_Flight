@@ -93,7 +93,7 @@
 ## Validation
 - `npm --prefix app run typecheck` — 오류 없음
 - `npm --prefix app test` — 기존 테스트 PASS
-- `npm --prefix app run dev` → `http://localhost:5173` 수동 확인(위 Acceptance)
+- `npm --prefix app run dev` → `http://localhost:5180` 수동 확인(위 Acceptance)
 - 리스너 누적 확인: 임시로 `pauseGame` 첫 줄에 `console.count('pause')` 를 넣고 5판 재시작 후 다른 창 클릭 → 블러 1회당 카운트가 1만 증가하는지 확인 → 확인 후 **반드시 삭제**하고 커밋
 
 ## Commit Message
