@@ -1,6 +1,6 @@
 # Task: T05 랭킹 UI · 점수 제출 · 미전송 기록 복구
 
-## Status: pending
+## Status: done
 
 ## Goal
 게임오버 시 결과를 `POST /api/scores` 로 제출해 'NEW BEST'·내 순위를 보여주고, 타이틀/게임오버 화면에 Top 10 + 내 기록 랭킹을 표시한다. 네트워크·서버 오류는 R 키 재제출, 세션 만료(401/리다이렉트)는 결과를 `sessionStorage` 에 보관 후 L 키로 재로그인 → 복귀 시 자동 제출한다.
@@ -133,6 +133,11 @@
 - `create()` 마지막에 `void this.submit();`
 - `kb.once` 대신 `kb.on` 을 쓰는 이유: R 재시도처럼 여러 번 눌러야 하는 키가 있고, 씬 전환 시 입력 플러그인이 씬 단위로 정리되므로 누적 없음.
 
+## Execution Notes (2026-11-25)
+- 청사진 대비 보강: Title/GameOver 의 비동기 응답 처리에 `visit` 카운터를 추가. 같은 씬 인스턴스가 재사용되므로 `scene.isActive()` 만으로는 "이전 방문의 늦은 응답이 새 화면을 덮어쓰는" 경우를 막지 못함.
+- 서버 오류 시나리오는 Azurite 를 끄는 대신 브라우저에서 `/api/scores` 를 500 으로 가로채 검증(루트 `dev` 는 `concurrently -k` 라 Azurite 종료 시 전체 스택이 함께 내려감). 서버 측 500 경로는 P01-T04 핸들러 테스트가 담당.
+- SWA 에뮬레이터 경유 브라우저 자동 검증 14개 통과: 타이틀 랭킹, 첫 기록 NEW BEST/#1, 낮은 점수 시 최고기록 유지, 2인 순위·UI=API 일치, 서버 오류→R 재제출, 네트워크 오류, 세션 만료→결과 보관→L 로그인→복귀 시 자동 제출·보관값 삭제, 페이지 오류 없음.
+
 ## Acceptance Criteria
 - [ ] 게임오버 직후 서버 저장 → 첫 기록/갱신 시 'NEW BEST!' 깜빡임, 아니면 '최고 기록 N점', '내 순위 #N' 표시
 - [ ] 타이틀·게임오버에 Top 10(1~3위 강조) + 내 순위가 서버 데이터와 일치
@@ -157,9 +162,10 @@ Task: T05-ranking-ui-and-submit
 - add API client detecting session expiry via manual redirect handling
 - keep unsent results in sessionStorage across re-login and auto-submit
 - render top 10 with my rank on title and game over, NEW BEST highlight
+- ignore late responses from a previous visit of a reused scene
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
