@@ -170,4 +170,4 @@ Task: T02-leaderboard-and-principal
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 3571388

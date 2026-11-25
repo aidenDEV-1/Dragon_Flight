@@ -1,6 +1,6 @@
 # Task: T03 BestScore 저장소 + 점수 제출 서비스
 
-## Status: pending
+## Status: done
 
 ## Goal
 개인 최고기록을 Azure Table Storage(로컬은 Azurite)에 읽고 쓰는 저장소 인터페이스와 두 구현(Table / InMemory)을 만들고, "최고기록일 때만 갱신 + 이름은 항상 최신화 + 동시 제출 시 낮은 점수가 높은 점수를 덮어쓰지 않음"을 보장하는 `submitScore` 서비스를 구현·테스트한다.
@@ -170,6 +170,6 @@ Task: T03-repository-and-submit-service
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
