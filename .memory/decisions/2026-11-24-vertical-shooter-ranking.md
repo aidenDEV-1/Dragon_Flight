@@ -21,6 +21,7 @@
 - **Chosen**: 저장 키는 Entra 객체 ID(`oid` 클레임, SWA `x-ms-client-principal`의 `userId`)를 사용. 랭킹 표시는 토큰의 `name` 클레임(Entra 표시 이름). 닉네임 입력 없음.
 - **Rationale**: oid는 이름·이메일이 바뀌어도 불변. 표시 이름은 사칭이 불가하고 별도 관리 불필요. 이름은 제출 시마다 최신 값으로 갱신.
 - **Open issue (2026-11-25, 구현 중 발견)**: Azure SWA 는 API 로 전달하는 `x-ms-client-principal` 에서 **claims 를 제거**한다(SWA CLI `function.handler.js` 주석, MicrosoftDocs issue 86803). 따라서 API 에서는 oid·name 클레임을 받을 수 없고 현재 구현은 대체값으로 동작한다: 저장 키 = SWA `userId`(사용자별 고유·불변), 표시 이름 = `userDetails`(보통 회사 이메일/UPN). 표시 이름을 실명으로 바꾸려면 별도 결정 필요.
+- **Resolved (2026-11-25, 사용자)**: 옵션 (a) 채택 — 현 구현 유지. 저장 키 = SWA `userId`, 랭킹 표시 이름 = `userDetails`(회사 이메일/UPN) 그대로. Entra `name`/`oid` 클레임 연동(`rolesSource`)은 하지 않음. 코드 변경 없음.
 
 ## D05. 점수 공식 [사용자 선택]
 - **Chosen**: `score = kills × 1 + floor(survivalMs / 1000) × 10`
