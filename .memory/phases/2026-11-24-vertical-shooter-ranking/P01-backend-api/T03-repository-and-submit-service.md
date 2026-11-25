@@ -172,4 +172,4 @@ Task: T03-repository-and-submit-service
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: a9f72f4
