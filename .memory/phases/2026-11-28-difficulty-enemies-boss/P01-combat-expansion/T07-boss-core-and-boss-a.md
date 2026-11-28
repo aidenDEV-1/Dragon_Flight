@@ -1,6 +1,6 @@
 # Task: T07 보스 공통 + 보스 A「포격함」
 
-## Status: pending
+## Status: done
 
 ## Goal
 매 주기 75초 지점(75, 255, 435초…)에 보스가 위에서 내려와 등장하고, 화면 **최상단 체력 바**(페이즈 구분선 60%/25%, 데미지 잔상)로 체력이 줄어드는 게 보이며, 체력 비율에 따라 Phase 1 → 2 → Final 로 스킬이 강해지게 한다. 보스가 살아 있는 동안 난이도는 T01 의 보스 유예 규칙을 따르고, 처치하면 **처치 수 +5000**. 궁극기는 보스에게 최대 체력 10% 피해, 보스 명중은 궁극기 게이지 +0.1%. 이 Task 는 보스 A「포격함」(탄막형) 패턴까지 구현한다(보스 B 는 T08).
@@ -148,6 +148,10 @@
 - `shouldSpawnBoss(74_990, 75_005, false)=true`, `(75_005, 75_020, false)=false`, `(74_990, 75_005, true)=false`, `(254_990, 255_010, false)=true`, `(10_000, 76_000, false)=true`(시간 점프)
 - `applyBossDamage`: P1→P2 경계 넘으면 phaseChanged, invuln now+1000; 무적 중 피해 무시; `ignoreInvuln` 이면 무적 중에도 적용; hp 음수 안 됨, dead true.
 
+## Execution Notes (2026-11-28)
+- 패턴 타이머 `due(key, intervalMs, nowMs)` 를 T08 계획보다 앞당겨 `Boss` 메서드로 구현(bossA 가 사용). T08 은 여기에 주기 계수만 추가하면 됨.
+- 브라우저 검증: 75초 등장·바·HUD 오프셋, 유예 압박 1.0(잡몹 normal/charger만), 110초 이후 곡선값, 명중 피해·게이지 충전, P2/FINAL 전환·라벨, FINAL 탄막 60 FPS, 궁극기 10%, 처치 +5000·바 숨김·HUD 복귀, 재시작 시 보스 없음.
+
 ## Acceptance Criteria
 - [ ] 75초에 'WARNING! BOSS' 와 함께 포격함이 내려오고 최상단 체력 바·이름·PHASE 표시, 기존 HUD 가 바 아래로 내려감
 - [ ] 맞힐수록 바가 줄고 흰 잔상이 뒤따라 줄어듦, 60%·25% 에서 PHASE 2 / FINAL 전환(1초 무적 깜빡임), 패턴이 표대로 강해짐(부채꼴 → +원형·일반형 소환 → 나선·3연발·돌진형 소환)
@@ -175,6 +179,6 @@ Task: T07-boss-core-and-boss-a
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

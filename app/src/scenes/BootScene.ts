@@ -145,6 +145,33 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    key: TextureKeys.BossA,
+    width: 120,
+    height: 64,
+    draw: (g) => {
+      g.fillStyle(0x8d6e63);
+      g.fillTriangle(0, 10, 120, 10, 60, 64);
+      g.fillStyle(0xef5350);
+      g.fillRect(30, 0, 60, 22);
+      g.fillStyle(0xffeb3b);
+      g.fillCircle(60, 30, 8);
+    },
+  },
+  {
+    key: TextureKeys.BossB,
+    width: 140,
+    height: 80,
+    draw: (g) => {
+      g.fillStyle(0x455a64);
+      g.fillRect(0, 10, 140, 56);
+      g.fillStyle(0x26a69a);
+      g.fillRect(10, 0, 30, 80);
+      g.fillRect(100, 0, 30, 80);
+      g.fillStyle(0xff1744);
+      g.fillCircle(70, 38, 10);
+    },
+  },
+  {
     key: TextureKeys.Starfield,
     width: GAME_WIDTH,
     height: GAME_HEIGHT,

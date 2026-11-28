@@ -20,5 +20,7 @@ export const TextureKeys = {
   Powerup: 'powerup',
   PowerupShield: 'powerup-shield',
   PowerupHeal: 'powerup-heal',
+  BossA: 'boss-a',
+  BossB: 'boss-b',
   Starfield: 'starfield',
 } as const;

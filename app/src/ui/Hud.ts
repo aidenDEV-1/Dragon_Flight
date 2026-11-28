@@ -22,6 +22,8 @@ export class Hud {
   private readonly ultBar: Phaser.GameObjects.Graphics;
   private readonly ultReady: Phaser.GameObjects.Text;
   private lastUltPct = -1;
+  /** top HUD texts and their original y, shifted down while the boss bar is shown */
+  private readonly topTexts: Array<{ text: Phaser.GameObjects.Text; baseY: number }>;
 
   constructor(private readonly scene: Phaser.Scene) {
     const make = (x: number, y: number, size: string, color: string, bold = false) =>
@@ -35,6 +37,7 @@ export class Hud {
     this.timeText = make(GAME_WIDTH / 2, 10, '22px', COLORS.text, true).setOrigin(0.5, 0);
     this.killsText = make(GAME_WIDTH - 12, 10, '18px', COLORS.text).setOrigin(1, 0);
     this.powerText = make(GAME_WIDTH - 12, 34, '16px', COLORS.accent).setOrigin(1, 0);
+    this.topTexts = [this.hpText, this.timeText, this.killsText, this.powerText].map((text) => ({ text, baseY: text.y }));
     this.flashText = make(GAME_WIDTH / 2, FLASH_BASE_Y, '28px', COLORS.accent, true).setOrigin(0.5).setAlpha(0);
 
     make(ULT_BAR_X - 8, ULT_BAR_Y - 4, '14px', COLORS.muted).setOrigin(1, 0).setText('ULT');
@@ -51,6 +54,10 @@ export class Hud {
     const lv = run.powerLevel >= MAX_POWER_LEVEL ? 'Lv MAX' : `Lv ${run.powerLevel}`;
     setIfChanged(this.powerText, run.elapsedMs < run.rapidFireUntilMs ? `${lv} ⚡` : lv);
     this.updateUlt(run);
+  }
+
+  setTopOffset(offsetPx: number): void {
+    for (const { text, baseY } of this.topTexts) text.setY(baseY + offsetPx);
   }
 
   private updateUlt(run: RunState): void {

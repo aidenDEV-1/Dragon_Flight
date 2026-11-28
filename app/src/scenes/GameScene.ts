@@ -1,7 +1,10 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
-import { DifficultyParams, getDifficulty, kindWeights, pickKind, unlockedKinds, type EnemyKind } from '../logic/difficulty';
+import { DifficultyParams, getDifficulty, kindWeights, pickKind, toCycleTime, unlockedKinds, type EnemyKind } from '../logic/difficulty';
+import { BOSS, BOSS_NAMES, bossKindForCycle, shouldSpawnBoss, type BossDamageResult } from '../logic/boss';
+import { Boss } from '../entities/boss';
+import { BOSS_BAR, BossBar } from '../ui/BossBar';
 import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
 import { spawnMines } from '../entities/mines';
 import { HazardLayer } from '../entities/hazards';
@@ -14,6 +17,8 @@ import {
   canUseUlt,
   chargeByTime,
   chargeUlt,
+  ULT_BOSS_DAMAGE_RATIO,
+  ULT_PER_BOSS_HIT,
   ULT_PER_KILL,
   ultInvincibleUntil,
 } from '../logic/ultimate';
@@ -50,6 +55,11 @@ export class GameScene extends Phaser.Scene {
   private hud!: Hud;
   private world!: World;
   private hazards!: HazardLayer;
+  // reset in create(): the scene instance is reused, so a stale boss would leak into the next run
+  private boss!: Boss | null;
+  private bossBar!: BossBar;
+  private bossColliders!: Phaser.Physics.Arcade.Collider[];
+  private prevElapsedMs!: number;
   private diff!: DifficultyParams;
   private shieldRing!: Phaser.GameObjects.Arc;
   private starfield!: Phaser.GameObjects.TileSprite;
@@ -82,7 +92,9 @@ export class GameScene extends Phaser.Scene {
       if (enemy.x < -20 || enemy.x > GAME_WIDTH + 20 || enemy.y < -20 || enemy.y > GAME_HEIGHT + 20) continue;
       this.killEnemy(enemy, { chargeUlt: false });
     }
-    // T07: boss takes ULT_BOSS_DAMAGE_RATIO of max HP here
+    if (this.boss && !this.boss.isEntering(now)) {
+      this.onBossDamaged(this.boss.hit(this.boss.health.maxHp * ULT_BOSS_DAMAGE_RATIO, now, true));
+    }
     this.run.health = { ...this.run.health, invincibleUntilMs: ultInvincibleUntil(this.run.health.invincibleUntilMs, now) };
     this.cameras.main.flash(300, 255, 255, 255);
     this.hud.flash('ULTIMATE!');
@@ -95,6 +107,9 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.run = createRunState();
+    this.boss = null;
+    this.bossColliders = [];
+    this.prevElapsedMs = 0;
     // a previous run ends with physics.pause(); make sure the world runs again
     this.physics.resume();
 
@@ -133,6 +148,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.powerups, this.onPlayerGetPowerup, undefined, this);
 
     this.hud = new Hud(this);
+    this.bossBar = new BossBar(this);
     this.hud.update(this.run);
 
     kb.on('keydown-ESC', this.pauseGame);
@@ -155,7 +171,9 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(delta, MAX_FRAME_DELTA_MS);
     this.run.elapsedMs += dt;
     const now = this.run.elapsedMs;
-    const ctx = { bossAlive: false }; // T07 wires the real boss state
+    if (shouldSpawnBoss(this.prevElapsedMs, now, this.boss !== null)) this.spawnBoss(toCycleTime(now).cycle);
+    this.prevElapsedMs = now;
+    const ctx = { bossAlive: this.boss !== null };
     this.diff = getDifficulty(now, ctx);
     const diff = this.diff;
 
@@ -178,6 +196,10 @@ export class GameScene extends Phaser.Scene {
 
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
       if (enemy.active) updateEnemy(this.world, enemy, dt);
+    }
+    if (this.boss) {
+      this.boss.update(this.world, dt);
+      if (this.boss) this.bossBar.update(this.boss.health, dt);
     }
     this.hazards.update(now, this.player, PLAYER_HITBOX / 2, () => this.damagePlayer());
 
@@ -223,6 +245,54 @@ export class GameScene extends Phaser.Scene {
     const kind: EnemyKind = available.length ? pickKind(kindWeights(this.diff.pressure, available), Math.random()) : 'normal';
     if (kind === 'mine') spawnMines(this.world);
     else spawnShip(this.world, kind);
+  }
+
+  private spawnBoss(cycle: number): void {
+    const kind = bossKindForCycle(cycle);
+    const boss = new Boss(this.world, kind, cycle);
+    this.boss = boss;
+    // sprite first, group second: Phaser passes callback args in this order (group-first can swap them)
+    this.bossColliders = [
+      this.physics.add.overlap(boss.sprite, this.playerBullets, (_b, bullet) => this.onBulletHitBoss(bullet as Sprite)),
+      this.physics.add.overlap(this.player, boss.sprite, () => this.damagePlayer()),
+    ];
+    this.bossBar.show(BOSS_NAMES[kind]);
+    this.hud.setTopOffset(BOSS_BAR.hudOffset);
+    this.hud.flash('WARNING! BOSS');
+  }
+
+  private onBulletHitBoss(bullet: Sprite): void {
+    if (!bullet.active || !this.boss) return;
+    bullet.disableBody(true, true);
+    const now = this.run.elapsedMs;
+    if (this.boss.isEntering(now)) return;
+    this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT);
+    this.onBossDamaged(this.boss.hit(1, now));
+  }
+
+  private onBossDamaged(r: BossDamageResult): void {
+    if (r.dead) {
+      this.onBossDefeated();
+      return;
+    }
+    if (r.phaseChanged) {
+      this.hud.flash(r.health.phase === 'FINAL' ? 'FINAL PHASE' : 'PHASE 2');
+      this.cameras.main.shake(200, 0.006);
+    }
+  }
+
+  private onBossDefeated(): void {
+    if (!this.boss) return;
+    this.run.kills += BOSS.killCredit;
+    this.cameras.main.flash(400, 255, 200, 120);
+    this.cameras.main.shake(400, 0.01);
+    this.bossColliders.forEach((c) => c.destroy());
+    this.bossColliders = [];
+    this.boss.destroy();
+    this.boss = null;
+    this.bossBar.hide();
+    this.hud.setTopOffset(0);
+    this.hud.flash(`BOSS DEFEATED +${BOSS.killCredit}`);
   }
 
   private fireEnemyBullet(spec: EnemyBulletSpec): Sprite | null {
