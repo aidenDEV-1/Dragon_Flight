@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toCycleTime } from '../../src/logic/difficulty';
 import { applyBossDamage, bossKindForCycle, bossMaxHp, bossPhaseFor, shouldSpawnBoss } from '../../src/logic/boss';
 
 describe('boss rotation and HP', () => {
@@ -28,11 +29,16 @@ describe('bossPhaseFor', () => {
 
 describe('shouldSpawnBoss', () => {
   it('fires when crossing 75s of a cycle with no boss alive', () => {
-    expect(shouldSpawnBoss(74_990, 75_005, false)).toBe(true);
-    expect(shouldSpawnBoss(75_005, 75_020, false)).toBe(false);
-    expect(shouldSpawnBoss(74_990, 75_005, true)).toBe(false);
-    expect(shouldSpawnBoss(254_990, 255_010, false)).toBe(true);
-    expect(shouldSpawnBoss(10_000, 76_000, false)).toBe(true);
+    expect(shouldSpawnBoss(toCycleTime(74_990), toCycleTime(75_005), false)).toBe(true);
+    expect(shouldSpawnBoss(toCycleTime(75_005), toCycleTime(75_020), false)).toBe(false);
+    expect(shouldSpawnBoss(toCycleTime(74_990), toCycleTime(75_005), true)).toBe(false);
+    expect(shouldSpawnBoss(toCycleTime(254_990), toCycleTime(255_010), false)).toBe(true);
+    expect(shouldSpawnBoss(toCycleTime(10_000), toCycleTime(76_000), false)).toBe(true);
+  });
+
+  it('does not spawn when a late-boss restart begins a new cycle at 0s', () => {
+    expect(shouldSpawnBoss({ cycle: 0, inCycleMs: 180_000 }, { cycle: 1, inCycleMs: 0 }, false)).toBe(false);
+    expect(shouldSpawnBoss({ cycle: 1, inCycleMs: 74_990 }, { cycle: 1, inCycleMs: 75_005 }, false)).toBe(true);
   });
 });
 

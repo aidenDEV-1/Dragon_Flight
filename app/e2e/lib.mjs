@@ -10,6 +10,21 @@ export const BASE_URL = process.env.E2E_URL ?? 'http://localhost:5180/';
 /** Screenshots go here (git-ignored). */
 export const OUT = process.env.E2E_OUT ?? join(dirname(fileURLToPath(import.meta.url)), 'out');
 mkdirSync(OUT, { recursive: true });
+/**
+ * Jump game time to `ms` and align the cycle clock to plain 180s cycles.
+ * `prevMs` is the previous frame's time: pass a value just below 75s of a cycle to trigger that cycle's boss,
+ * or leave it equal to `ms` to jump without crossing the boss mark.
+ */
+export function setTime(t, ms, prevMs = ms) {
+  return t.game((s, a) => {
+    const cycleOf = (x) => ({ cycle: Math.floor(x / 180000), inCycleMs: x % 180000 });
+    s.run.elapsedMs = a.ms;
+    s.cycleClock = { cycle: Math.floor(a.ms / 180000), startMs: Math.floor(a.ms / 180000) * 180000 };
+    s.prevCycleTime = cycleOf(a.prevMs);
+    return 1;
+  }, { ms, prevMs });
+}
+
 export async function open() {
   const browser = await chromium.launch({ executablePath: CHROME_PATH, headless: true });
   const page = await browser.newPage({ viewport: { width: 480, height: 800 } });

@@ -1,8 +1,8 @@
 // Integrated combat scenario (11 checks) incl. 30s FPS under Lv20 + FINAL barrage.
-import { open, OUT } from './lib.mjs';
+import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 const near = (a, b, tol = 0.05) => Math.abs(a - b) <= tol;
-const setT = (ms) => t.game((s, ms) => { s.run.elapsedMs = ms; s.prevElapsedMs = ms; s.run.health.invincibleUntilMs = 1e12; return 1; }, ms);
+const setT = async (ms) => { await setTime(t, ms); await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; return 1; }); };
 const pressure = async (ms) => { await setT(ms); await t.sleep(60); return t.game((s) => s.diff.pressure); };
 await t.start();
 
@@ -24,12 +24,13 @@ const seenAt = async (ms, watch) => {
   }
   return { kinds: [...seen].sort(), mines };
 };
-const u20 = await seenAt(20000, 4000), u40 = await seenAt(40000, 8000), u60 = await seenAt(60000, 8000), u125 = await seenAt(125000, 25000);
+const u20 = await seenAt(20000, 4000), u40 = await seenAt(32000, 16000) /* 32–48s: before the 50s sniper unlock */, u60 = await seenAt(60000, 12000), u125 = await seenAt(125000, 25000);
 t.check('2 unlock schedule', u20.kinds.join() === 'normal' && u40.kinds.includes('charger') && u60.kinds.includes('sniper') && u125.mines > 0,
   { u20: u20.kinds, u40: u40.kinds, u60: u60.kinds, mines125: u125.mines });
 
 // 3. boss at 75s
-await t.game((s) => { s.run.elapsedMs = 74500; s.prevElapsedMs = 74000; s.run.powerLevel = 6; return 1; });
+await setTime(t, 74500, 74000);
+await t.game((s) => { s.run.powerLevel = 6; return 1; });
 await t.sleep(900);
 const b3 = await t.game((s) => ({ boss: !!s.boss, kind: s.boss?.kind, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y }));
 t.check('3 boss appears at 75s', b3.boss && b3.kind === 'A' && b3.bar && b3.hpY >= 40, b3);
@@ -74,13 +75,15 @@ const rapid = await t.game((s) => s.run.rapidFireUntilMs - s.run.elapsedMs);
 t.check('8 Lv20 fires 18 per shot, P at max → rapid fire', shots > 0 && shots % 18 === 0 && rapid > 4000, { shots, rapid });
 
 // 9. fortress at cycle 2
-await t.game((s) => { s.run.elapsedMs = 254500; s.prevElapsedMs = 254000; s.run.nextFireAtMs = 1e12; return 1; });
+await setTime(t, 254500, 254000);
+await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
 await t.sleep(3600);
 const f = await t.game((s) => ({ kind: s.boss?.kind, tel: s.hazards.telegraphs.length, beams: s.hazards.beams.length }));
 t.check('9 cycle-2 fortress with telegraph → beams', f.kind === 'B' && f.beams >= 2, f);
 
 // 10. FPS: Lv20 + gunship FINAL for 30s
-await t.game((s) => { s.onBossDamaged(s.boss.hit(99999, s.run.elapsedMs, true)); s.run.elapsedMs = 434500; s.prevElapsedMs = 434000; s.run.nextFireAtMs = 0; return 1; });
+await t.game((s) => { s.onBossDamaged(s.boss.hit(99999, s.run.elapsedMs, true)); s.run.nextFireAtMs = 0; return 1; });
+await setTime(t, 434500, 434000);
 await t.sleep(2600);
 const fps = [];
 for (let i = 0; i < 30; i++) {

@@ -1,7 +1,20 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
-import { DifficultyParams, getDifficulty, kindWeights, pickKind, toCycleTime, unlockedKinds, type EnemyKind } from '../logic/difficulty';
+import {
+  advanceCycleClock,
+  createCycleClock,
+  cycleTimeOf,
+  DifficultyParams,
+  getDifficulty,
+  kindWeights,
+  pickKind,
+  restartCycleIfLate,
+  unlockedKinds,
+  type CycleClock,
+  type CycleTime,
+  type EnemyKind,
+} from '../logic/difficulty';
 import { BOSS, BOSS_NAMES, bossKindForCycle, shouldSpawnBoss, type BossDamageResult } from '../logic/boss';
 import { Boss } from '../entities/boss';
 import { BOSS_BAR, BossBar } from '../ui/BossBar';
@@ -60,7 +73,8 @@ export class GameScene extends Phaser.Scene {
   private boss!: Boss | null;
   private bossBar!: BossBar;
   private bossColliders!: Phaser.Physics.Arcade.Collider[];
-  private prevElapsedMs!: number;
+  private cycleClock!: CycleClock;
+  private prevCycleTime!: CycleTime;
   private diff!: DifficultyParams;
   private shieldRing!: Phaser.GameObjects.Arc;
   private starfield!: Phaser.GameObjects.TileSprite;
@@ -110,7 +124,8 @@ export class GameScene extends Phaser.Scene {
     this.run = createRunState();
     this.boss = null;
     this.bossColliders = [];
-    this.prevElapsedMs = 0;
+    this.cycleClock = createCycleClock();
+    this.prevCycleTime = { cycle: 0, inCycleMs: 0 };
     // a previous run ends with physics.pause(); make sure the world runs again
     this.physics.resume();
 
@@ -126,7 +141,7 @@ export class GameScene extends Phaser.Scene {
     (this.player.body as Phaser.Physics.Arcade.Body).setSize(PLAYER_HITBOX, PLAYER_HITBOX, true);
     this.shieldRing = this.add.circle(0, 0, 20).setStrokeStyle(2, COLORS.shield, 0.9).setDepth(11).setVisible(false);
 
-    this.diff = getDifficulty(0, { bossAlive: false });
+    this.diff = getDifficulty(this.prevCycleTime, { bossAlive: false });
     this.hazards = new HazardLayer(this);
     this.world = {
       scene: this,
@@ -172,10 +187,12 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(delta, MAX_FRAME_DELTA_MS);
     this.run.elapsedMs += dt;
     const now = this.run.elapsedMs;
-    if (shouldSpawnBoss(this.prevElapsedMs, now, this.boss !== null)) this.spawnBoss(toCycleTime(now).cycle);
-    this.prevElapsedMs = now;
+    this.cycleClock = advanceCycleClock(this.cycleClock, now, this.boss !== null);
+    const ct = cycleTimeOf(this.cycleClock, now);
+    if (shouldSpawnBoss(this.prevCycleTime, ct, this.boss !== null)) this.spawnBoss(ct.cycle);
+    this.prevCycleTime = ct;
     const ctx = { bossAlive: this.boss !== null };
-    this.diff = getDifficulty(now, ctx);
+    this.diff = getDifficulty(ct, ctx);
     const diff = this.diff;
 
     this.starfield.tilePositionY -= (STARFIELD_SPEED * dt) / 1000;
@@ -192,7 +209,7 @@ export class GameScene extends Phaser.Scene {
     this.run.spawnAccumulatorMs += dt;
     if (this.run.spawnAccumulatorMs >= diff.spawnIntervalMs) {
       this.run.spawnAccumulatorMs -= diff.spawnIntervalMs;
-      this.spawnByKind(now, ctx);
+      this.spawnByKind(ct, ctx);
     }
 
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
@@ -242,8 +259,8 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private spawnByKind(now: number, ctx: { bossAlive: boolean }): void {
-    const available = unlockedKinds(now, ctx);
+  private spawnByKind(ct: CycleTime, ctx: { bossAlive: boolean }): void {
+    const available = unlockedKinds(ct, ctx);
     const kind: EnemyKind = available.length ? pickKind(kindWeights(this.diff.pressure, available), Math.random()) : 'normal';
     if (kind === 'mine') spawnMines(this.world);
     else spawnShip(this.world, kind);
@@ -286,6 +303,8 @@ export class GameScene extends Phaser.Scene {
   private onBossDefeated(): void {
     if (!this.boss) return;
     this.run.kills += BOSS.killCredit;
+    // a boss that outlived its cycle held the clock; the next cycle starts now
+    this.cycleClock = restartCycleIfLate(this.cycleClock, this.run.elapsedMs);
     this.cameras.main.flash(400, 255, 200, 120);
     this.cameras.main.shake(400, 0.01);
     this.bossColliders.forEach((c) => c.destroy());

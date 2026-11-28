@@ -1,5 +1,5 @@
 // Mine zones: 1s warning, inside/outside damage, pause freeze, ultimate keeps warnings, natural spawns.
-import { open, OUT } from './lib.mjs';
+import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 await t.start();
 const iso = () => t.page.evaluate(() => {
@@ -43,7 +43,8 @@ await t.page.keyboard.press('Space');
 await t.sleep(50);
 t.check('ultimate keeps mine warnings', (await t.game((s) => s.hazards.mines.length)) === 1);
 // natural spawning: all ship kinds and mine zones within 25s at 125s
-await t.game((s) => { s.run.elapsedMs = 125000; s.prevElapsedMs = 125000; s.run.spawnAccumulatorMs = 0; s.run.health.invincibleUntilMs = 1e12; return 1; }); // re-enable spawns turned off above
+await setTime(t, 125000);
+await t.game((s) => { s.run.spawnAccumulatorMs = 0; s.run.health.invincibleUntilMs = 1e12; return 1; }); // re-enable spawns turned off above
 let seen = 0, shot = false;
 const kinds = new Set();
 for (let i = 0; i < 100; i++) {

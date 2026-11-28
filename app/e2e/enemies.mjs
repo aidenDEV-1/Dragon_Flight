@@ -1,9 +1,11 @@
 // Enemy unlocks (normal → charger → defender), charger ram/shoot-down, defender shield.
-import { open, OUT } from './lib.mjs';
+import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 await t.start();
 const kindsAt = async (startMs, watchMs) => {
-  await t.game((s, ms) => { s.run.elapsedMs = ms; s.run.health.invincibleUntilMs = 1e12; return 1; }, startMs);
+  // jump without crossing the 75s boss mark (a boss fight would restrict spawns to normal/charger)
+  await setTime(t, startMs);
+  await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; return 1; });
   const seen = new Set();
   for (let i = 0; i < watchMs / 250; i++) {
     await t.sleep(250);
@@ -13,7 +15,7 @@ const kindsAt = async (startMs, watchMs) => {
 };
 const early = await kindsAt(5000, 4000);
 t.check('0-30s only normal', early.length && early.every((k) => k === 'normal'), early);
-const mid = await kindsAt(40000, 8000);
+const mid = await kindsAt(40000, 12000);
 t.check('40s has charger', mid.includes('charger') && !mid.includes('defender'), mid);
 const late = await kindsAt(100000, 12000);
 t.check('100s has defender', late.includes('defender'), late);
@@ -63,7 +65,7 @@ const r2 = await t.page.evaluate(async () => {
   s.run.nextFireAtMs = 0; // resume fire
   return { k0, hp: e.getData('state').hp };
 });
-await t.sleep(800);
+await t.sleep(1500); // bullets need ~0.5s to reach the charger
 const after2 = await t.game((s) => s.run.kills);
 t.check('charger shot down: kill +1', after2 === r2.k0 + 1, { after2, ...r2 });
 const fps = await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps));

@@ -30,10 +30,46 @@ export interface DifficultyContext {
   bossAlive: boolean;
 }
 
+/** Cycle time when cycles simply roll every 180s (no boss holding the cycle). */
 export function toCycleTime(elapsedMs: number): CycleTime {
   const ms = Math.max(0, Number.isFinite(elapsedMs) ? elapsedMs : 0);
   const cycle = Math.floor(ms / CYCLE_MS);
   return { cycle, inCycleMs: ms - cycle * CYCLE_MS };
+}
+
+/**
+ * Cycle clock: which cycle we are in and the game time it started.
+ * A cycle normally rolls over every 180s. If a boss is still alive at the cycle end,
+ * the clock holds at the end (pressure stays at the cycle's end value) and the next cycle
+ * starts from 0 at the moment the boss dies (no boss is ever skipped).
+ */
+export interface CycleClock {
+  cycle: number;
+  startMs: number;
+}
+
+export function createCycleClock(): CycleClock {
+  return { cycle: 0, startMs: 0 };
+}
+
+/** Rolls into following cycles while no boss is alive; holds at the cycle end while one is. */
+export function advanceCycleClock(clock: CycleClock, elapsedMs: number, bossAlive: boolean): CycleClock {
+  if (bossAlive) return clock;
+  let { cycle, startMs } = clock;
+  while (elapsedMs - startMs >= CYCLE_MS) {
+    cycle += 1;
+    startMs += CYCLE_MS;
+  }
+  return cycle === clock.cycle ? clock : { cycle, startMs };
+}
+
+/** Call when a boss dies: if it died after its cycle ended, the next cycle starts right now. */
+export function restartCycleIfLate(clock: CycleClock, nowMs: number): CycleClock {
+  return nowMs - clock.startMs >= CYCLE_MS ? { cycle: clock.cycle + 1, startMs: nowMs } : clock;
+}
+
+export function cycleTimeOf(clock: CycleClock, elapsedMs: number): CycleTime {
+  return { cycle: clock.cycle, inCycleMs: Math.min(CYCLE_MS, Math.max(0, elapsedMs - clock.startMs)) };
 }
 
 export function curvePressure(secondsInCycle: number): number {
@@ -53,8 +89,8 @@ function inBossGrace(inCycleMs: number, ctx: DifficultyContext): boolean {
   return ctx.bossAlive && inCycleMs >= BOSS_SPAWN_IN_CYCLE_MS && inCycleMs < BOSS_GRACE_END_IN_CYCLE_MS;
 }
 
-export function getPressure(elapsedMs: number, ctx: DifficultyContext): number {
-  const { cycle, inCycleMs } = toCycleTime(elapsedMs);
+export function getPressure(ct: CycleTime, ctx: DifficultyContext): number {
+  const { cycle, inCycleMs } = ct;
   const bonus = CYCLE_PRESSURE_STEP * cycle;
   if (inBossGrace(inCycleMs, ctx)) return BOSS_FIGHT_PRESSURE + bonus;
   return curvePressure(inCycleMs / 1000) + bonus;
@@ -94,8 +130,8 @@ export function paramsFromPressure(pressure: number): DifficultyParams {
   };
 }
 
-export function getDifficulty(elapsedMs: number, ctx: DifficultyContext): DifficultyParams {
-  return paramsFromPressure(getPressure(elapsedMs, ctx));
+export function getDifficulty(ct: CycleTime, ctx: DifficultyContext): DifficultyParams {
+  return paramsFromPressure(getPressure(ct, ctx));
 }
 
 export type EnemyKind = 'normal' | 'charger' | 'sniper' | 'defender' | 'mine';
@@ -104,8 +140,8 @@ export const ENEMY_KINDS: readonly EnemyKind[] = ['normal', 'charger', 'sniper',
 /** Cycle-0 unlock times (in-cycle ms). The defender also unlocks early when no boss is alive. */
 export const UNLOCK_AT_MS = { normal: 0, charger: 30_000, sniper: 50_000, defender: 90_000, mine: 120_000 } as const;
 
-export function unlockedKinds(elapsedMs: number, ctx: DifficultyContext): EnemyKind[] {
-  const { cycle, inCycleMs } = toCycleTime(elapsedMs);
+export function unlockedKinds(ct: CycleTime, ctx: DifficultyContext): EnemyKind[] {
+  const { cycle, inCycleMs } = ct;
   let kinds: EnemyKind[];
   if (cycle >= 1) {
     kinds = [...ENEMY_KINDS];

@@ -1,5 +1,5 @@
 // Pure: must not import phaser.
-import { BOSS_SPAWN_IN_CYCLE_MS, toCycleTime } from './difficulty';
+import { BOSS_SPAWN_IN_CYCLE_MS, type CycleTime } from './difficulty';
 
 export type BossKind = 'A' | 'B';
 export type BossPhase = 'P1' | 'P2' | 'FINAL';
@@ -51,11 +51,9 @@ export function bossPhaseFor(hp: number, maxHp: number): BossPhase {
   return 'FINAL';
 }
 
-/** True when game time crosses the in-cycle 75s mark this frame and no boss is alive. */
-export function shouldSpawnBoss(prevElapsedMs: number, elapsedMs: number, bossAlive: boolean): boolean {
+/** True when the cycle time crosses its 75s mark this frame and no boss is alive. */
+export function shouldSpawnBoss(a: CycleTime, b: CycleTime, bossAlive: boolean): boolean {
   if (bossAlive) return false;
-  const a = toCycleTime(prevElapsedMs);
-  const b = toCycleTime(elapsedMs);
   if (a.cycle === b.cycle) return a.inCycleMs < BOSS_SPAWN_IN_CYCLE_MS && b.inCycleMs >= BOSS_SPAWN_IN_CYCLE_MS;
   return b.inCycleMs >= BOSS_SPAWN_IN_CYCLE_MS;
 }

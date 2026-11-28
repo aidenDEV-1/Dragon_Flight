@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  advanceCycleClock,
+  createCycleClock,
   CURVE_POINTS,
+  cycleTimeOf,
+  restartCycleIfLate,
   curvePressure,
   EnemyKind,
   getPressure,
@@ -44,24 +48,24 @@ describe('toCycleTime', () => {
 
 describe('getPressure', () => {
   it('follows the curve without a boss', () => {
-    expect(getPressure(30_000, noBoss)).toBeCloseTo(1.0, 6);
-    expect(getPressure(100_000, noBoss)).toBeCloseTo(2.2, 6);
+    expect(getPressure(toCycleTime(30_000), noBoss)).toBeCloseTo(1.0, 6);
+    expect(getPressure(toCycleTime(100_000), noBoss)).toBeCloseTo(2.2, 6);
   });
 
   it('holds 1.0 while a boss is alive between 75s and 110s', () => {
-    expect(getPressure(75_000, boss)).toBeCloseTo(1.0, 6);
-    expect(getPressure(100_000, boss)).toBeCloseTo(1.0, 6);
-    expect(getPressure(110_000, boss)).toBeCloseTo(curvePressure(110), 6);
+    expect(getPressure(toCycleTime(75_000), boss)).toBeCloseTo(1.0, 6);
+    expect(getPressure(toCycleTime(100_000), boss)).toBeCloseTo(1.0, 6);
+    expect(getPressure(toCycleTime(110_000), boss)).toBeCloseTo(curvePressure(110), 6);
     expect(curvePressure(110)).toBeCloseTo(2.4, 6);
   });
 
   it('adds +3.4 per cycle', () => {
-    expect(getPressure(255_000, boss)).toBeCloseTo(4.4, 6);
-    expect(getPressure(200_000, noBoss)).toBeCloseTo(4.2, 6);
+    expect(getPressure(toCycleTime(255_000), boss)).toBeCloseTo(4.4, 6);
+    expect(getPressure(toCycleTime(200_000), noBoss)).toBeCloseTo(4.2, 6);
   });
 
   it('is continuous across the cycle boundary', () => {
-    expect(Math.abs(getPressure(180_000, noBoss) - getPressure(179_999, noBoss))).toBeLessThan(0.01);
+    expect(Math.abs(getPressure(toCycleTime(180_000), noBoss) - getPressure(toCycleTime(179_999), noBoss))).toBeLessThan(0.01);
   });
 });
 
@@ -104,7 +108,7 @@ describe('unlockedKinds', () => {
     [190_000, false, ['normal', 'charger', 'sniper', 'defender', 'mine']],
     [260_000, true, ['normal', 'charger']],
   ])('at %dms bossAlive=%s', (ms, alive, expected) => {
-    expect(unlockedKinds(ms, { bossAlive: alive })).toEqual(expected);
+    expect(unlockedKinds(toCycleTime(ms), { bossAlive: alive })).toEqual(expected);
   });
 });
 
@@ -136,5 +140,34 @@ describe('pickKind', () => {
 
   it('falls back to normal when all weights are zero', () => {
     expect(pickKind({ normal: 0, charger: 0, sniper: 0, defender: 0, mine: 0 }, 0.3)).toBe('normal');
+  });
+});
+
+describe('cycle clock', () => {
+  it('rolls every 180s when no boss is alive', () => {
+    const c = advanceCycleClock(createCycleClock(), 200_000, false);
+    expect(c).toEqual({ cycle: 1, startMs: 180_000 });
+    expect(cycleTimeOf(c, 200_000)).toEqual({ cycle: 1, inCycleMs: 20_000 });
+    expect(advanceCycleClock(createCycleClock(), 400_000, false)).toEqual({ cycle: 2, startMs: 360_000 });
+  });
+
+  it('holds at the cycle end while a boss is alive', () => {
+    const held = advanceCycleClock(createCycleClock(), 200_000, true);
+    expect(held).toEqual({ cycle: 0, startMs: 0 });
+    expect(cycleTimeOf(held, 200_000)).toEqual({ cycle: 0, inCycleMs: 180_000 });
+    expect(getPressure(cycleTimeOf(held, 200_000), { bossAlive: true })).toBeCloseTo(3.8, 6);
+  });
+
+  it('starts the next cycle at the moment a late boss dies', () => {
+    const late = restartCycleIfLate(createCycleClock(), 200_000);
+    expect(late).toEqual({ cycle: 1, startMs: 200_000 });
+    expect(cycleTimeOf(late, 200_000)).toEqual({ cycle: 1, inCycleMs: 0 });
+    // the next frame (no boss) must not roll again
+    expect(advanceCycleClock(late, 200_016, false)).toBe(late);
+  });
+
+  it('keeps the cycle when the boss dies in time', () => {
+    const clock = createCycleClock();
+    expect(restartCycleIfLate(clock, 120_000)).toBe(clock);
   });
 });
