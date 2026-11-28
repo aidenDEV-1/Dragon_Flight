@@ -77,6 +77,19 @@ npm test
 npm run build
 ```
 
+## 브라우저 검증 (e2e)
+
+설치된 Chrome을 `playwright-core`로 조종해 실제 게임 화면에서 규칙을 확인합니다. 개발 모드에서만 노출되는 `window.__SKY_GAME__` 훅을 사용하므로 **`npm run dev`가 켜져 있어야** 합니다.
+
+```bash
+npm run dev                         # 다른 터미널에서 실행해 둠
+npm --prefix app run e2e            # 전체 8개 묶음 (약 5분)
+npm --prefix app run e2e -- mines   # 특정 묶음만: weapon-powerups, ultimate, enemies, sniper, mines, boss-gunship, boss-fortress, combat
+```
+
+- 스크린샷은 `app/e2e/out/`에 저장됩니다(git 제외).
+- 환경변수: `CHROME_PATH`(기본 macOS Chrome 경로), `E2E_URL`(기본 `http://localhost:5180/`), `E2E_OUT`.
+
 ## 배포 메모 (아직 범위 밖)
 
 - Azure Static Web Apps **Standard** 플랜 (커스텀 Entra 공급자는 Standard 전용)
