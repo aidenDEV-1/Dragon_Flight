@@ -1,6 +1,6 @@
 # Task: T09 통합 브라우저 검증 · FPS · README 갱신
 
-## Status: pending
+## Status: done
 
 ## Goal
 T01~T08 이 합쳐진 상태에서 한 판 전체 흐름(0~180초 + 2주기 보스)이 결정 문서대로 동작하는지 브라우저로 자동 확인하고, 성능(60 FPS)을 측정하며, README 에 새 조작법·게임 규칙을 반영한다. 발견된 버그는 이 Task 에서 수정한다(새 기능 추가 금지).
@@ -42,6 +42,11 @@ T01~T08 이 합쳐진 상태에서 한 판 전체 흐름(0~180초 + 2주기 보�
 - 규칙 요약: 3분 주기 난이도(75초 보스, 135초 숨 고르기, 주기마다 강화), 적 5종 한 줄 설명, 보스 2종 교대·처치 시 처치 수 +5000, 파워업 P/S/H 와 무기 20단계, 점수 = 처치 수 + 생존 초 × 10.
 - 밸런스 상수 위치 안내: `app/src/logic/difficulty.ts`, `weapon.ts`, `powerups.ts`, `ultimate.ts`, `enemyStats.ts`, `mines.ts`, `boss.ts`, `entities/bossA.ts`, `entities/bossB.ts`.
 
+## Execution Notes (2026-11-28)
+- 통합 시나리오 11개 전부 PASS: 곡선 0.40/1.00/1.60/2.20/1.81/3.80, 해금(20s normal / 40s +charger / 60s +sniper / 125s 지뢰), 75초 보스 A·바·HUD 오프셋, 유예 1.0→112초 2.44, P2/FINAL 전환+1초 무적, 궁극기(화면 적 0·보스 −10%·무적 1.47s), 처치 +5000, Lv20 18발·연사 가속, 2주기 요새 레이저, Lv20+FINAL 30초 FPS 평균 60.5(최저 60), 일시정지 시 시간·보스 타이머 정지·재시작 초기화, 페이지 오류 없음.
+- README: 조작·게임 규칙·밸런스 상수 위치 추가. 기존 "로컬 실행" 안내가 로컬 전용 모드 전환(`npm run dev` = Vite 단독, `dev:full` = 전체)과 달라 함께 정정.
+- 검증 스크립트는 scratchpad `e2e/combat.mjs`(+ `c02`~`c08`)에 있고 저장소에는 커밋하지 않음.
+
 ## Acceptance Criteria
 - [ ] I01 시나리오 11개 전부 PASS (실행 결과를 커밋 메시지 본문이 아닌 Task 문서 Execution Notes 에 기록)
 - [ ] FPS 평균 ≥ 55
@@ -65,6 +70,6 @@ Task: T09-integration-check
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

@@ -110,4 +110,4 @@ Task: T08-boss-b
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: e42de45
