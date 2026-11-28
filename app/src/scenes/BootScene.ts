@@ -37,6 +37,49 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    key: TextureKeys.EnemyCharger,
+    width: 24,
+    height: 24,
+    draw: (g) => {
+      g.fillStyle(COLORS.charger);
+      g.fillTriangle(12, 24, 0, 0, 24, 0);
+      g.fillStyle(0xffffff);
+      g.fillTriangle(12, 16, 8, 4, 16, 4);
+    },
+  },
+  {
+    key: TextureKeys.EnemyDefender,
+    width: 40,
+    height: 34,
+    draw: (g) => {
+      g.fillStyle(COLORS.defender);
+      g.fillRect(8, 8, 24, 18);
+      g.lineStyle(3, COLORS.shield, 0.9);
+      g.strokeEllipse(20, 17, 36, 30);
+    },
+  },
+  {
+    // same size as EnemyDefender so swapping textures keeps the body size
+    key: TextureKeys.EnemyDefenderBroken,
+    width: 40,
+    height: 34,
+    draw: (g) => {
+      g.fillStyle(COLORS.defender);
+      g.fillRect(8, 8, 24, 18);
+    },
+  },
+  {
+    key: TextureKeys.EnemyBulletLarge,
+    width: 20,
+    height: 20,
+    draw: (g) => {
+      g.fillStyle(0xce93d8);
+      g.fillCircle(10, 10, 9);
+      g.fillStyle(0xffffff, 0.7);
+      g.fillCircle(10, 10, 4);
+    },
+  },
+  {
     key: TextureKeys.PlayerBullet,
     width: 4,
     height: 14,

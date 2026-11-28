@@ -1,6 +1,6 @@
 # Task: T04 적 유형 프레임워크 + 일반형·돌진형·방어형
 
-## Status: pending
+## Status: done
 
 ## Goal
 적 행동을 GameScene 밖(`app/src/entities/`)으로 분리하는 구조(World 인터페이스, 유형별 스폰·업데이트)를 만들고, **일반형·돌진형·방어형** 3종을 T01 의 해금·가중치 규칙에 따라 스폰한다. 이후 저격형(T05)·지뢰형(T06)·보스 졸개 소환(T07~T08)은 이 구조에 함수만 추가한다.
@@ -187,6 +187,6 @@ Task: T04-enemy-framework
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

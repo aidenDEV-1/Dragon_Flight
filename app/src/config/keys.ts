@@ -10,8 +10,12 @@ export const SceneKeys = {
 export const TextureKeys = {
   Player: 'player',
   Enemy: 'enemy',
+  EnemyCharger: 'enemy-charger',
+  EnemyDefender: 'enemy-defender',
+  EnemyDefenderBroken: 'enemy-defender-broken',
   PlayerBullet: 'bullet-player',
   EnemyBullet: 'bullet-enemy',
+  EnemyBulletLarge: 'bullet-enemy-large',
   Powerup: 'powerup',
   PowerupShield: 'powerup-shield',
   PowerupHeal: 'powerup-heal',

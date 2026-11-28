@@ -1,0 +1,127 @@
+import Phaser from 'phaser';
+import { GAME_WIDTH } from '../config/constants';
+import { TextureKeys } from '../config/keys';
+import { CHARGER, createDefenderShield, defenderHit, DEFENDER, enemyHp, ENEMY_STATS, steerHeading } from '../logic/enemyStats';
+import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
+
+/** Ship kinds implemented so far (sniper is added in T05). */
+export type SpawnableShip = 'normal' | 'charger' | 'defender';
+
+const TEXTURES: Record<SpawnableShip, string> = {
+  normal: TextureKeys.Enemy,
+  charger: TextureKeys.EnemyCharger,
+  defender: TextureKeys.EnemyDefender,
+};
+
+function defaultPosition(kind: SpawnableShip): { x: number; y: number } {
+  switch (kind) {
+    case 'normal':
+      return { x: Phaser.Math.Between(30, GAME_WIDTH - 30), y: -30 };
+    case 'charger':
+      return { x: Math.random() < 0.5 ? 20 : GAME_WIDTH - 20, y: -20 };
+    case 'defender':
+      return { x: Phaser.Math.Between(50, GAME_WIDTH - 50), y: -40 };
+  }
+}
+
+export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y: number }): Sprite | null {
+  const enemy = world.enemies.get() as Sprite | null;
+  if (!enemy) return null;
+
+  // Pooled sprites keep the previous enemy's texture/rotation/tint/data: reset everything.
+  const pos = at ?? defaultPosition(kind);
+  enemy.enableBody(true, pos.x, pos.y, true, true);
+  enemy.setTexture(TEXTURES[kind]);
+  enemy.setBodySize(enemy.width, enemy.height, true);
+  enemy.setRotation(0).setAngularVelocity(0).clearTint().setAlpha(1);
+
+  const now = world.now();
+  const d = world.difficulty();
+  const state: EnemyState = {
+    kind,
+    hp: enemyHp(kind, d.baseEnemyHp),
+    nextFireAtMs: Infinity,
+    heading: 0,
+    speed: 0,
+    shield: null,
+  };
+
+  if (kind === 'normal') {
+    enemy.setVelocity(0, d.enemySpeed * ENEMY_STATS.normal.speedMul);
+    state.nextFireAtMs = now + Phaser.Math.Between(400, d.enemyFireIntervalMs);
+  } else if (kind === 'charger') {
+    state.heading = angleTo(enemy, world.player);
+    state.speed = d.enemySpeed * ENEMY_STATS.charger.speedMul;
+    enemy.setVelocity(Math.cos(state.heading) * state.speed, Math.sin(state.heading) * state.speed);
+    enemy.setRotation(state.heading - Math.PI / 2);
+  } else {
+    enemy.setVelocity(0, d.enemySpeed * ENEMY_STATS.defender.speedMul);
+    state.shield = createDefenderShield(d.pressure);
+    state.nextFireAtMs = now + Phaser.Math.Between(600, Math.round(d.enemyFireIntervalMs * DEFENDER.fireIntervalMul));
+  }
+
+  enemy.setData('state', state);
+  return enemy;
+}
+
+export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
+  const st = getEnemyState(enemy);
+  const now = world.now();
+  const d = world.difficulty();
+
+  switch (st.kind) {
+    case 'normal':
+      if (enemy.y >= 0 && now >= st.nextFireAtMs) {
+        world.fireEnemyBullet({ x: enemy.x, y: enemy.y + 14, angleRad: angleTo(enemy, world.player), speed: d.enemyBulletSpeed, size: 'small' });
+        st.nextFireAtMs = now + d.enemyFireIntervalMs;
+      }
+      break;
+    case 'charger': {
+      // weak homing: steer only until it reaches the player's height, then fly straight past
+      if (enemy.y < world.player.y - CHARGER.stopSteerAboveMarginPx) {
+        st.heading = steerHeading(st.heading, angleTo(enemy, world.player), (CHARGER.turnRadPerSec * dtMs) / 1000);
+      }
+      const maxSpeed = d.enemySpeed * ENEMY_STATS.charger.speedMul * CHARGER.maxSpeedMul;
+      st.speed = Math.min(maxSpeed, st.speed + (CHARGER.accel * dtMs) / 1000);
+      enemy.setVelocity(Math.cos(st.heading) * st.speed, Math.sin(st.heading) * st.speed);
+      enemy.setRotation(st.heading - Math.PI / 2); // texture points down
+      break;
+    }
+    case 'defender':
+      if (enemy.y >= 0 && now >= st.nextFireAtMs) {
+        world.fireEnemyBullet({
+          x: enemy.x,
+          y: enemy.y + 16,
+          angleRad: angleTo(enemy, world.player),
+          speed: d.enemyBulletSpeed * DEFENDER.bulletSpeedMul,
+          size: 'large',
+        });
+        st.nextFireAtMs = now + Math.round(d.enemyFireIntervalMs * DEFENDER.fireIntervalMul);
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+/** Applies a player bullet hit. Returns true when the enemy died (GameScene handles the kill). */
+export function onEnemyBulletHit(world: World, enemy: Sprite, baseDamage = 1): boolean {
+  const st = getEnemyState(enemy);
+  let damage = baseDamage;
+  if (st.shield) {
+    const wasUp = st.shield.up;
+    const r = defenderHit(st.shield, baseDamage);
+    st.shield = r.shield;
+    damage = r.damage;
+    // same size texture, so the body does not need resizing
+    if (wasUp && !r.shield.up) enemy.setTexture(TextureKeys.EnemyDefenderBroken);
+  }
+  st.hp -= damage;
+  if (st.hp <= 1e-6) return true;
+
+  enemy.setTintFill(0xffffff);
+  world.scene.time.delayedCall(50, () => {
+    if (enemy.active) enemy.clearTint();
+  });
+  return false;
+}

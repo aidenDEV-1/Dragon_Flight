@@ -10,6 +10,8 @@ export const COLORS = {
   enemy: 0xef5350,
   enemyCore: 0xffcdd2,
   enemyBullet: 0xff7043,
+  charger: 0xffa726,
+  defender: 0xab47bc,
   powerup: 0x66bb6a,
   shield: 0x4fc3f7,
   heal: 0xf06292,

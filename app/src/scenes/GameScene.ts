@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
-import { DifficultyParams, getDifficulty } from '../logic/difficulty';
+import { DifficultyParams, getDifficulty, kindWeights, pickKind, unlockedKinds, type EnemyKind } from '../logic/difficulty';
+import { onEnemyBulletHit, spawnShip, updateEnemy, type SpawnableShip } from '../entities/enemies';
+import type { EnemyBulletSpec, World } from '../entities/world';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
@@ -18,16 +20,19 @@ import type { GameOverData } from './GameOverScene';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
 
+/** Temporary until every kind exists (removed in T06). */
+const IMPLEMENTED_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['normal', 'charger', 'defender']);
+
 const PLAYER_SPEED = 300; // px/s
 const PLAYER_HITBOX = 12; // smaller than the 32px texture (bullet-hell convention)
 const PLAYER_START_Y = GAME_HEIGHT - 100;
-const ENEMY_SPAWN_MARGIN_X = 30;
 const OFFSCREEN_MARGIN = 40;
 const STARFIELD_SPEED = 60; // px/s
 const MAX_FRAME_DELTA_MS = 50; // avoid time jumps after a hiccup / tab switch
 const GAME_OVER_DELAY_MS = 700;
 const POWERUP_FALL_SPEED = 110; // px/s
 const PLAYER_BULLET_POOL = 600; // Lv20 fires 18 bullets per shot
+const ENEMY_BULLET_POOL = 600;
 
 const POWERUP_TEXTURES: Record<PowerupKind, string> = {
   power: TextureKeys.Powerup,
@@ -44,6 +49,8 @@ export class GameScene extends Phaser.Scene {
   private enemyBullets!: Phaser.Physics.Arcade.Group;
   private powerups!: Phaser.Physics.Arcade.Group;
   private hud!: Hud;
+  private world!: World;
+  private diff!: DifficultyParams;
   private shieldRing!: Phaser.GameObjects.Arc;
   private starfield!: Phaser.GameObjects.TileSprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -95,13 +102,23 @@ export class GameScene extends Phaser.Scene {
 
     this.playerBullets = this.physics.add.group({ defaultKey: TextureKeys.PlayerBullet, maxSize: PLAYER_BULLET_POOL });
     this.enemies = this.physics.add.group({ defaultKey: TextureKeys.Enemy, maxSize: 60 });
-    this.enemyBullets = this.physics.add.group({ defaultKey: TextureKeys.EnemyBullet, maxSize: 300 });
+    this.enemyBullets = this.physics.add.group({ defaultKey: TextureKeys.EnemyBullet, maxSize: ENEMY_BULLET_POOL });
     this.powerups = this.physics.add.group({ defaultKey: TextureKeys.Powerup, maxSize: 20 });
 
     this.player = this.physics.add.sprite(GAME_WIDTH / 2, PLAYER_START_Y, TextureKeys.Player);
     this.player.setCollideWorldBounds(true).setDepth(10);
     (this.player.body as Phaser.Physics.Arcade.Body).setSize(PLAYER_HITBOX, PLAYER_HITBOX, true);
     this.shieldRing = this.add.circle(0, 0, 20).setStrokeStyle(2, COLORS.shield, 0.9).setDepth(11).setVisible(false);
+
+    this.diff = getDifficulty(0, { bossAlive: false });
+    this.world = {
+      scene: this,
+      player: this.player,
+      enemies: this.enemies,
+      now: () => this.run.elapsedMs,
+      difficulty: () => this.diff,
+      fireEnemyBullet: (spec) => this.fireEnemyBullet(spec),
+    };
 
     const kb = this.input.keyboard!;
     this.cursors = kb.createCursorKeys();
@@ -136,7 +153,9 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(delta, MAX_FRAME_DELTA_MS);
     this.run.elapsedMs += dt;
     const now = this.run.elapsedMs;
-    const diff = getDifficulty(now, { bossAlive: false }); // T07 wires the real boss state
+    const ctx = { bossAlive: false }; // T07 wires the real boss state
+    this.diff = getDifficulty(now, ctx);
+    const diff = this.diff;
 
     this.starfield.tilePositionY -= (STARFIELD_SPEED * dt) / 1000;
     this.run.ultGauge = chargeByTime(this.run.ultGauge, dt);
@@ -152,15 +171,11 @@ export class GameScene extends Phaser.Scene {
     this.run.spawnAccumulatorMs += dt;
     if (this.run.spawnAccumulatorMs >= diff.spawnIntervalMs) {
       this.run.spawnAccumulatorMs -= diff.spawnIntervalMs;
-      this.spawnEnemy(diff);
+      this.spawnByKind(now, ctx);
     }
 
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
-      if (!enemy.active || enemy.y < 0) continue;
-      if (now >= (enemy.getData('nextFireAt') as number)) {
-        this.fireEnemyBullet(enemy, diff.enemyBulletSpeed);
-        enemy.setData('nextFireAt', now + diff.enemyFireIntervalMs);
-      }
+      if (enemy.active) updateEnemy(this.world, enemy, dt);
     }
 
     this.recycleOffscreen(this.playerBullets);
@@ -200,25 +215,24 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private spawnEnemy(diff: DifficultyParams): void {
-    const enemy = this.enemies.get() as Sprite | null;
-    if (!enemy) return;
-    const x = Phaser.Math.Between(ENEMY_SPAWN_MARGIN_X, GAME_WIDTH - ENEMY_SPAWN_MARGIN_X);
-    enemy.enableBody(true, x, -30, true, true);
-    enemy.setVelocity(0, diff.enemySpeed);
-    enemy.setData('hp', diff.baseEnemyHp);
-    enemy.setData('nextFireAt', this.run.elapsedMs + Phaser.Math.Between(400, diff.enemyFireIntervalMs));
-    enemy.clearTint();
+  private spawnByKind(now: number, ctx: { bossAlive: boolean }): void {
+    const available = unlockedKinds(now, ctx).filter((k) => IMPLEMENTED_KINDS.has(k));
+    const kind = available.length ? pickKind(kindWeights(this.diff.pressure, available), Math.random()) : 'normal';
+    spawnShip(this.world, kind as SpawnableShip);
   }
 
-  private fireEnemyBullet(enemy: Sprite, speed: number): void {
+  private fireEnemyBullet(spec: EnemyBulletSpec): Sprite | null {
     const bullet = this.enemyBullets.get() as Sprite | null;
-    if (!bullet) return;
-    bullet.enableBody(true, enemy.x, enemy.y + 14, true, true);
-    (bullet.body as Phaser.Physics.Arcade.Body).setCircle(4, 1, 1);
-    const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y, this.player.x, this.player.y);
-    const v = this.physics.velocityFromRotation(angle, speed);
+    if (!bullet) return null;
+    bullet.enableBody(true, spec.x, spec.y, true, true);
+    const large = spec.size === 'large';
+    bullet.setTexture(large ? TextureKeys.EnemyBulletLarge : TextureKeys.EnemyBullet);
+    const body = bullet.body as Phaser.Physics.Arcade.Body;
+    if (large) body.setCircle(8, 2, 2);
+    else body.setCircle(4, 1, 1);
+    const v = this.physics.velocityFromRotation(spec.angleRad, spec.speed);
     bullet.setVelocity(v.x, v.y);
+    return bullet;
   }
 
   private recycleOffscreen(group: Phaser.Physics.Arcade.Group): void {
@@ -239,16 +253,7 @@ export class GameScene extends Phaser.Scene {
     if (!bullet.active || !enemy.active) return;
 
     bullet.disableBody(true, true);
-    const hp = (enemy.getData('hp') as number) - 1;
-    if (hp <= 0) {
-      this.killEnemy(enemy);
-      return;
-    }
-    enemy.setData('hp', hp);
-    enemy.setTintFill(0xffffff);
-    this.time.delayedCall(50, () => {
-      if (enemy.active) enemy.clearTint();
-    });
+    if (onEnemyBulletHit(this.world, enemy)) this.killEnemy(enemy);
   }
 
   private killEnemy(enemy: Sprite, opts: { chargeUlt?: boolean } = {}): void {
