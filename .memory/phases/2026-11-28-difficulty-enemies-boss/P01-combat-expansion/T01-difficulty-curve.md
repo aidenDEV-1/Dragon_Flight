@@ -6,7 +6,7 @@
 `app/src/logic/difficulty.ts` 의 단순 증가 공식(`getDifficulty(elapsedMs)`)을 **그래프 기반 압박(pressure) 곡선**으로 교체한다. 보스 유예(75~110초)·주기 반복 강화·적 유형 해금/가중치 규칙까지 이 파일의 순수 함수로 확정해, 이후 Task(T04~T08)가 이 함수만 호출하면 되게 한다. 이 Task 에서는 아직 보스가 없으므로 GameScene 은 `bossAlive: false` 로 호출하고, 적은 기존 1종(일반형)만 스폰한다.
 
 ## Decision Summary
-- D01 그래프(0~180초) 선형 보간, D02 보스 생존 시 75~110초 압박 1.0 유예, D03 180초 주기 반복 + 회차마다 압박 +0.8, D04 유형 해금 순서, D05 압박→수치 변환식.
+- D01 그래프(0~180초) 선형 보간, D02 보스 생존 시 75~110초 압박 1.0 유예, D03 180초 주기 반복 + 회차마다 압박 +3.4(주기 경계에서 값이 이어지도록 — 사용자 지정), D04 유형 해금 순서, D05 압박→수치 변환식.
 - 규칙 파일은 **Phaser import 금지**(Vitest node 환경).
 
 ## Implementation
@@ -26,7 +26,7 @@
     [0, 0.4], [30, 1.0], [60, 1.6], [75, 1.0], [90, 2.0],
     [120, 2.6], [135, 1.8], [150, 3.0], [180, 3.8],
   ];
-  export const CYCLE_PRESSURE_STEP = 0.8;
+  export const CYCLE_PRESSURE_STEP = 3.4; // = 3.8 - 0.4: each cycle continues from the previous cycle's end value
   export const BOSS_SPAWN_IN_CYCLE_MS = 75_000;
   export const BOSS_GRACE_END_IN_CYCLE_MS = 110_000;
   export const BOSS_FIGHT_PRESSURE = 1.0;
@@ -122,7 +122,7 @@
 #### Details
 - `curvePressure`: 모든 `CURVE_POINTS` 점에서 정확히 그 값; 중간값 15s→0.7, 67.5s→1.3, 82.5s→1.5, 127.5s→2.2, 165s→3.4 (`toBeCloseTo(…, 6)`); -10→0.4, 999→3.8.
 - `toCycleTime(0)`={0,0}, `(179_999)`={0,179_999}, `(180_000)`={1,0}, `(-5)`={0,0}.
-- `getPressure`: 30s bossAlive false → 1.0; 100s bossAlive **true** → 1.0(유예), 100s false → 보간값(90→2.0, 120→2.6 사이 100s = 2.2); 110s true → `curvePressure(110)`(=2.4); 75s true → 1.0; 255s(=cycle1, 75s) true → 1.8; 200s(cycle1, 20s) false → `curvePressure(20)+0.8` (=0.8+0.8=1.6).
+- `getPressure`: 30s bossAlive false → 1.0; 100s bossAlive **true** → 1.0(유예), 100s false → 보간값(90→2.0, 120→2.6 사이 100s = 2.2); 110s true → `curvePressure(110)`(=2.4); 75s true → 1.0; 255s(=cycle1, 75s) true → 4.4(=1.0+3.4); 200s(cycle1, 20s) false → `curvePressure(20)+3.4` (=0.8+3.4=4.2); **연속성**: `getPressure(179_999,{bossAlive:false})` 와 `getPressure(180_000,{bossAlive:false})` 의 차이 < 0.01.
 - `paramsFromPressure(0.4)` = `{pressure:0.4, spawnIntervalMs:1208, baseEnemyHp:1, enemySpeed:124, enemyBulletSpeed:188, enemyFireIntervalMs:2480}`; `paramsFromPressure(100)` = 모든 상한값; `paramsFromPressure(-1)` 은 `paramsFromPressure(0)` 과 같음.
 - `unlockedKinds`: 0s→[normal]; 30s→[normal,charger]; 50s→+sniper; 80s bossAlive true→[normal,charger]; 95s bossAlive false→[normal,charger,sniper,defender]; 95s bossAlive true→[normal,charger]; 115s bossAlive true→[normal,charger,sniper,defender]; 125s false→5종; 190s(cycle1) false→5종; 260s(cycle1, 80s) true→[normal,charger].
 - `kindWeights`: 미해금 유형 0; p=0 에서 defender·mine 0.
@@ -147,7 +147,7 @@ Plan: 2026-11-28-difficulty-enemies-boss
 Phase: P01-combat-expansion
 Task: T01-difficulty-curve
 
-- interpolate the user's graph per 180s cycle and add +0.8 pressure per cycle
+- interpolate the user's graph per 180s cycle and add +3.4 pressure per cycle so cycles join smoothly
 - hold pressure at 1.0 while a boss is alive between 75s and 110s
 - add enemy kind unlock schedule, weights and weighted pick
 ```

@@ -20,7 +20,7 @@ T01~T08 이 합쳐진 상태에서 한 판 전체 흐름(0~180초 + 2주기 보�
 #### Details
 - 준비: `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"`, `npm run dev`(백그라운드) → `http://localhost:5180`. scratchpad 의 `e2e/` 에 `playwright-core@1` 설치(이미 있으면 재사용).
 - 시나리오(각 항목 PASS/FAIL 출력, 하나라도 FAIL 이면 exit 1). 게임 상태 접근은 `const s = __SKY_GAME__.scene.getScene('Game')`. 관찰 중 사망 방지를 위해 필요한 구간에서 `s.run.health.invincibleUntilMs = 1e12`.
-  1. **곡선**: `s.run.elapsedMs` 를 0/30/60/100(보스 없음)/135/180초로 설정 후 1프레임 뒤 `s.diff.pressure` ≈ 0.4/1.0/1.6/2.2/1.8/0.4+0.8(=1.2, 다음 주기 시작) (±0.05)
+  1. **곡선**: `s.run.elapsedMs` 를 0/30/60/100(보스 없음)/135/180초로 설정 후 1프레임 뒤 `s.diff.pressure` ≈ 0.4/1.0/1.6/2.2/1.8/3.8(=0.4+3.4, 다음 주기 시작 — 끊김 없음) (±0.05)
   2. **해금**: 10초 이상 관찰 구간별로 활성 적 `state.kind` 수집 — 20초대 normal 만, 40초대 charger 포함, 60초대 sniper 포함, 125초대 mine 경고(`s.hazards` 내부 지뢰 수 > 0) 발생
   3. **보스 등장**: `elapsedMs = 74_500` → 1초 내 `s.boss !== null`, `s.boss.kind === 'A'`, BossBar visible, HUD `setTopOffset` 적용(`s.hud` 의 hp 텍스트 y ≥ 40)
   4. **보스 유예**: 보스 생존 중 `elapsedMs = 100_000` → `s.diff.pressure ≈ 1.0`; `112_000` → `≈ 2.44`(90~120 보간: 2.0 + 0.6 × 22/30)
