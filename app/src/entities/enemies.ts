@@ -2,15 +2,19 @@ import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
 import { CHARGER, createDefenderShield, defenderHit, DEFENDER, enemyHp, ENEMY_STATS, steerHeading } from '../logic/enemyStats';
+import { initSniper, updateSniper } from './sniper';
 import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
 
-/** Ship kinds implemented so far (sniper is added in T05). */
-export type SpawnableShip = 'normal' | 'charger' | 'defender';
+/** Ship kinds implemented so far. */
+export type SpawnableShip = 'normal' | 'charger' | 'defender' | 'sniper';
+
+let spawnCounter = 0;
 
 const TEXTURES: Record<SpawnableShip, string> = {
   normal: TextureKeys.Enemy,
   charger: TextureKeys.EnemyCharger,
   defender: TextureKeys.EnemyDefender,
+  sniper: TextureKeys.EnemySniper,
 };
 
 function defaultPosition(kind: SpawnableShip): { x: number; y: number } {
@@ -21,6 +25,8 @@ function defaultPosition(kind: SpawnableShip): { x: number; y: number } {
       return { x: Math.random() < 0.5 ? 20 : GAME_WIDTH - 20, y: -20 };
     case 'defender':
       return { x: Phaser.Math.Between(50, GAME_WIDTH - 50), y: -40 };
+    case 'sniper':
+      return { x: Phaser.Math.Between(60, GAME_WIDTH - 60), y: -20 }; // initSniper repositions
   }
 }
 
@@ -39,11 +45,13 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
   const d = world.difficulty();
   const state: EnemyState = {
     kind,
+    spawnId: ++spawnCounter,
     hp: enemyHp(kind, d.baseEnemyHp),
     nextFireAtMs: Infinity,
     heading: 0,
     speed: 0,
     shield: null,
+    sniper: null,
   };
 
   if (kind === 'normal') {
@@ -54,6 +62,8 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     state.speed = d.enemySpeed * ENEMY_STATS.charger.speedMul;
     enemy.setVelocity(Math.cos(state.heading) * state.speed, Math.sin(state.heading) * state.speed);
     enemy.setRotation(state.heading - Math.PI / 2);
+  } else if (kind === 'sniper') {
+    initSniper(world, enemy, state);
   } else {
     enemy.setVelocity(0, d.enemySpeed * ENEMY_STATS.defender.speedMul);
     state.shield = createDefenderShield(d.pressure);
@@ -98,6 +108,9 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
         });
         st.nextFireAtMs = now + Math.round(d.enemyFireIntervalMs * DEFENDER.fireIntervalMul);
       }
+      break;
+    case 'sniper':
+      updateSniper(world, enemy);
       break;
     default:
       break;

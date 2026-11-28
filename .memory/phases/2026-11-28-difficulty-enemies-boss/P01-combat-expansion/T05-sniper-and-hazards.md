@@ -1,6 +1,6 @@
 # Task: T05 HazardLayer(조준선·레이저) + 저격형 3모드
 
-## Status: pending
+## Status: done
 
 ## Goal
 조준선(예고선)과 레이저 빔을 그리고 플레이어 판정을 하는 공용 **HazardLayer** 를 만들고, 그 위에 **저격형**을 구현한다. 저격형은 등장마다 가장자리 직선 / 대각선 / 일자 레이저 중 하나를 무작위로 골라, 조준선을 0.5초 보여준 뒤 발사하고, 2초 간격 3회 후 퇴장한다. HazardLayer 는 T06(지뢰)·T08(보스 B 레이저)에서 재사용한다.
@@ -152,6 +152,6 @@ Task: T05-sniper-and-hazards
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

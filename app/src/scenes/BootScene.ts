@@ -48,6 +48,18 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    // barrel points down; rotate by (aim - π/2) to point at the aim direction
+    key: TextureKeys.EnemySniper,
+    width: 28,
+    height: 28,
+    draw: (g) => {
+      g.fillStyle(0x26a69a);
+      g.fillCircle(14, 14, 11);
+      g.fillStyle(0xffffff);
+      g.fillRect(12, 14, 4, 14);
+    },
+  },
+  {
     key: TextureKeys.EnemyDefender,
     width: 40,
     height: 34,

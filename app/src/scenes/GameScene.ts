@@ -3,6 +3,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
 import { DifficultyParams, getDifficulty, kindWeights, pickKind, unlockedKinds, type EnemyKind } from '../logic/difficulty';
 import { onEnemyBulletHit, spawnShip, updateEnemy, type SpawnableShip } from '../entities/enemies';
+import { HazardLayer } from '../entities/hazards';
 import type { EnemyBulletSpec, World } from '../entities/world';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
@@ -21,7 +22,7 @@ import type { GameOverData } from './GameOverScene';
 type Sprite = Phaser.Physics.Arcade.Sprite;
 
 /** Temporary until every kind exists (removed in T06). */
-const IMPLEMENTED_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['normal', 'charger', 'defender']);
+const IMPLEMENTED_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['normal', 'charger', 'defender', 'sniper']);
 
 const PLAYER_SPEED = 300; // px/s
 const PLAYER_HITBOX = 12; // smaller than the 32px texture (bullet-hell convention)
@@ -50,6 +51,7 @@ export class GameScene extends Phaser.Scene {
   private powerups!: Phaser.Physics.Arcade.Group;
   private hud!: Hud;
   private world!: World;
+  private hazards!: HazardLayer;
   private diff!: DifficultyParams;
   private shieldRing!: Phaser.GameObjects.Arc;
   private starfield!: Phaser.GameObjects.TileSprite;
@@ -111,6 +113,7 @@ export class GameScene extends Phaser.Scene {
     this.shieldRing = this.add.circle(0, 0, 20).setStrokeStyle(2, COLORS.shield, 0.9).setDepth(11).setVisible(false);
 
     this.diff = getDifficulty(0, { bossAlive: false });
+    this.hazards = new HazardLayer(this);
     this.world = {
       scene: this,
       player: this.player,
@@ -118,6 +121,7 @@ export class GameScene extends Phaser.Scene {
       now: () => this.run.elapsedMs,
       difficulty: () => this.diff,
       fireEnemyBullet: (spec) => this.fireEnemyBullet(spec),
+      hazards: this.hazards,
     };
 
     const kb = this.input.keyboard!;
@@ -177,6 +181,7 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
       if (enemy.active) updateEnemy(this.world, enemy, dt);
     }
+    this.hazards.update(now, this.player, PLAYER_HITBOX / 2, () => this.damagePlayer());
 
     this.recycleOffscreen(this.playerBullets);
     this.recycleOffscreen(this.enemies);

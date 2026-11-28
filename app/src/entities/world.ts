@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import type { DifficultyParams } from '../logic/difficulty';
 import type { DefenderShield, ShipKind } from '../logic/enemyStats';
+import type { Segment } from '../logic/geometry';
+import type { EdgeSide, SniperMode, SniperPhase } from '../logic/sniper';
+import type { HazardLayer } from './hazards';
 
 export type Sprite = Phaser.Physics.Arcade.Sprite;
 
@@ -25,10 +28,25 @@ export interface World {
   /** this frame's difficulty params */
   difficulty(): DifficultyParams;
   fireEnemyBullet(spec: EnemyBulletSpec): Sprite | null;
+  readonly hazards: HazardLayer;
+}
+
+export interface SniperState {
+  mode: SniperMode;
+  side: EdgeSide;
+  spawnedAtMs: number;
+  /** entry destination */
+  target: { x: number; y: number };
+  lastPhase: SniperPhase;
+  firedShots: number;
+  aimAngle: number | null;
+  aimSeg: Segment | null;
 }
 
 export interface EnemyState {
   kind: ShipKind;
+  /** unique per spawn: pooled sprites are reused, so owner checks compare this */
+  spawnId: number;
   hp: number;
   /** Infinity = never fires */
   nextFireAtMs: number;
@@ -37,6 +55,7 @@ export interface EnemyState {
   /** px/s, current charger speed */
   speed: number;
   shield: DefenderShield | null;
+  sniper: SniperState | null;
 }
 
 export function getEnemyState(enemy: Sprite): EnemyState {

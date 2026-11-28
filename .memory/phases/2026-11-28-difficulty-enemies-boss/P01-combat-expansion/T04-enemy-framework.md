@@ -189,4 +189,4 @@ Task: T04-enemy-framework
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 45d406c
