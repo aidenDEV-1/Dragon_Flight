@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
 import { DifficultyParams, getDifficulty } from '../logic/difficulty';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
-import { getWeaponSpec, nextPowerLevel, PLAYER_BULLET_SPEED, shouldDropPowerup } from '../logic/weapon';
+import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
+import { fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
 import { Hud } from '../ui/Hud';
 import type { GameOverData } from './GameOverScene';
 
@@ -19,6 +20,13 @@ const STARFIELD_SPEED = 60; // px/s
 const MAX_FRAME_DELTA_MS = 50; // avoid time jumps after a hiccup / tab switch
 const GAME_OVER_DELAY_MS = 700;
 const POWERUP_FALL_SPEED = 110; // px/s
+const PLAYER_BULLET_POOL = 600; // Lv20 fires 18 bullets per shot
+
+const POWERUP_TEXTURES: Record<PowerupKind, string> = {
+  power: TextureKeys.Powerup,
+  shield: TextureKeys.PowerupShield,
+  heal: TextureKeys.PowerupHeal,
+};
 
 export class GameScene extends Phaser.Scene {
   // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
@@ -29,6 +37,7 @@ export class GameScene extends Phaser.Scene {
   private enemyBullets!: Phaser.Physics.Arcade.Group;
   private powerups!: Phaser.Physics.Arcade.Group;
   private hud!: Hud;
+  private shieldRing!: Phaser.GameObjects.Arc;
   private starfield!: Phaser.GameObjects.TileSprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: {
@@ -61,7 +70,7 @@ export class GameScene extends Phaser.Scene {
 
     this.starfield = this.add.tileSprite(0, 0, GAME_WIDTH, GAME_HEIGHT, TextureKeys.Starfield).setOrigin(0, 0);
 
-    this.playerBullets = this.physics.add.group({ defaultKey: TextureKeys.PlayerBullet, maxSize: 200 });
+    this.playerBullets = this.physics.add.group({ defaultKey: TextureKeys.PlayerBullet, maxSize: PLAYER_BULLET_POOL });
     this.enemies = this.physics.add.group({ defaultKey: TextureKeys.Enemy, maxSize: 60 });
     this.enemyBullets = this.physics.add.group({ defaultKey: TextureKeys.EnemyBullet, maxSize: 300 });
     this.powerups = this.physics.add.group({ defaultKey: TextureKeys.Powerup, maxSize: 20 });
@@ -69,6 +78,7 @@ export class GameScene extends Phaser.Scene {
     this.player = this.physics.add.sprite(GAME_WIDTH / 2, PLAYER_START_Y, TextureKeys.Player);
     this.player.setCollideWorldBounds(true).setDepth(10);
     (this.player.body as Phaser.Physics.Arcade.Body).setSize(PLAYER_HITBOX, PLAYER_HITBOX, true);
+    this.shieldRing = this.add.circle(0, 0, 20).setStrokeStyle(2, COLORS.shield, 0.9).setDepth(11).setVisible(false);
 
     const kb = this.input.keyboard!;
     this.cursors = kb.createCursorKeys();
@@ -110,7 +120,7 @@ export class GameScene extends Phaser.Scene {
     // Auto fire. No catch-up loop: after a frame drop we fire once, not a burst.
     if (now >= this.run.nextFireAtMs) {
       this.fireWeapon();
-      this.run.nextFireAtMs = now + getWeaponSpec(this.run.powerLevel).intervalMs;
+      this.run.nextFireAtMs = now + fireIntervalMs(this.run.powerLevel, now < this.run.rapidFireUntilMs);
     }
 
     this.run.spawnAccumulatorMs += dt;
@@ -133,6 +143,7 @@ export class GameScene extends Phaser.Scene {
     this.recycleOffscreen(this.powerups);
 
     this.player.setAlpha(isInvincible(this.run.health, now) ? (Math.floor(now / 100) % 2 ? 0.3 : 1) : 1);
+    this.shieldRing.setPosition(this.player.x, this.player.y).setVisible(this.run.health.shield);
     this.hud.update(this.run);
   }
 
@@ -224,7 +235,11 @@ export class GameScene extends Phaser.Scene {
   private dropPowerup(x: number, y: number): void {
     const powerup = this.powerups.get() as Sprite | null;
     if (!powerup) return;
+    const kind = pickPowerupKind(Math.random());
     powerup.enableBody(true, x, y, true, true);
+    // pooled sprites keep their previous texture/data: always reset both
+    powerup.setTexture(POWERUP_TEXTURES[kind]);
+    powerup.setData('kind', kind);
     powerup.setVelocity(0, POWERUP_FALL_SPEED);
     powerup.setAngularVelocity(90);
   }
@@ -233,9 +248,15 @@ export class GameScene extends Phaser.Scene {
     const powerup = powerupObj as Sprite;
     if (!powerup.active) return;
     powerup.disableBody(true, true);
-    const before = this.run.powerLevel;
-    this.run.powerLevel = nextPowerLevel(before);
-    this.hud.flash(this.run.powerLevel > before ? 'POWER UP!' : 'MAX POWER');
+    const result = applyPowerup(
+      { powerLevel: this.run.powerLevel, rapidFireUntilMs: this.run.rapidFireUntilMs, health: this.run.health },
+      powerup.getData('kind') as PowerupKind,
+      this.run.elapsedMs,
+    );
+    this.run.powerLevel = result.powerLevel;
+    this.run.rapidFireUntilMs = result.rapidFireUntilMs;
+    this.run.health = result.health;
+    this.hud.flash(result.message);
   }
 
   private onPlayerHitEnemy(_playerObj: unknown, enemyObj: unknown): void {
@@ -258,6 +279,10 @@ export class GameScene extends Phaser.Scene {
     const result = applyHit(this.run.health, this.run.elapsedMs);
     this.run.health = result.state;
     if (result.damaged) this.cameras.main.shake(120, 0.008);
+    if (result.shieldBroken) {
+      this.hud.flash('SHIELD BREAK');
+      this.cameras.main.flash(120, 79, 195, 247);
+    }
     if (result.dead) this.endRun();
   }
 

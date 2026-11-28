@@ -67,6 +67,29 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    key: TextureKeys.PowerupShield,
+    width: 20,
+    height: 20,
+    draw: (g) => {
+      g.fillStyle(COLORS.shield);
+      g.fillCircle(10, 10, 10);
+      g.lineStyle(2, 0xffffff);
+      g.strokeCircle(10, 10, 6);
+    },
+  },
+  {
+    key: TextureKeys.PowerupHeal,
+    width: 20,
+    height: 20,
+    draw: (g) => {
+      g.fillStyle(COLORS.heal);
+      g.fillCircle(10, 10, 10);
+      g.fillStyle(0xffffff);
+      g.fillRect(8, 4, 4, 12);
+      g.fillRect(4, 8, 12, 4);
+    },
+  },
+  {
     key: TextureKeys.Starfield,
     width: GAME_WIDTH,
     height: GAME_HEIGHT,

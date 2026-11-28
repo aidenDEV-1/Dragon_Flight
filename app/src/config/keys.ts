@@ -13,5 +13,7 @@ export const TextureKeys = {
   PlayerBullet: 'bullet-player',
   EnemyBullet: 'bullet-enemy',
   Powerup: 'powerup',
+  PowerupShield: 'powerup-shield',
+  PowerupHeal: 'powerup-heal',
   Starfield: 'starfield',
 } as const;

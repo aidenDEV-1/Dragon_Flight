@@ -28,7 +28,7 @@ describe('applyHit', () => {
   });
 
   it('does not damage a dead player again', () => {
-    const res = applyHit({ hp: 0, invincibleUntilMs: 0 }, 10_000);
+    const res = applyHit({ hp: 0, invincibleUntilMs: 0, shield: false }, 10_000);
     expect(res.damaged).toBe(false);
     expect(res.dead).toBe(true);
   });
@@ -37,5 +37,20 @@ describe('applyHit', () => {
     const state = createHealth();
     applyHit(state, 0);
     expect(state).toEqual(createHealth());
+  });
+});
+
+describe('shield', () => {
+  it('absorbs one hit and grants 1s invincibility', () => {
+    const shielded = { ...createHealth(), shield: true };
+    const r = applyHit(shielded, 1000);
+    expect(r.state.hp).toBe(3);
+    expect(r.state.shield).toBe(false);
+    expect(r.shieldBroken).toBe(true);
+    expect(r.damaged).toBe(false);
+    expect(r.state.invincibleUntilMs).toBe(2000);
+
+    expect(applyHit(r.state, 1500).state.hp).toBe(3); // still invincible
+    expect(applyHit(r.state, 2000).state.hp).toBe(2);
   });
 });

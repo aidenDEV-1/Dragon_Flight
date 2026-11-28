@@ -37,7 +37,8 @@ export class Hud {
     setIfChanged(this.hpText, '♥'.repeat(hp) + '♡'.repeat(Math.max(0, PLAYER_MAX_HP - hp)));
     setIfChanged(this.timeText, formatClock(run.elapsedMs, true));
     setIfChanged(this.killsText, `처치 ${run.kills}`);
-    setIfChanged(this.powerText, run.powerLevel >= MAX_POWER_LEVEL ? 'Lv MAX' : `Lv ${run.powerLevel}`);
+    const lv = run.powerLevel >= MAX_POWER_LEVEL ? 'Lv MAX' : `Lv ${run.powerLevel}`;
+    setIfChanged(this.powerText, run.elapsedMs < run.rapidFireUntilMs ? `${lv} ⚡` : lv);
   }
 
   flash(message: string): void {
