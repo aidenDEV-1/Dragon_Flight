@@ -10,6 +10,8 @@ export interface RunState {
   powerLevel: number;
   /** game time until which rapid fire (max-level P pickup) is active */
   rapidFireUntilMs: number;
+  /** ultimate gauge, 0..100 */
+  ultGauge: number;
   nextFireAtMs: number;
   spawnAccumulatorMs: number;
   isOver: boolean;
@@ -22,6 +24,7 @@ export function createRunState(): RunState {
     health: createHealth(),
     powerLevel: MIN_POWER_LEVEL,
     rapidFireUntilMs: 0,
+    ultGauge: 0,
     nextFireAtMs: 0,
     spawnAccumulatorMs: 0,
     isOver: false,

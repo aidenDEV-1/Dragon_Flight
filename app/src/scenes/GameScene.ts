@@ -6,6 +6,13 @@ import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
 import { fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
+import {
+  canUseUlt,
+  chargeByTime,
+  chargeUlt,
+  ULT_PER_KILL,
+  ultInvincibleUntil,
+} from '../logic/ultimate';
 import { Hud } from '../ui/Hud';
 import type { GameOverData } from './GameOverScene';
 
@@ -58,6 +65,22 @@ export class GameScene extends Phaser.Scene {
     this.scene.pause();
   };
 
+  private useUltimate = (): void => {
+    if (!this.run || this.run.isOver || !canUseUlt(this.run.ultGauge)) return;
+    const now = this.run.elapsedMs;
+    this.run.ultGauge = 0;
+    for (const enemy of this.enemies.getChildren() as Sprite[]) {
+      if (!enemy.active) continue;
+      // on-screen enemies only (ones still waiting above the screen survive)
+      if (enemy.x < -20 || enemy.x > GAME_WIDTH + 20 || enemy.y < -20 || enemy.y > GAME_HEIGHT + 20) continue;
+      this.killEnemy(enemy, { chargeUlt: false });
+    }
+    // T07: boss takes ULT_BOSS_DAMAGE_RATIO of max HP here
+    this.run.health = { ...this.run.health, invincibleUntilMs: ultInvincibleUntil(this.run.health.invincibleUntilMs, now) };
+    this.cameras.main.flash(300, 255, 255, 255);
+    this.hud.flash('ULTIMATE!');
+  };
+
   private resetKeysOnResume = (): void => {
     // keys released while paused would otherwise stay "down" and move the player by itself
     this.input.keyboard?.resetKeys();
@@ -94,6 +117,8 @@ export class GameScene extends Phaser.Scene {
     this.hud.update(this.run);
 
     kb.on('keydown-ESC', this.pauseGame);
+    // keyboard listeners are removed by Phaser on scene shutdown (unlike game.events below)
+    kb.on('keydown-SPACE', this.useUltimate);
     // game.events outlives this scene: listeners MUST be removed on shutdown or they pile up per restart
     this.game.events.on(Phaser.Core.Events.BLUR, this.pauseGame);
     this.game.events.on(Phaser.Core.Events.HIDDEN, this.pauseGame);
@@ -114,6 +139,7 @@ export class GameScene extends Phaser.Scene {
     const diff = getDifficulty(now, { bossAlive: false }); // T07 wires the real boss state
 
     this.starfield.tilePositionY -= (STARFIELD_SPEED * dt) / 1000;
+    this.run.ultGauge = chargeByTime(this.run.ultGauge, dt);
 
     this.updateMovement();
 
@@ -225,9 +251,11 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private killEnemy(enemy: Sprite): void {
+  private killEnemy(enemy: Sprite, opts: { chargeUlt?: boolean } = {}): void {
     const { x, y } = enemy; // read before disabling
     this.run.kills += 1;
+    // ultimate kills do not refill the gauge (prevents chaining ultimates)
+    if (opts.chargeUlt !== false) this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_KILL);
     enemy.disableBody(true, true);
     if (shouldDropPowerup(Math.random())) this.dropPowerup(x, y);
   }

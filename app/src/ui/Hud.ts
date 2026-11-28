@@ -7,6 +7,10 @@ import { MAX_POWER_LEVEL } from '../logic/weapon';
 
 const HUD_DEPTH = 100;
 const FLASH_BASE_Y = GAME_HEIGHT * 0.35;
+const ULT_BAR_X = 90;
+const ULT_BAR_W = 300;
+const ULT_BAR_H = 10;
+const ULT_BAR_Y = GAME_HEIGHT - 22;
 
 export class Hud {
   private readonly hpText: Phaser.GameObjects.Text;
@@ -15,6 +19,9 @@ export class Hud {
   private readonly powerText: Phaser.GameObjects.Text;
   private readonly flashText: Phaser.GameObjects.Text;
   private flashTween?: Phaser.Tweens.Tween;
+  private readonly ultBar: Phaser.GameObjects.Graphics;
+  private readonly ultReady: Phaser.GameObjects.Text;
+  private lastUltPct = -1;
 
   constructor(private readonly scene: Phaser.Scene) {
     const make = (x: number, y: number, size: string, color: string, bold = false) =>
@@ -29,6 +36,10 @@ export class Hud {
     this.killsText = make(GAME_WIDTH - 12, 10, '18px', COLORS.text).setOrigin(1, 0);
     this.powerText = make(GAME_WIDTH - 12, 34, '16px', COLORS.accent).setOrigin(1, 0);
     this.flashText = make(GAME_WIDTH / 2, FLASH_BASE_Y, '28px', COLORS.accent, true).setOrigin(0.5).setAlpha(0);
+
+    make(ULT_BAR_X - 8, ULT_BAR_Y - 4, '14px', COLORS.muted).setOrigin(1, 0).setText('ULT');
+    this.ultBar = scene.add.graphics().setDepth(HUD_DEPTH).setScrollFactor(0);
+    this.ultReady = make(ULT_BAR_X + ULT_BAR_W + 8, ULT_BAR_Y - 5, '14px', COLORS.accent, true).setText('SPACE!').setVisible(false);
   }
 
   update(run: RunState): void {
@@ -39,6 +50,22 @@ export class Hud {
     setIfChanged(this.killsText, `처치 ${run.kills}`);
     const lv = run.powerLevel >= MAX_POWER_LEVEL ? 'Lv MAX' : `Lv ${run.powerLevel}`;
     setIfChanged(this.powerText, run.elapsedMs < run.rapidFireUntilMs ? `${lv} ⚡` : lv);
+    this.updateUlt(run);
+  }
+
+  private updateUlt(run: RunState): void {
+    const pct = Math.floor(run.ultGauge);
+    if (pct !== this.lastUltPct) {
+      this.lastUltPct = pct;
+      // redraw only when the visible percentage changes
+      this.ultBar.clear();
+      this.ultBar.fillStyle(0x263238, 0.9).fillRect(ULT_BAR_X, ULT_BAR_Y, ULT_BAR_W, ULT_BAR_H);
+      this.ultBar.fillStyle(pct >= 100 ? 0xffd54f : 0xffb300).fillRect(ULT_BAR_X, ULT_BAR_Y, (ULT_BAR_W * pct) / 100, ULT_BAR_H);
+      this.ultBar.lineStyle(1, 0xffffff, 0.4).strokeRect(ULT_BAR_X, ULT_BAR_Y, ULT_BAR_W, ULT_BAR_H);
+    }
+    const ready = pct >= 100;
+    this.ultReady.setVisible(ready);
+    if (ready) this.ultReady.setAlpha(Math.floor(run.elapsedMs / 250) % 2 ? 0.4 : 1);
   }
 
   flash(message: string): void {
