@@ -1,6 +1,6 @@
 # Task: T06 지뢰형
 
-## Status: pending
+## Status: done
 
 ## Goal
 맵 일부 원형 구역(반지름 50px)에 빨간 경고를 1초 깜빡인 뒤 지뢰가 생성(폭발)되고, 그 순간 플레이어가 구역 안이면 체력 −1 이 되게 한다. 120초부터 등장하며, 압박이 높을수록 여러 개가 동시에, 플레이어 근처에 더 자주 생긴다. 이 Task 로 적 5종이 모두 구현되므로 GameScene 의 임시 `IMPLEMENTED_KINDS` 필터를 삭제한다.
@@ -99,6 +99,6 @@ Task: T06-mines
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

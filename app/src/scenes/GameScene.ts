@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
 import { DifficultyParams, getDifficulty, kindWeights, pickKind, unlockedKinds, type EnemyKind } from '../logic/difficulty';
-import { onEnemyBulletHit, spawnShip, updateEnemy, type SpawnableShip } from '../entities/enemies';
+import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
+import { spawnMines } from '../entities/mines';
 import { HazardLayer } from '../entities/hazards';
 import type { EnemyBulletSpec, World } from '../entities/world';
 import { applyHit, isInvincible } from '../logic/playerHealth';
@@ -20,9 +21,6 @@ import { Hud } from '../ui/Hud';
 import type { GameOverData } from './GameOverScene';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
-
-/** Temporary until every kind exists (removed in T06). */
-const IMPLEMENTED_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['normal', 'charger', 'defender', 'sniper']);
 
 const PLAYER_SPEED = 300; // px/s
 const PLAYER_HITBOX = 12; // smaller than the 32px texture (bullet-hell convention)
@@ -221,9 +219,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private spawnByKind(now: number, ctx: { bossAlive: boolean }): void {
-    const available = unlockedKinds(now, ctx).filter((k) => IMPLEMENTED_KINDS.has(k));
-    const kind = available.length ? pickKind(kindWeights(this.diff.pressure, available), Math.random()) : 'normal';
-    spawnShip(this.world, kind as SpawnableShip);
+    const available = unlockedKinds(now, ctx);
+    const kind: EnemyKind = available.length ? pickKind(kindWeights(this.diff.pressure, available), Math.random()) : 'normal';
+    if (kind === 'mine') spawnMines(this.world);
+    else spawnShip(this.world, kind);
   }
 
   private fireEnemyBullet(spec: EnemyBulletSpec): Sprite | null {

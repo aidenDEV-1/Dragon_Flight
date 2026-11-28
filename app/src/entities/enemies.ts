@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
-import { CHARGER, createDefenderShield, defenderHit, DEFENDER, enemyHp, ENEMY_STATS, steerHeading } from '../logic/enemyStats';
+import { CHARGER, createDefenderShield, type ShipKind, defenderHit, DEFENDER, enemyHp, ENEMY_STATS, steerHeading } from '../logic/enemyStats';
 import { initSniper, updateSniper } from './sniper';
 import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
 
-/** Ship kinds implemented so far. */
-export type SpawnableShip = 'normal' | 'charger' | 'defender' | 'sniper';
+/** Every ship kind (mines are hazard zones, see entities/mines.ts). */
+export type SpawnableShip = ShipKind;
 
 let spawnCounter = 0;
 
