@@ -101,7 +101,7 @@ export class GameScene extends Phaser.Scene {
     const dt = Math.min(delta, MAX_FRAME_DELTA_MS);
     this.run.elapsedMs += dt;
     const now = this.run.elapsedMs;
-    const diff = getDifficulty(now);
+    const diff = getDifficulty(now, { bossAlive: false }); // T07 wires the real boss state
 
     this.starfield.tilePositionY -= (STARFIELD_SPEED * dt) / 1000;
 
@@ -169,7 +169,7 @@ export class GameScene extends Phaser.Scene {
     const x = Phaser.Math.Between(ENEMY_SPAWN_MARGIN_X, GAME_WIDTH - ENEMY_SPAWN_MARGIN_X);
     enemy.enableBody(true, x, -30, true, true);
     enemy.setVelocity(0, diff.enemySpeed);
-    enemy.setData('hp', diff.enemyHp);
+    enemy.setData('hp', diff.baseEnemyHp);
     enemy.setData('nextFireAt', this.run.elapsedMs + Phaser.Math.Between(400, diff.enemyFireIntervalMs));
     enemy.clearTint();
   }

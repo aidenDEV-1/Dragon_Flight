@@ -1,6 +1,6 @@
 # Task: T01 3분 주기 난이도 곡선으로 교체
 
-## Status: pending
+## Status: done
 
 ## Goal
 `app/src/logic/difficulty.ts` 의 단순 증가 공식(`getDifficulty(elapsedMs)`)을 **그래프 기반 압박(pressure) 곡선**으로 교체한다. 보스 유예(75~110초)·주기 반복 강화·적 유형 해금/가중치 규칙까지 이 파일의 순수 함수로 확정해, 이후 Task(T04~T08)가 이 함수만 호출하면 되게 한다. 이 Task 에서는 아직 보스가 없으므로 GameScene 은 `bossAlive: false` 로 호출하고, 적은 기존 1종(일반형)만 스폰한다.
@@ -153,6 +153,6 @@ Task: T01-difficulty-curve
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
