@@ -181,4 +181,4 @@ Task: T07-boss-core-and-boss-a
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 6b9ae3a

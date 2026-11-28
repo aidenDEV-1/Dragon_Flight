@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
-import { applyBossDamage, BOSS, BossDamageResult, BossHealth, BossKind, bossMaxHp } from '../logic/boss';
+import { applyBossDamage, BOSS, BossDamageResult, BossHealth, BossKind, bossIntervalFactor, bossMaxHp } from '../logic/boss';
 import { updateBossA } from './bossA';
+import { updateBossB } from './bossB';
 import type { Sprite, World } from './world';
 
 const FIRST_SHOT_DELAY_MS = 600;
@@ -21,6 +22,8 @@ export class Boss {
   /** remaining aimed shots in the current burst (gunship final) */
   burstLeft = 0;
   patrolDir: 1 | -1 = 1;
+  /** false after destroy(): pending telegraphs/beams check this */
+  alive = true;
 
   constructor(world: World, kind: BossKind, cycle: number) {
     this.kind = kind;
@@ -41,11 +44,11 @@ export class Boss {
     return nowMs - this.spawnedAtMs < BOSS.enterMs;
   }
 
-  /** Pattern timer: first fire after a short delay, then every intervalMs. */
+  /** Pattern timer: first fire after a short delay, then every intervalMs (shorter in later cycles). */
   due(key: string, intervalMs: number, nowMs: number): boolean {
     if (this.timers[key] === undefined) this.timers[key] = nowMs + FIRST_SHOT_DELAY_MS;
     if (nowMs < this.timers[key]) return false;
-    this.timers[key] = nowMs + intervalMs;
+    this.timers[key] = nowMs + intervalMs * bossIntervalFactor(this.cycle);
     return true;
   }
 
@@ -62,9 +65,10 @@ export class Boss {
 
     switch (this.kind) {
       case 'A':
-      default:
-        // T08: case 'B' gets its own patterns; until then B reuses the gunship patterns
         updateBossA(world, this, dtMs);
+        break;
+      case 'B':
+        updateBossB(world, this, dtMs);
         break;
     }
     this.sprite.setAlpha(now < this.health.invulnUntilMs && Math.floor(now / 80) % 2 ? 0.5 : 1);
@@ -81,6 +85,7 @@ export class Boss {
   }
 
   destroy(): void {
+    this.alive = false;
     this.sprite.destroy();
   }
 }

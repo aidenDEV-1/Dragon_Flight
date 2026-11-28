@@ -17,6 +17,7 @@ export const TextureKeys = {
   PlayerBullet: 'bullet-player',
   EnemyBullet: 'bullet-enemy',
   EnemyBulletLarge: 'bullet-enemy-large',
+  EnemyMissile: 'bullet-enemy-missile',
   Powerup: 'powerup',
   PowerupShield: 'powerup-shield',
   PowerupHeal: 'powerup-heal',

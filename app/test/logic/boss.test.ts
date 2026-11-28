@@ -59,3 +59,20 @@ describe('applyBossDamage', () => {
     expect(r.phaseChanged).toBe(false);
   });
 });
+
+describe('cycle escalation and fortress columns', () => {
+  it('shortens intervals per cycle', async () => {
+    const { bossIntervalFactor } = await import('../../src/logic/boss');
+    expect(bossIntervalFactor(0)).toBe(1);
+    expect(bossIntervalFactor(1)).toBeCloseTo(0.8696, 4);
+    expect(bossIntervalFactor(-1)).toBe(1);
+  });
+
+  it('keeps the second laser column apart from the first', async () => {
+    const { pickSecondColumn } = await import('../../src/logic/boss');
+    const always = (v: number) => () => v;
+    expect(pickSecondColumn(always(0.5), 100)).toBe(240);
+    expect(pickSecondColumn(always(0.5), 240)).toBe(360);
+    expect(pickSecondColumn(always(0.9), 400)).toBe(280);
+  });
+});

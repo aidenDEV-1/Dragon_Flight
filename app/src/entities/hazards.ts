@@ -17,6 +17,8 @@ interface Beam {
   untilMs: number;
   color: number;
   hit: boolean;
+  /** cancels the beam if its owner dies before it fires */
+  alive?: () => boolean;
 }
 
 interface Mine {
@@ -54,8 +56,8 @@ export class HazardLayer {
     this.telegraphs.push({ seg, untilMs, color, alive });
   }
 
-  addBeam(seg: Segment, halfWidth: number, fromMs: number, untilMs: number, color = 0xff5252): void {
-    this.beams.push({ seg, halfWidth, fromMs, untilMs, color, hit: false });
+  addBeam(seg: Segment, halfWidth: number, fromMs: number, untilMs: number, color = 0xff5252, alive?: () => boolean): void {
+    this.beams.push({ seg, halfWidth, fromMs, untilMs, color, hit: false, alive });
   }
 
   addMine(x: number, y: number, radius: number, explodeAtMs: number): void {
@@ -64,7 +66,8 @@ export class HazardLayer {
 
   update(nowMs: number, player: { x: number; y: number }, playerRadius: number, onPlayerHit: () => void): void {
     this.telegraphs = this.telegraphs.filter((t) => nowMs < t.untilMs && (t.alive?.() ?? true));
-    this.beams = this.beams.filter((b) => nowMs < b.untilMs);
+    // a scheduled beam whose owner died is cancelled; a beam already firing finishes
+    this.beams = this.beams.filter((b) => nowMs < b.untilMs && !(nowMs < b.fromMs && b.alive && !b.alive()));
 
     for (const b of this.beams) {
       if (b.hit || nowMs < b.fromMs) continue;

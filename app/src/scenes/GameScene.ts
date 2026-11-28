@@ -8,7 +8,8 @@ import { BOSS_BAR, BossBar } from '../ui/BossBar';
 import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
 import { spawnMines } from '../entities/mines';
 import { HazardLayer } from '../entities/hazards';
-import type { EnemyBulletSpec, World } from '../entities/world';
+import { angleTo, type EnemyBulletSpec, type HomingData, type World } from '../entities/world';
+import { steerHeading } from '../logic/enemyStats';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
@@ -201,6 +202,7 @@ export class GameScene extends Phaser.Scene {
       this.boss.update(this.world, dt);
       if (this.boss) this.bossBar.update(this.boss.health, dt);
     }
+    this.updateHomingBullets(dt);
     this.hazards.update(now, this.player, PLAYER_HITBOX / 2, () => this.damagePlayer());
 
     this.recycleOffscreen(this.playerBullets);
@@ -299,14 +301,37 @@ export class GameScene extends Phaser.Scene {
     const bullet = this.enemyBullets.get() as Sprite | null;
     if (!bullet) return null;
     bullet.enableBody(true, spec.x, spec.y, true, true);
-    const large = spec.size === 'large';
-    bullet.setTexture(large ? TextureKeys.EnemyBulletLarge : TextureKeys.EnemyBullet);
     const body = bullet.body as Phaser.Physics.Arcade.Body;
-    if (large) body.setCircle(8, 2, 2);
-    else body.setCircle(4, 1, 1);
+    if (spec.size === 'large') {
+      bullet.setTexture(TextureKeys.EnemyBulletLarge).setRotation(0);
+      body.setCircle(8, 2, 2);
+    } else if (spec.size === 'missile') {
+      bullet.setTexture(TextureKeys.EnemyMissile).setRotation(spec.angleRad - Math.PI / 2);
+      body.setCircle(5, 0, 4);
+    } else {
+      bullet.setTexture(TextureKeys.EnemyBullet).setRotation(0);
+      body.setCircle(4, 1, 1);
+    }
+    // pooled bullets must never inherit a previous missile's homing data
+    const homing: HomingData | null = spec.homing
+      ? { untilMs: this.run.elapsedMs + spec.homing.durationMs, turnRadPerSec: spec.homing.turnRadPerSec, heading: spec.angleRad, speed: spec.speed }
+      : null;
+    bullet.setData('homing', homing);
     const v = this.physics.velocityFromRotation(spec.angleRad, spec.speed);
     bullet.setVelocity(v.x, v.y);
     return bullet;
+  }
+
+  private updateHomingBullets(dt: number): void {
+    const now = this.run.elapsedMs;
+    for (const bullet of this.enemyBullets.getChildren() as Sprite[]) {
+      if (!bullet.active) continue;
+      const h = bullet.getData('homing') as HomingData | null;
+      if (!h || now >= h.untilMs) continue; // after homing ends it keeps flying straight
+      h.heading = steerHeading(h.heading, angleTo(bullet, this.player), (h.turnRadPerSec * dt) / 1000);
+      bullet.setVelocity(Math.cos(h.heading) * h.speed, Math.sin(h.heading) * h.speed);
+      bullet.setRotation(h.heading - Math.PI / 2);
+    }
   }
 
   private recycleOffscreen(group: Phaser.Physics.Arcade.Group): void {

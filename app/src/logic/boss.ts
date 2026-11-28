@@ -18,6 +18,24 @@ export const BOSS = {
 
 export const BOSS_NAMES: Record<BossKind, string> = { A: '포격함', B: '요새' };
 
+/** Pattern intervals shrink each cycle (cycle 1 ≈ 13% faster). */
+export function bossIntervalFactor(cycle: number): number {
+  return 1 / (1 + 0.15 * Math.max(0, cycle));
+}
+
+export const BOSS_B_LASER = { telegraphMs: 700, beamMs: 400, halfWidth: 12, minColumnGap: 80, minX: 40, maxX: 440 } as const;
+
+/** Second laser column at least minColumnGap away from firstX. `rand` is called up to 5 times. */
+export function pickSecondColumn(rand: () => number, firstX: number): number {
+  const { minX, maxX, minColumnGap } = BOSS_B_LASER;
+  for (let i = 0; i < 5; i += 1) {
+    const x = minX + rand() * (maxX - minX);
+    if (Math.abs(x - firstX) >= minColumnGap) return x;
+  }
+  const right = firstX + 120;
+  return right <= maxX ? right : Math.max(minX, firstX - 120);
+}
+
 export function bossKindForCycle(cycle: number): BossKind {
   return cycle % 2 === 0 ? 'A' : 'B';
 }

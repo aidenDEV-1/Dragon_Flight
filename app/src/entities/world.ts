@@ -12,7 +12,15 @@ export interface EnemyBulletSpec {
   y: number;
   angleRad: number;
   speed: number;
-  size: 'small' | 'large';
+  size: 'small' | 'large' | 'missile';
+  homing?: { durationMs: number; turnRadPerSec: number };
+}
+
+export interface HomingData {
+  untilMs: number;
+  turnRadPerSec: number;
+  heading: number;
+  speed: number;
 }
 
 /**

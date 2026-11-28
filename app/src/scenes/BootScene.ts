@@ -92,6 +92,18 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    // nose points down; rotate by (heading - π/2)
+    key: TextureKeys.EnemyMissile,
+    width: 10,
+    height: 18,
+    draw: (g) => {
+      g.fillStyle(0xff7043);
+      g.fillTriangle(5, 18, 0, 4, 10, 4);
+      g.fillStyle(0xffffff);
+      g.fillRect(3, 0, 4, 5);
+    },
+  },
+  {
     key: TextureKeys.PlayerBullet,
     width: 4,
     height: 14,
