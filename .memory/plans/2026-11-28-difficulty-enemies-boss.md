@@ -20,4 +20,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 난이도·무기·파워업·궁극기·적 5종·보스 2종을 클라이언트에 구현 | [P01](../phases/2026-11-28-difficulty-enemies-boss/P01-combat-expansion/phase.md) |
+| P01 | `done` ✅ | 난이도·무기·파워업·궁극기·적 5종·보스 2종을 클라이언트에 구현 | [P01](../phases/2026-11-28-difficulty-enemies-boss/P01-combat-expansion/phase.md) |

@@ -11,7 +11,7 @@
 | T06 | `done` ✅ | 지뢰형(경고 1초 후 폭발) — HazardLayer 확장 | [T06](./T06-mines.md) |
 | T07 | `done` ✅ | 보스 공통(등장·페이즈·체력 바·보상·궁극기 연동) + 보스 A 포격함 | [T07](./T07-boss-core-and-boss-a.md) |
 | T08 | `done` ✅ | 보스 B 요새(레이저·지뢰·유도탄) + 주기별 교대·강화 | [T08](./T08-boss-b.md) |
-| T09 | `in_progress` 🔵 | 통합 브라우저 검증·FPS·README 조작법 갱신 | [T09](./T09-integration-check.md) |
+| T09 | `done` ✅ | 통합 브라우저 검증·FPS·README 조작법 갱신 | [T09](./T09-integration-check.md) |
 
 ## Progress
-- done: 8/9 (active: T09)
+- done: 9/9 (active: -)
