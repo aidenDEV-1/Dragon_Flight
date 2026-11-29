@@ -1,6 +1,6 @@
 # Task: T03 저격형 본체 무적
 
-## Status: pending
+## Status: done
 
 ## Goal
 저격형(sniper) 본체가 플레이어의 어떤 공격(일반 탄·초승달 탄·펫 유도탄·Space 궁극기)으로도 피해를 입거나 제거되지 않게 한다. 탄은 저격형에 소모되지 않고 통과한다. 저격형은 기존 타임라인대로 3발 후 스스로 퇴장한다.
@@ -75,6 +75,6 @@ Task: T03-sniper-invincible
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

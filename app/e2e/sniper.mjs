@@ -1,4 +1,4 @@
-// Sniper modes (edge/diagonal/laser), telegraph lock, kill cancels telegraph, exit after 3 shots.
+// Sniper modes (edge/diagonal/laser), telegraph lock, immunity to player attacks, forced kill cancels telegraph, exit after 3 shots.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -58,7 +58,7 @@ await t.sleep(100);
 const after = await telegraphs();
 await t.sleep(600);
 const shots = await t.game((s) => s.enemyBullets.countActive(true));
-t.check('killing sniper removes telegraph, no shot', m3.mode === 'diagonal' && before === 1 && after === 0 && shots === 0, { before, after, shots });
+t.check('dead sniper (forced) removes telegraph, no shot', m3.mode === 'diagonal' && before === 1 && after === 0 && shots === 0, { before, after, shots });
 
 // 3 shots then leaves
 await setup();
@@ -66,4 +66,14 @@ await spawn('diagonal', 'top');
 await t.sleep(8800);
 const gone = await t.game((s) => s.enemies.countActive(true));
 t.check('fires 3 times and leaves', gone === 0, gone);
+// immune: player bullets (bolt Lv5 and piercing crescent Lv9) pass through
+for (const lv of [5, 9]) {
+  await setup();
+  await spawn('edge', 'top');
+  await t.sleep(700); // entered
+  const st0 = await t.game((s, lv) => { const e = s.enemies.getChildren().find((x) => x.active); s.player.setPosition(e.x, e.y + 200); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return { hp: e.getData('state').hp, kills: s.run.kills }; }, lv);
+  await t.sleep(1500);
+  const st1 = await t.game((s) => { const e = s.enemies.getChildren().find((x) => x.active && x.getData('state').kind === 'sniper'); s.run.nextFireAtMs = 1e12; return { alive: !!e, hp: e?.getData('state').hp, kills: s.run.kills }; });
+  t.check(`sniper ignores player bullets (Lv${lv})`, st1.alive && st1.hp === st0.hp && st1.kills === st0.kills, { st0, st1 });
+}
 await t.finish();

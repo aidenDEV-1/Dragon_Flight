@@ -47,3 +47,8 @@ export function defenderHit(shield: DefenderShield, baseDamage = 1): { damage: n
   const hitsLeft = shield.hitsLeft - 1;
   return { damage: baseDamage * DEFENDER.shieldDamageFactor, shield: { up: hitsLeft > 0, hitsLeft } };
 }
+
+/** Kinds the player can never damage (snipers are dodge-only). */
+export function isInvulnerableKind(kind: ShipKind): boolean {
+  return kind === 'sniper';
+}

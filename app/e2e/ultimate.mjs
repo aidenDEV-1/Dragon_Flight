@@ -13,23 +13,31 @@ t.check('space below 100% does nothing', notUsed >= g1, notUsed);
 // let enemies come, then fire ultimate
 await t.game((s) => { s.run.elapsedMs = 60000; s.run.health.invincibleUntilMs = 1e12; return 1; });
 await t.sleep(4000);
+const sniperId = await t.page.evaluate(async () => {
+  const s = window.__SKY_GAME__.scene.getScene('Game');
+  const mod = await import('/src/entities/enemies.ts');
+  const e = mod.spawnShip(s.world, 'sniper');
+  return e.getData('state').spawnId;
+});
 await t.game((s) => { s.run.ultGauge = 100; return 1; });
-await t.sleep(300);
+await t.sleep(700); // sniper entry
 await t.page.screenshot({ path: `${OUT}/ultimate-ready.png` });
 const before = await t.game((s) => ({
-  onScreen: s.enemies.getChildren().filter((e) => e.active && e.y >= -20 && e.y <= 820).length,
+  onScreen: s.enemies.getChildren().filter((e) => e.active && e.y >= -20 && e.y <= 820 && e.getData('state').kind !== 'sniper').length,
   kills: s.run.kills, bullets: s.enemyBullets.countActive(true), ready: s.hud.ultReady.visible,
 }));
 await t.game((s) => { s.run.health.invincibleUntilMs = 0; return 1; });
 await t.page.keyboard.press('Space');
 await t.sleep(50);
 const after = await t.game((s) => ({
-  onScreen: s.enemies.getChildren().filter((e) => e.active && e.y >= -20 && e.y <= 820).length,
+  onScreen: s.enemies.getChildren().filter((e) => e.active && e.y >= -20 && e.y <= 820 && e.getData('state').kind !== 'sniper').length,
   kills: s.run.kills, gauge: s.run.ultGauge, inv: s.run.health.invincibleUntilMs - s.run.elapsedMs,
   bullets: s.enemyBullets.countActive(true), flash: s.hud.flashText.text,
 }));
+const sniperAlive = await t.game((s, id) => s.enemies.getChildren().some((e) => e.active && e.getData('state').spawnId === id), sniperId);
 t.check('SPACE! shown at 100%', before.ready);
 t.check('ultimate clears on-screen enemies with kill credit', before.onScreen > 0 && after.onScreen === 0 && after.kills - before.kills >= before.onScreen, { before, after });
 t.check('gauge reset, ~1.5s invincible', after.gauge < 1 && after.inv > 1300 && after.inv <= 1500, after);
 t.check('enemy bullets kept', before.bullets === 0 || after.bullets > 0, { before: before.bullets, after: after.bullets });
+t.check('sniper survives the ultimate', sniperAlive, { sniperId });
 await t.finish();

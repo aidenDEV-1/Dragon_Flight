@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefenderShield, defenderHit, enemyHp, steerHeading } from '../../src/logic/enemyStats';
+import { createDefenderShield, defenderHit, enemyHp, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
 
 describe('enemyHp', () => {
   it('scales base HP per kind with a minimum of 1', () => {
@@ -40,5 +40,14 @@ describe('defender shield', () => {
     }
     expect(shield.up).toBe(false);
     expect(defenderHit(shield).damage).toBe(1.25);
+  });
+});
+
+describe('isInvulnerableKind', () => {
+  it('only snipers are immune', () => {
+    expect(isInvulnerableKind('sniper')).toBe(true);
+    expect(isInvulnerableKind('normal')).toBe(false);
+    expect(isInvulnerableKind('charger')).toBe(false);
+    expect(isInvulnerableKind('defender')).toBe(false);
   });
 });

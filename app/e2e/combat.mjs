@@ -15,14 +15,27 @@ t.check('1 curve values', pts.every(([, p], i) => near(got[i], p)), got.map((v) 
 // 2. unlocks
 const seenAt = async (ms, watch) => {
   await setT(ms);
-  await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); return 1; });
-  const seen = new Set(); let mines = 0;
+  // record every spawn (sampling the screen misses short-lived enemies)
+  await t.game((s) => {
+    s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
+    window.__seen = [];
+    if (!s.__origSpawnByKind) s.__origSpawnByKind = s.spawnByKind;
+    s.spawnByKind = (ct, ctx) => {
+      const before = new Set(s.enemies.getChildren().filter((e) => e.active));
+      s.__origSpawnByKind.call(s, ct, ctx);
+      const added = s.enemies.getChildren().find((e) => e.active && !before.has(e));
+      if (added) window.__seen.push(added.getData('state').kind);
+    };
+    return 1;
+  });
+  let mines = 0;
   for (let i = 0; i < watch / 250; i++) {
     await t.sleep(250);
-    const r = await t.game((s) => ({ k: s.enemies.getChildren().filter((e) => e.active).map((e) => e.getData('state').kind), m: s.hazards.mines.length }));
-    r.k.forEach((k) => seen.add(k)); mines = Math.max(mines, r.m);
+    mines = Math.max(mines, await t.game((s) => s.hazards.mines.length));
   }
-  return { kinds: [...seen].sort(), mines };
+  const kinds = await t.page.evaluate(() => [...new Set(window.__seen)].sort());
+  await t.game((s) => { s.spawnByKind = s.__origSpawnByKind; return 1; });
+  return { kinds, mines };
 };
 const u20 = await seenAt(20000, 4000), u40 = await seenAt(32000, 16000) /* 32–48s: before the 50s sniper unlock */, u60 = await seenAt(52000, 20000) /* 52–72s: sniper unlocked, before the 75s boss */, u125 = await seenAt(125000, 25000);
 t.check('2 unlock schedule', u20.kinds.join() === 'normal' && u40.kinds.includes('charger') && u60.kinds.includes('sniper') && u125.mines > 0,
@@ -56,7 +69,7 @@ const u0 = await t.game((s) => ({ hp: s.boss.health.hp, max: s.boss.health.maxHp
 await t.game((s) => { s.run.ultGauge = 100; s.run.health.invincibleUntilMs = 0; return 1; });
 await t.page.keyboard.press('Space'); await t.sleep(30);
 const u1 = await t.game((s) => ({ hp: s.boss?.health.hp ?? 0, gauge: s.run.ultGauge, inv: s.run.health.invincibleUntilMs - s.run.elapsedMs,
-  onScreen: s.enemies.getChildren().filter((e) => e.active && e.y > -20 && e.y < 820).length }));
+  onScreen: s.enemies.getChildren().filter((e) => e.active && e.y > -20 && e.y < 820 && e.getData('state').kind !== 'sniper').length }));
 t.check('7 ultimate: enemies cleared, boss -10%, invincible', u1.onScreen === 0 && u1.gauge < 1 && u1.inv > 1300 && near(u0.hp - u1.hp, u0.max * 0.1, 0.01), { u0, u1 });
 
 // 6. defeat reward

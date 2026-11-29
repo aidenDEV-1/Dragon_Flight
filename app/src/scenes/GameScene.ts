@@ -22,7 +22,7 @@ import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
 import { spawnMines } from '../entities/mines';
 import { HazardLayer } from '../entities/hazards';
 import { angleTo, type EnemyBulletSpec, getEnemyState, type HomingData, type World } from '../entities/world';
-import { steerHeading } from '../logic/enemyStats';
+import { isInvulnerableKind, steerHeading } from '../logic/enemyStats';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
@@ -126,7 +126,7 @@ export class GameScene extends Phaser.Scene {
     const now = this.run.elapsedMs;
     this.run.ultGauge = 0;
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
-      if (!enemy.active) continue;
+      if (!enemy.active || isInvulnerableKind(getEnemyState(enemy).kind)) continue;
       // on-screen enemies only (ones still waiting above the screen survive)
       if (enemy.x < -20 || enemy.x > GAME_WIDTH + 20 || enemy.y < -20 || enemy.y > GAME_HEIGHT + 20) continue;
       this.killEnemy(enemy, { chargeUlt: false });
@@ -184,7 +184,14 @@ export class GameScene extends Phaser.Scene {
     this.wasd = kb.addKeys({ up: 'W', down: 'S', left: 'A', right: 'D' }) as GameScene['wasd'];
 
     // Callback argument order follows the overlap() argument order.
-    this.physics.add.overlap(this.playerBullets, this.enemies, this.onBulletHitEnemy, undefined, this);
+    // snipers are immune: the process callback lets bullets pass straight through them
+    this.physics.add.overlap(
+      this.playerBullets,
+      this.enemies,
+      this.onBulletHitEnemy,
+      (_b, e) => !isInvulnerableKind(getEnemyState(e as Sprite).kind),
+      this,
+    );
     this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, undefined, this);
     this.physics.add.overlap(this.player, this.enemyBullets, this.onPlayerHitBullet, undefined, this);
     this.physics.add.overlap(this.player, this.powerups, this.onPlayerGetPowerup, undefined, this);
@@ -345,7 +352,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private homingTargets(now: number): Array<{ x: number; y: number }> {
-    const enemies = (this.enemies.getChildren() as Sprite[]).filter((e) => e.active && e.y > 0 && getEnemyState(e).kind !== 'sniper');
+    const enemies = (this.enemies.getChildren() as Sprite[]).filter((e) => e.active && e.y > 0 && !isInvulnerableKind(getEnemyState(e).kind));
     if (enemies.length) return enemies;
     return this.boss && !this.boss.isEntering(now) ? [this.boss.sprite] : [];
   }
@@ -518,8 +525,8 @@ export class GameScene extends Phaser.Scene {
   private onPlayerHitEnemy(_playerObj: unknown, enemyObj: unknown): void {
     const enemy = enemyObj as Sprite;
     if (!enemy.active) return;
-    // ramming does not count as a kill
-    enemy.disableBody(true, true);
+    // ramming does not count as a kill; immune snipers stay and keep their timeline
+    if (!isInvulnerableKind(getEnemyState(enemy).kind)) enemy.disableBody(true, true);
     this.damagePlayer();
   }
 
