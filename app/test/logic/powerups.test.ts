@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHealth } from '../../src/logic/playerHealth';
-import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../../src/logic/powerups';
+import { applyPowerup, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../../src/logic/powerups';
 
 const target = (powerLevel = 1, hp = 3) => ({
   powerLevel,
@@ -58,5 +58,16 @@ describe('applyPowerup', () => {
     applyPowerup(t, 'heal', 0);
     applyPowerup(t, 'shield', 0);
     expect(t).toEqual(snapshot);
+  });
+});
+
+describe('nextBonusDelayMs', () => {
+  it('waits 15-20s normally', () => {
+    expect(nextBonusDelayMs(0, false)).toBe(15000);
+    expect(nextBonusDelayMs(0.999, false)).toBe(19995);
+  });
+  it('waits 8-12s while a boss lives', () => {
+    expect(nextBonusDelayMs(0, true)).toBe(8000);
+    expect(nextBonusDelayMs(0.5, true)).toBe(10000);
   });
 });

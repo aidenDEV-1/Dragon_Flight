@@ -38,7 +38,13 @@ export async function open() {
     check: (name, ok, detail = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${name} ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`),
     sleep: (ms) => page.waitForTimeout(ms),
     game: (fn, arg) => page.evaluate(`(() => { const s = window.__SKY_GAME__.scene.getScene('Game'); const arg = ${JSON.stringify(arg ?? null)}; return (${fn})(s, arg); })()`),
-    start: async () => { await page.keyboard.press('Enter'); await page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game')); await page.waitForTimeout(200); },
+    start: async () => {
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
+      // bonus drops are random: off by default so pickup checks stay deterministic
+      await page.evaluate(() => { window.__SKY_GAME__.scene.getScene('Game').run.nextBonusAtMs = Infinity; });
+      await page.waitForTimeout(200);
+    },
     finish: async () => {
       api.check('no page errors', errors.length === 0, errors.join(' | '));
       console.log(results.join('\n'));

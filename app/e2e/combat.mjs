@@ -1,4 +1,4 @@
-// Integrated combat scenario (11 checks) incl. 30s FPS under Lv21 + FINAL barrage.
+// Integrated combat scenario (12 checks) incl. 30s FPS under Lv21 + FINAL barrage.
 import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 const near = (a, b, tol = 0.05) => Math.abs(a - b) <= tol;
@@ -122,4 +122,13 @@ await t.sleep(300);
 const fresh = await t.game((s) => ({ boss: s.boss, lv: s.run.powerLevel, ult: Math.floor(s.run.ultGauge), mines: s.hazards.mines.length }));
 t.check('11 pause freezes time/boss timers; restart resets', Math.abs(during.e - before.e) < 50 && during.timers === before.timers && resumed > during.e
   && fresh.boss === null && fresh.lv === 1 && fresh.ult === 0 && fresh.mines === 0, { before: before.e, during: during.e, resumed, fresh });
+// 12. bonus drops: timer drops a powerup from the top, boss spawn pulls the timer to <= 12s
+await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); s.run.nextBonusAtMs = s.run.elapsedMs + 50; return 1; });
+await t.sleep(300);
+const bonus = await t.game((s) => ({ xs: s.powerups.getChildren().filter((p) => p.active).map((p) => Math.round(p.x)), next: Math.round(s.run.nextBonusAtMs - s.run.elapsedMs) }));
+await t.game((s) => { s.run.nextBonusAtMs = s.run.elapsedMs + 60000; s.run.health.invincibleUntilMs = 1e12; return 1; });
+await setTime(t, 74900, 74800);
+await t.sleep(300);
+const bossBonus = await t.game((s) => ({ boss: !!s.boss, next: Math.round(s.run.nextBonusAtMs - s.run.elapsedMs) }));
+t.check('12 bonus drop from the top; boss pulls the timer closer', bonus.xs.length === 1 && bonus.xs[0] >= 40 && bonus.xs[0] <= 440 && bonus.next >= 14000 && bossBonus.boss && bossBonus.next <= 12000, { bonus, bossBonus });
 await t.finish();

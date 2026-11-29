@@ -1,6 +1,7 @@
 // Mutable state of a single run. Pure module: must not import phaser.
 import { createDash, DashState } from './dash';
 import { createHealth, HealthState } from './playerHealth';
+import { BONUS_DROP } from './powerups';
 import { MIN_POWER_LEVEL } from './weapon';
 
 export interface RunState {
@@ -18,6 +19,8 @@ export interface RunState {
   dash: DashState;
   nextFireAtMs: number;
   spawnAccumulatorMs: number;
+  /** game time of the next bonus powerup (GameScene randomizes it on create) */
+  nextBonusAtMs: number;
   isOver: boolean;
 }
 
@@ -33,6 +36,7 @@ export function createRunState(): RunState {
     dash: createDash(),
     nextFireAtMs: 0,
     spawnAccumulatorMs: 0,
+    nextBonusAtMs: BONUS_DROP.maxMs,
     isOver: false,
   };
 }

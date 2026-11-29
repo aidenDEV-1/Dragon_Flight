@@ -8,6 +8,15 @@ export const POWERUP_DROP_CHANCE = 0.12;
 export const POWERUP_WEIGHTS = { power: 60, shield: 25, heal: 15 } as const;
 export const RAPID_FIRE_MS = 5000;
 
+/** Bonus powerups drop on a game-time timer, independent of kills. */
+export const BONUS_DROP = { minMs: 15000, maxMs: 20000, bossMinMs: 8000, bossMaxMs: 12000, edgeMarginPx: 40 } as const;
+
+/** random ∈ [0, 1): uniform delay until the next bonus powerup (shorter while a boss lives). */
+export function nextBonusDelayMs(random: number, bossAlive: boolean): number {
+  const [min, max] = bossAlive ? [BONUS_DROP.bossMinMs, BONUS_DROP.bossMaxMs] : [BONUS_DROP.minMs, BONUS_DROP.maxMs];
+  return Math.round(min + random * (max - min));
+}
+
 /** random ∈ [0, 1) */
 export function shouldDropPowerup(random: number): boolean {
   return random < POWERUP_DROP_CHANCE;

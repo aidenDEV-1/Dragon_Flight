@@ -25,7 +25,7 @@ import { angleTo, type EnemyBulletSpec, getEnemyState, type HomingData, type Wor
 import { isInvulnerableKind, steerHeading } from '../logic/enemyStats';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
-import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
+import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
 import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
@@ -162,6 +162,7 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.run = createRunState();
+    this.run.nextBonusAtMs = nextBonusDelayMs(Math.random(), false);
     this.boss = null;
     this.bossColliders = [];
     this.cycleClock = createCycleClock();
@@ -264,6 +265,10 @@ export class GameScene extends Phaser.Scene {
     if (this.run.spawnAccumulatorMs >= diff.spawnIntervalMs) {
       this.run.spawnAccumulatorMs -= diff.spawnIntervalMs;
       this.spawnByKind(ct, ctx);
+    }
+    if (now >= this.run.nextBonusAtMs) {
+      this.dropBonusPowerup();
+      this.run.nextBonusAtMs = now + nextBonusDelayMs(Math.random(), this.boss !== null);
     }
 
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
@@ -427,6 +432,11 @@ export class GameScene extends Phaser.Scene {
       this.physics.add.overlap(boss.sprite, this.playerBullets, (_b, bullet) => this.onBulletHitBoss(bullet as Sprite)),
       this.physics.add.overlap(this.player, boss.sprite, () => this.damagePlayer()),
     ];
+    // boss fights drop bonuses more often: pull the next one closer (after the boss's own random use).
+    // Infinity means "disabled" (e2e only) and stays disabled.
+    if (Number.isFinite(this.run.nextBonusAtMs)) {
+      this.run.nextBonusAtMs = Math.min(this.run.nextBonusAtMs, this.run.elapsedMs + nextBonusDelayMs(Math.random(), true));
+    }
     this.bossBar.show(BOSS_NAMES[kind]);
     this.hud.setTopOffset(BOSS_BAR.hudOffset);
     this.hud.flash('WARNING! BOSS');
@@ -605,6 +615,11 @@ export class GameScene extends Phaser.Scene {
     powerup.setData('kind', kind);
     powerup.setVelocity(0, POWERUP_FALL_SPEED);
     powerup.setAngularVelocity(90);
+  }
+
+  /** Kill-independent bonus: falls from a random x at the top (y=-20 is inside the recycle margin). */
+  private dropBonusPowerup(): void {
+    this.dropPowerup(Phaser.Math.Between(BONUS_DROP.edgeMarginPx, GAME_WIDTH - BONUS_DROP.edgeMarginPx), -20);
   }
 
   private onPlayerGetPowerup(_playerObj: unknown, powerupObj: unknown): void {
