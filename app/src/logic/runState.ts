@@ -7,6 +7,8 @@ export interface RunState {
   /** accumulated game time; stops while the scene is paused */
   elapsedMs: number;
   kills: number;
+  /** coins picked up this run (not part of the score) */
+  coins: number;
   health: HealthState;
   powerLevel: number;
   /** game time until which rapid fire (max-level P pickup) is active */
@@ -23,6 +25,7 @@ export function createRunState(): RunState {
   return {
     elapsedMs: 0,
     kills: 0,
+    coins: 0,
     health: createHealth(),
     powerLevel: MIN_POWER_LEVEL,
     rapidFireUntilMs: 0,

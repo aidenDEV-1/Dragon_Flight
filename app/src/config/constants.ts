@@ -12,6 +12,7 @@ export const COLORS = {
   crescentViolet: 0xb388ff,
   crescentGold: 0xffc107,
   pet: 0x80deea,
+  coin: 0xffca28,
   enemy: 0xef5350,
   enemyCore: 0xffcdd2,
   enemyBullet: 0xff7043,

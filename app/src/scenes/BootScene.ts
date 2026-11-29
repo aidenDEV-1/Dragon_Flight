@@ -168,6 +168,17 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    key: TextureKeys.Coin,
+    width: 12,
+    height: 12,
+    draw: (g) => {
+      g.fillStyle(COLORS.coin);
+      g.fillCircle(6, 6, 6);
+      g.fillStyle(0xfff8e1);
+      g.fillRect(5, 3, 2, 6);
+    },
+  },
+  {
     // nose points up; rotate by (heading + π/2)
     key: TextureKeys.PetMissile,
     width: 6,

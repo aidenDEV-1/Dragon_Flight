@@ -3,11 +3,14 @@ import { calculateScore } from '@shared/scoring';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys } from '../config/keys';
 import { formatClock } from '../logic/format';
+import { depositCoins } from '../logic/coinBank';
 import { recordLocalBest } from '../logic/localBest';
 
 export interface GameOverData {
   kills: number;
   survivalMs: number;
+  /** coins picked up this run */
+  coins: number;
 }
 
 export class GameOverScene extends Phaser.Scene {
@@ -18,11 +21,11 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   init(data: GameOverData): void {
-    this.data_ = { kills: data.kills, survivalMs: data.survivalMs };
+    this.data_ = { kills: data.kills, survivalMs: data.survivalMs, coins: data.coins ?? 0 };
   }
 
   create(): void {
-    const { kills, survivalMs } = this.data_;
+    const { kills, survivalMs, coins } = this.data_;
     const cx = GAME_WIDTH / 2;
     const text = (y: number, value: string, size: number, color: string, bold = false) =>
       this.add
@@ -33,9 +36,14 @@ export class GameOverScene extends Phaser.Scene {
     text(140, `처치 ${kills}   생존 ${formatClock(survivalMs, true)}`, 20, COLORS.text);
     text(175, `점수 ${calculateScore(kills, survivalMs)}`, 30, COLORS.text, true);
 
-    const { best, isNewBest } = recordLocalBest(this.data_);
+    // score and best ignore coins
+    const { best, isNewBest } = recordLocalBest({ kills, survivalMs });
     const bestText = text(215, isNewBest ? 'NEW BEST!' : `최고 기록 ${best.score}점`, 22, COLORS.accent, true);
     if (isNewBest) this.tweens.add({ targets: bestText, alpha: 0.2, yoyo: true, repeat: -1, duration: 400 });
+
+    // deposit once per game-over screen (create runs once per visit)
+    const total = depositCoins(coins);
+    text(250, `코인 +${coins}   (보유 ${total})`, 18, COLORS.accent);
 
     text(GAME_HEIGHT - 40, 'Enter: 다시 하기   ESC: 타이틀', 18, COLORS.muted);
 

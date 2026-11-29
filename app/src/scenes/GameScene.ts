@@ -28,6 +28,7 @@ import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
 import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
+import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
 import {
   canUseUlt,
@@ -89,6 +90,7 @@ export class GameScene extends Phaser.Scene {
   private enemies!: Phaser.Physics.Arcade.Group;
   private enemyBullets!: Phaser.Physics.Arcade.Group;
   private powerups!: Phaser.Physics.Arcade.Group;
+  private coins!: Phaser.Physics.Arcade.Group;
   private hud!: Hud;
   private world!: World;
   private hazards!: HazardLayer;
@@ -173,6 +175,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies = this.physics.add.group({ defaultKey: TextureKeys.Enemy, maxSize: 60 });
     this.enemyBullets = this.physics.add.group({ defaultKey: TextureKeys.EnemyBullet, maxSize: ENEMY_BULLET_POOL });
     this.powerups = this.physics.add.group({ defaultKey: TextureKeys.Powerup, maxSize: 20 });
+    this.coins = this.physics.add.group({ defaultKey: TextureKeys.Coin, maxSize: 80 });
 
     this.player = this.physics.add.sprite(GAME_WIDTH / 2, PLAYER_START_Y, TextureKeys.Player);
     this.player.setCollideWorldBounds(true).setDepth(10);
@@ -210,6 +213,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, undefined, this);
     this.physics.add.overlap(this.player, this.enemyBullets, this.onPlayerHitBullet, undefined, this);
     this.physics.add.overlap(this.player, this.powerups, this.onPlayerGetPowerup, undefined, this);
+    this.physics.add.overlap(this.player, this.coins, this.onPlayerGetCoin, undefined, this);
 
     this.hud = new Hud(this);
     this.bossBar = new BossBar(this);
@@ -276,7 +280,9 @@ export class GameScene extends Phaser.Scene {
     this.recycleOffscreen(this.playerBullets);
     this.recycleOffscreen(this.enemies);
     this.recycleOffscreen(this.enemyBullets);
+    this.updateCoins();
     this.recycleOffscreen(this.powerups);
+    this.recycleOffscreen(this.coins);
 
     this.player.setAlpha(isInvincible(this.run.health, now) ? (Math.floor(now / 100) % 2 ? 0.3 : 1) : 1);
     this.shieldRing.setPosition(this.player.x, this.player.y).setVisible(this.run.health.shield);
@@ -455,6 +461,7 @@ export class GameScene extends Phaser.Scene {
   private onBossDefeated(): void {
     if (!this.boss) return;
     this.run.kills += BOSS.killCredit;
+    this.dropCoins(this.boss.sprite.x, this.boss.sprite.y, COIN.bossCount, true);
     // a boss that outlived its cycle held the clock; the next cycle starts now
     this.cycleClock = restartCycleIfLate(this.cycleClock, this.run.elapsedMs);
     this.cameras.main.flash(400, 255, 200, 120);
@@ -536,11 +543,56 @@ export class GameScene extends Phaser.Scene {
 
   private killEnemy(enemy: Sprite, opts: { chargeUlt?: boolean } = {}): void {
     const { x, y } = enemy; // read before disabling
+    const { kind } = getEnemyState(enemy);
     this.run.kills += 1;
     // ultimate kills do not refill the gauge (prevents chaining ultimates)
     if (opts.chargeUlt !== false) this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_KILL);
     enemy.disableBody(true, true);
     if (shouldDropPowerup(Math.random())) this.dropPowerup(x, y);
+    // after the powerup roll: e2e stubs Math.random in this order
+    const n = coinsForKill(kind, Math.random());
+    if (n) this.dropCoins(x, y, n, false);
+  }
+
+  private dropCoins(x: number, y: number, n: number, scatter: boolean): void {
+    for (let i = 0; i < n; i += 1) {
+      const coin = this.coins.get() as Sprite | null;
+      if (!coin) return;
+      coin.enableBody(true, x + Phaser.Math.Between(-6, 6), y, true, true);
+      // pooled: reset gravity, spin and magnet state every time
+      (coin.body as Phaser.Physics.Arcade.Body).setGravityY(scatter ? COIN.bossGravity : 0);
+      coin.setAngularVelocity(0).setData('magnet', false);
+      if (scatter) {
+        coin.setVelocity(
+          Phaser.Math.FloatBetween(-COIN.bossScatterVx, COIN.bossScatterVx),
+          Phaser.Math.FloatBetween(COIN.bossScatterVyMin, COIN.bossScatterVyMax),
+        );
+      } else {
+        coin.setVelocity(0, COIN.fallSpeed);
+      }
+    }
+  }
+
+  /** Coins within the magnet radius home in on the ship; once caught they keep following (e.g. after a dash). */
+  private updateCoins(): void {
+    for (const coin of this.coins.getChildren() as Sprite[]) {
+      if (!coin.active) continue;
+      const caught = coin.getData('magnet') === true;
+      const v = coinMagnetVelocity(coin, this.player, caught);
+      if (!v) continue;
+      if (!caught) {
+        coin.setData('magnet', true);
+        (coin.body as Phaser.Physics.Arcade.Body).setGravityY(0);
+      }
+      coin.setVelocity(v.vx, v.vy);
+    }
+  }
+
+  private onPlayerGetCoin(_playerObj: unknown, coinObj: unknown): void {
+    const coin = coinObj as Sprite;
+    if (!coin.active) return;
+    coin.disableBody(true, true);
+    this.run.coins += 1;
   }
 
   private dropPowerup(x: number, y: number): void {
@@ -606,6 +658,7 @@ export class GameScene extends Phaser.Scene {
       kills: this.run.kills,
       // the server rejects non-integers
       survivalMs: Math.floor(this.run.elapsedMs),
+      coins: this.run.coins,
     };
     this.time.delayedCall(GAME_OVER_DELAY_MS, () => this.scene.start(SceneKeys.GameOver, data));
   }

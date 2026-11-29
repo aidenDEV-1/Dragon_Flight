@@ -9,9 +9,9 @@ export interface LocalBest {
   survivalMs: number;
 }
 
-type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
+export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
-function defaultStorage(): StorageLike | null {
+export function defaultStorage(): StorageLike | null {
   try {
     return window.localStorage;
   } catch {

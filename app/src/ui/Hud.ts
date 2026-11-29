@@ -22,6 +22,7 @@ export class Hud {
   private readonly timeText: Phaser.GameObjects.Text;
   private readonly killsText: Phaser.GameObjects.Text;
   private readonly powerText: Phaser.GameObjects.Text;
+  private readonly coinText: Phaser.GameObjects.Text;
   private readonly flashText: Phaser.GameObjects.Text;
   private flashTween?: Phaser.Tweens.Tween;
   private readonly ultBar: Phaser.GameObjects.Graphics;
@@ -45,7 +46,8 @@ export class Hud {
     this.timeText = make(GAME_WIDTH / 2, 10, '22px', COLORS.text, true).setOrigin(0.5, 0);
     this.killsText = make(GAME_WIDTH - 12, 10, '18px', COLORS.text).setOrigin(1, 0);
     this.powerText = make(GAME_WIDTH - 12, 34, '16px', COLORS.accent).setOrigin(1, 0);
-    this.topTexts = [this.hpText, this.timeText, this.killsText, this.powerText].map((text) => ({ text, baseY: text.y }));
+    this.coinText = make(GAME_WIDTH - 12, 56, '16px', COLORS.accent).setOrigin(1, 0);
+    this.topTexts = [this.hpText, this.timeText, this.killsText, this.powerText, this.coinText].map((text) => ({ text, baseY: text.y }));
     this.flashText = make(GAME_WIDTH / 2, FLASH_BASE_Y, '28px', COLORS.accent, true).setOrigin(0.5).setAlpha(0);
 
     make(ULT_BAR_X - 8, ULT_BAR_Y - 4, '14px', COLORS.muted).setOrigin(1, 0).setText('ULT');
@@ -61,6 +63,7 @@ export class Hud {
     setIfChanged(this.hpText, '♥'.repeat(hp) + '♡'.repeat(Math.max(0, PLAYER_MAX_HP - hp)));
     setIfChanged(this.timeText, formatClock(run.elapsedMs, true));
     setIfChanged(this.killsText, `처치 ${run.kills}`);
+    setIfChanged(this.coinText, `● ${run.coins}`);
     const lv = run.powerLevel >= MAX_POWER_LEVEL ? 'Lv MAX' : `Lv ${run.powerLevel}`;
     setIfChanged(this.powerText, run.elapsedMs < run.rapidFireUntilMs ? `${lv} ⚡` : lv);
     this.updateUlt(run);
