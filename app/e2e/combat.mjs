@@ -1,4 +1,4 @@
-// Integrated combat scenario (11 checks) incl. 30s FPS under Lv20 + FINAL barrage.
+// Integrated combat scenario (11 checks) incl. 30s FPS under Lv21 + FINAL barrage.
 import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 const near = (a, b, tol = 0.05) => Math.abs(a - b) <= tol;
@@ -65,14 +65,14 @@ await t.sleep(1200);
 const d = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bar: s.bossBar.g.visible }));
 t.check('6 defeat: +5000 kills, bar hidden', d.boss === null && d.kills >= k0 + 5000 && !d.bar, { k0, ...d });
 
-// 8. weapon Lv20 + rapid fire
-await t.game((s) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = 20; s.run.nextFireAtMs = 0; return 1; });
+// 8. weapon Lv21 + rapid fire
+await t.game((s) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = 21; s.run.nextFireAtMs = 0; return 1; });
 await t.sleep(40);
-const shots = await t.game((s) => s.playerBullets.countActive(true));
+const shots = await t.game((s) => s.playerBullets.getChildren().filter((b) => b.active && !b.getData('homing')).length);
 await t.game((s) => { const o = Math.random; Math.random = () => 0.1; s.dropPowerup(s.player.x, s.player.y - 20); Math.random = o; return 1; });
 await t.sleep(400);
 const rapid = await t.game((s) => s.run.rapidFireUntilMs - s.run.elapsedMs);
-t.check('8 Lv20 fires 18 per shot, P at max → rapid fire', shots > 0 && shots % 18 === 0 && rapid > 4000, { shots, rapid });
+t.check('8 Lv21 fires 5 per shot, P at max → rapid fire', shots > 0 && shots % 5 === 0 && rapid > 4000, { shots, rapid });
 
 // 9. fortress at cycle 2
 await setTime(t, 254500, 254000);
@@ -81,7 +81,7 @@ await t.sleep(3600);
 const f = await t.game((s) => ({ kind: s.boss?.kind, tel: s.hazards.telegraphs.length, beams: s.hazards.beams.length }));
 t.check('9 cycle-2 fortress with telegraph → beams', f.kind === 'B' && f.beams >= 2, f);
 
-// 10. FPS: Lv20 + gunship FINAL for 30s
+// 10. FPS: Lv21 + gunship FINAL for 30s
 await t.game((s) => { s.onBossDamaged(s.boss.hit(99999, s.run.elapsedMs, true)); s.run.nextFireAtMs = 0; return 1; });
 await setTime(t, 434500, 434000);
 await t.sleep(2600);
@@ -93,7 +93,7 @@ for (let i = 0; i < 30; i++) {
 }
 await t.page.screenshot({ path: `${OUT}/combat-stress.png` });
 const avg = fps.reduce((a, b) => a + b, 0) / fps.length;
-t.check('10 FPS under Lv20 + FINAL (avg ≥ 55)', avg >= 55, { avg: avg.toFixed(1), min: Math.min(...fps), boss: await t.game((s) => s.boss?.kind) });
+t.check('10 FPS under Lv21 + FINAL (avg ≥ 55)', avg >= 55, { avg: avg.toFixed(1), min: Math.min(...fps), boss: await t.game((s) => s.boss?.kind) });
 
 // 11. regression: pause freezes boss timers; restart clears everything
 const before = await t.game((s) => ({ e: s.run.elapsedMs, timers: JSON.stringify(s.boss?.timers ?? {}) }));

@@ -16,8 +16,8 @@ await t.sleep(100);
 const p2 = await t.game((s) => s.diff.pressure);
 t.check('after 110s with boss: curve value', Math.abs(p2 - 2.4667) < 0.05, p2);
 await t.page.screenshot({ path: `${OUT}/boss-gunship-p1.png` });
-// damage + trail
-const hp0 = await t.game((s) => s.boss.health.hp);
+// damage + trail (shots fly straight: stand under the boss)
+const hp0 = await t.game((s) => { s.player.setPosition(s.boss.sprite.x, 650); return s.boss.health.hp; });
 await t.sleep(1500);
 const hp1 = await t.game((s) => ({ hp: s.boss.health.hp, trail: s.bossBar.trail, ratio: s.boss.health.hp / s.boss.health.maxHp, gauge: s.run.ultGauge }));
 t.check('bullets damage the boss', hp1.hp < hp0, { hp0, ...hp1 });
@@ -49,7 +49,8 @@ const u2 = await t.game((s) => s.boss ? s.boss.health.hp : -1);
 t.check('ultimate deals 10% max HP', u2 > 0 && u.before - u2 >= u.max * 0.1 - 0.001 && u.before - u2 < u.max * 0.1 + 5, { ...u, after: u2 });
 // defeat
 const k0 = await t.game((s) => { s.boss.health = { ...s.boss.health, hp: 1, invulnUntilMs: 0 }; s.run.nextFireAtMs = 0; return s.run.kills; });
-await t.sleep(1500);
+// straight shots: keep standing under the (strafing) boss
+for (let i = 0; i < 10; i++) { await t.game((s) => { if (s.boss) s.player.setPosition(s.boss.sprite.x, 650); return 1; }); await t.sleep(150); }
 const dead = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, p: s.diff.pressure, t: s.run.elapsedMs }));
 t.check('defeat: +5000 kills, bar hidden, HUD restored', dead.boss === null && dead.kills >= k0 + 5000 && !dead.bar && dead.hpY === 10, dead);
 // restart → no boss

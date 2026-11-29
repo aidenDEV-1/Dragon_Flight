@@ -13,6 +13,43 @@ interface TextureSpec {
 
 const STAR_COUNT = 120;
 
+/** Thicker straight bolt (Lv6-8). */
+function boltTexture(key: string, w: number): TextureSpec {
+  return {
+    key,
+    width: w,
+    height: 14,
+    draw: (g) => {
+      g.fillStyle(COLORS.playerBullet);
+      g.fillRect(0, 0, w, 14);
+      g.fillStyle(0xffffff, 0.8);
+      g.fillRect(Math.floor(w / 2), 2, 1, 10); // bright core line
+    },
+  };
+}
+
+/** Upward-bulging crescent (Lv9+): outer arc, then the inner arc back, filled as one path. */
+function crescentTexture(key: string, w: number, color: number): TextureSpec {
+  const r = w / 2;
+  return {
+    key,
+    width: w,
+    height: 10,
+    draw: (g) => {
+      g.fillStyle(color);
+      g.beginPath();
+      g.arc(r, 10, r, Math.PI, Math.PI * 2, false);
+      g.arc(r, 12, r - 3, Math.PI * 2, Math.PI, true);
+      g.closePath();
+      g.fillPath();
+      g.lineStyle(1, 0xffffff, 0.6);
+      g.beginPath();
+      g.arc(r, 10, r - 0.5, Math.PI, Math.PI * 2, false);
+      g.strokePath();
+    },
+  };
+}
+
 const TEXTURES: TextureSpec[] = [
   {
     key: TextureKeys.Player,
@@ -112,6 +149,13 @@ const TEXTURES: TextureSpec[] = [
       g.fillRect(0, 0, 4, 14);
     },
   },
+  boltTexture(TextureKeys.PlayerBolt5, 5),
+  boltTexture(TextureKeys.PlayerBolt6, 6),
+  boltTexture(TextureKeys.PlayerBolt7, 7),
+  crescentTexture(TextureKeys.Crescent, 14, COLORS.crescent),
+  crescentTexture(TextureKeys.CrescentSky, 16, COLORS.crescentSky),
+  crescentTexture(TextureKeys.CrescentViolet, 18, COLORS.crescentViolet),
+  crescentTexture(TextureKeys.CrescentGold, 20, COLORS.crescentGold),
   {
     key: TextureKeys.EnemyBullet,
     width: 10,

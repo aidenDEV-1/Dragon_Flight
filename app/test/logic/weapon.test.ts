@@ -1,37 +1,67 @@
 import { describe, expect, it } from 'vitest';
 import { fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL, nextPowerLevel } from '../../src/logic/weapon';
 
-const angles = (lv: number) => getWeaponSpec(lv).shots.map((s) => s.angleDeg);
+const offsets = (lv: number) => getWeaponSpec(lv).shots.map((s) => s.offsetX);
 
 describe('getWeaponSpec', () => {
-  it('has the expected bullet count for every level', () => {
-    const counts = Array.from({ length: 20 }, (_, i) => getWeaponSpec(i + 1).shots.length);
-    expect(counts).toEqual([1, 2, 3, 4, 5, 2, 4, 6, 8, 10, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18]);
+  it('has the expected line count for every level', () => {
+    const counts = Array.from({ length: 21 }, (_, i) => getWeaponSpec(i + 1).shots.length);
+    expect(counts).toEqual([1, 2, 3, 4, 5, 5, 5, 5, 1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5]);
   });
 
-  it('builds the narrow single row (Lv1-5)', () => {
-    expect(angles(5)).toEqual([-12, -6, 0, 6, 12]);
+  it('spaces straight lines 10px apart, symmetric around the ship', () => {
+    expect(offsets(5)).toEqual([-20, -10, 0, 10, 20]);
+    expect(offsets(2)).toEqual([-5, 5]);
+    expect(offsets(1)).toEqual([0]);
+    for (let lv = 1; lv <= MAX_POWER_LEVEL; lv += 1) {
+      expect(offsets(lv).reduce((a, b) => a + b, 0)).toBeCloseTo(0);
+    }
   });
 
-  it('builds two rows (Lv6-10)', () => {
-    expect(new Set(getWeaponSpec(7).shots.map((s) => s.offsetX))).toEqual(new Set([-10, 10]));
+  it.each([
+    [1, 'bolt4'],
+    [6, 'bolt5'],
+    [7, 'bolt6'],
+    [8, 'bolt7'],
+    [9, 'crescent'],
+    [13, 'crescent'],
+    [14, 'crescentSky'],
+    [15, 'crescentViolet'],
+    [16, 'crescentGold'],
+    [21, 'crescentGold'],
+  ])('Lv%i looks like %s', (lv, look) => {
+    expect(getWeaponSpec(lv).look).toBe(look);
   });
 
-  it('builds a 60° fan (Lv11-15)', () => {
-    expect(angles(11)).toEqual([-30, -15, 0, 15, 30]);
-    expect(Math.min(...angles(15))).toBeCloseTo(-30);
-    expect(Math.max(...angles(15))).toBeCloseTo(30);
+  it.each([
+    [5, 1],
+    [6, 1.2],
+    [8, 1.6],
+    [9, 3],
+    [14, 3.5],
+    [16, 4.5],
+    [17, 4.7],
+    [19, 5.1],
+    [21, 5.5],
+  ])('Lv%i deals %d per bullet', (lv, dmg) => {
+    expect(getWeaponSpec(lv).damage).toBe(dmg);
   });
 
-  it('builds a double fan (Lv16-20)', () => {
-    const spec = getWeaponSpec(20);
-    expect(spec.shots).toHaveLength(18);
-    expect(new Set(spec.shots.map((s) => s.offsetX))).toEqual(new Set([-10, 10]));
+  it('pierces from Lv9 (crescents)', () => {
+    expect(getWeaponSpec(8).pierce).toBe(false);
+    expect(getWeaponSpec(9).pierce).toBe(true);
+    expect(getWeaponSpec(21).pierce).toBe(true);
+  });
+
+  it('adds pet missiles from Lv17', () => {
+    expect(getWeaponSpec(16).petMissiles).toBe(0);
+    expect(getWeaponSpec(17).petMissiles).toBe(1);
+    expect(getWeaponSpec(21).petMissiles).toBe(5);
   });
 
   it('shortens the interval from 250ms to 140ms', () => {
     expect(getWeaponSpec(1).intervalMs).toBe(250);
-    expect(getWeaponSpec(20).intervalMs).toBe(140);
+    expect(getWeaponSpec(21).intervalMs).toBe(140);
     for (let lv = 2; lv <= MAX_POWER_LEVEL; lv += 1) {
       expect(getWeaponSpec(lv).intervalMs).toBeLessThanOrEqual(getWeaponSpec(lv - 1).intervalMs);
     }
@@ -40,7 +70,7 @@ describe('getWeaponSpec', () => {
   it('clamps invalid levels', () => {
     expect(getWeaponSpec(0)).toBe(getWeaponSpec(1));
     expect(getWeaponSpec(NaN)).toBe(getWeaponSpec(1));
-    expect(getWeaponSpec(99)).toBe(getWeaponSpec(20));
+    expect(getWeaponSpec(99)).toBe(getWeaponSpec(21));
   });
 
   it('memoizes specs per level', () => {
@@ -49,13 +79,14 @@ describe('getWeaponSpec', () => {
 });
 
 describe('nextPowerLevel / fireIntervalMs', () => {
-  it('increments up to 20', () => {
+  it('increments up to 21', () => {
     expect(nextPowerLevel(1)).toBe(2);
-    expect(nextPowerLevel(20)).toBe(20);
+    expect(nextPowerLevel(20)).toBe(21);
+    expect(nextPowerLevel(21)).toBe(21);
   });
 
   it('speeds up while rapid fire is active', () => {
-    expect(fireIntervalMs(20, false)).toBe(140);
-    expect(fireIntervalMs(20, true)).toBe(84);
+    expect(fireIntervalMs(21, false)).toBe(140);
+    expect(fireIntervalMs(21, true)).toBe(84);
   });
 });

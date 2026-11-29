@@ -21,12 +21,12 @@ import { BOSS_BAR, BossBar } from '../ui/BossBar';
 import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
 import { spawnMines } from '../entities/mines';
 import { HazardLayer } from '../entities/hazards';
-import { angleTo, type EnemyBulletSpec, type HomingData, type World } from '../entities/world';
+import { angleTo, type EnemyBulletSpec, getEnemyState, type HomingData, type World } from '../entities/world';
 import { steerHeading } from '../logic/enemyStats';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
-import { fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
+import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
 import {
   canUseUlt,
   chargeByTime,
@@ -49,7 +49,7 @@ const STARFIELD_SPEED = 60; // px/s
 const MAX_FRAME_DELTA_MS = 50; // avoid time jumps after a hiccup / tab switch
 const GAME_OVER_DELAY_MS = 700;
 const POWERUP_FALL_SPEED = 110; // px/s
-const PLAYER_BULLET_POOL = 600; // Lv20 fires 18 bullets per shot
+const PLAYER_BULLET_POOL = 300; // Lv21: 5 lines + pet missiles
 const ENEMY_BULLET_POOL = 600;
 
 const POWERUP_TEXTURES: Record<PowerupKind, string> = {
@@ -57,6 +57,26 @@ const POWERUP_TEXTURES: Record<PowerupKind, string> = {
   shield: TextureKeys.PowerupShield,
   heal: TextureKeys.PowerupHeal,
 };
+
+const BULLET_TEXTURES: Record<BulletLook, string> = {
+  bolt4: TextureKeys.PlayerBullet,
+  bolt5: TextureKeys.PlayerBolt5,
+  bolt6: TextureKeys.PlayerBolt6,
+  bolt7: TextureKeys.PlayerBolt7,
+  crescent: TextureKeys.Crescent,
+  crescentSky: TextureKeys.CrescentSky,
+  crescentViolet: TextureKeys.CrescentViolet,
+  crescentGold: TextureKeys.CrescentGold,
+};
+
+/** Stored on each player bullet via setData('shot', ...). */
+interface ShotData {
+  damage: number;
+  pierce: boolean;
+  /** spawnIds already hit by this piercing bullet */
+  hitIds: Set<number> | null;
+  hitBoss: boolean;
+}
 
 export class GameScene extends Phaser.Scene {
   // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
@@ -249,13 +269,18 @@ export class GameScene extends Phaser.Scene {
 
   private fireWeapon(): void {
     const spec = getWeaponSpec(this.run.powerLevel);
+    const texture = BULLET_TEXTURES[spec.look];
     for (const shot of spec.shots) {
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
       bullet.enableBody(true, this.player.x + shot.offsetX, this.player.y - 18, true, true);
-      bullet.setRotation(Phaser.Math.DegToRad(shot.angleDeg));
-      const v = this.physics.velocityFromAngle(-90 + shot.angleDeg, PLAYER_BULLET_SPEED);
-      bullet.setVelocity(v.x, v.y);
+      // pooled: reset texture, body, rotation and per-shot data every time
+      bullet.setTexture(texture).setRotation(0);
+      bullet.setBodySize(bullet.width, bullet.height, true);
+      const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false };
+      bullet.setData('shot', data);
+      bullet.setData('homing', null); // never inherit a pet missile's homing
+      bullet.setVelocity(0, -PLAYER_BULLET_SPEED);
     }
   }
 
@@ -282,11 +307,17 @@ export class GameScene extends Phaser.Scene {
 
   private onBulletHitBoss(bullet: Sprite): void {
     if (!bullet.active || !this.boss) return;
-    bullet.disableBody(true, true);
+    const shot = bullet.getData('shot') as ShotData;
+    if (shot.pierce) {
+      if (shot.hitBoss) return;
+      shot.hitBoss = true;
+    } else {
+      bullet.disableBody(true, true);
+    }
     const now = this.run.elapsedMs;
     if (this.boss.isEntering(now)) return;
     this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT);
-    this.onBossDamaged(this.boss.hit(1, now));
+    this.onBossDamaged(this.boss.hit(shot.damage, now));
   }
 
   private onBossDamaged(r: BossDamageResult): void {
@@ -370,8 +401,16 @@ export class GameScene extends Phaser.Scene {
     // One bullet can overlap two enemies in the same frame: ignore already-consumed objects.
     if (!bullet.active || !enemy.active) return;
 
-    bullet.disableBody(true, true);
-    if (onEnemyBulletHit(this.world, enemy)) this.killEnemy(enemy);
+    const shot = bullet.getData('shot') as ShotData;
+    if (shot.hitIds) {
+      // piercing: hit each enemy once
+      const id = getEnemyState(enemy).spawnId;
+      if (shot.hitIds.has(id)) return;
+      shot.hitIds.add(id);
+    } else {
+      bullet.disableBody(true, true);
+    }
+    if (onEnemyBulletHit(this.world, enemy, shot.damage)) this.killEnemy(enemy);
   }
 
   private killEnemy(enemy: Sprite, opts: { chargeUlt?: boolean } = {}): void {

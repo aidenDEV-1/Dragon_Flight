@@ -1,51 +1,70 @@
 // Pure rules: must not import phaser.
 
-/** angleDeg: 0 = straight up, negative = to the left */
+/** Visual id of a player bullet; GameScene maps it to a texture key. */
+export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'crescent' | 'crescentSky' | 'crescentViolet' | 'crescentGold';
+
+/** All shots fly straight up; offsetX is relative to the player's x. */
 export interface ShotSpec {
   offsetX: number;
-  angleDeg: number;
 }
 
 export interface WeaponSpec {
   intervalMs: number;
   shots: readonly ShotSpec[];
+  look: BulletLook;
+  /** damage per bullet (fractional allowed) */
+  damage: number;
+  /** crescent bullets pass through enemies, hitting each target once */
+  pierce: boolean;
+  /** pet homing missiles per volley (0 below Lv17) */
+  petMissiles: number;
 }
 
 export const MIN_POWER_LEVEL = 1;
-export const MAX_POWER_LEVEL = 20;
+export const MAX_POWER_LEVEL = 21;
 export const PLAYER_BULLET_SPEED = 600; // px/s
-export const NARROW_STEP_DEG = 6;
-export const FAN_TOTAL_DEG = 60;
-export const DOUBLE_ROW_OFFSET_X = 10;
+export const LINE_SPACING_PX = 10;
 export const RAPID_FIRE_INTERVAL_FACTOR = 0.6;
+export const PET_START_LEVEL = 17;
 
 function clampLevel(level: number): number {
   const n = Number.isFinite(level) ? Math.trunc(level) : MIN_POWER_LEVEL;
   return Math.min(MAX_POWER_LEVEL, Math.max(MIN_POWER_LEVEL, n));
 }
 
-function narrow(n: number, offsetX = 0): ShotSpec[] {
-  return Array.from({ length: n }, (_, i) => ({ offsetX, angleDeg: (i - (n - 1) / 2) * NARROW_STEP_DEG }));
+const round1 = (x: number): number => Math.round(x * 10) / 10;
+
+function lines(n: number): ShotSpec[] {
+  return Array.from({ length: n }, (_, i) => ({ offsetX: (i - (n - 1) / 2) * LINE_SPACING_PX }));
 }
 
-function fan(n: number, offsetX = 0): ShotSpec[] {
-  const step = FAN_TOTAL_DEG / (n - 1);
-  return Array.from({ length: n }, (_, i) => ({ offsetX, angleDeg: -FAN_TOTAL_DEG / 2 + i * step }));
-}
+const BOLT_BY_LEVEL: Record<number, { look: BulletLook; damage: number }> = {
+  6: { look: 'bolt5', damage: 1.2 },
+  7: { look: 'bolt6', damage: 1.4 },
+  8: { look: 'bolt7', damage: 1.6 },
+};
 
-function twoRows(make: (offsetX: number) => ShotSpec[]): ShotSpec[] {
-  return [...make(-DOUBLE_ROW_OFFSET_X), ...make(DOUBLE_ROW_OFFSET_X)];
-}
+const CRESCENT_BY_LEVEL: Record<number, { look: BulletLook; damage: number }> = {
+  14: { look: 'crescentSky', damage: 3.5 },
+  15: { look: 'crescentViolet', damage: 4.0 },
+  16: { look: 'crescentGold', damage: 4.5 },
+};
 
 function buildSpec(lv: number): WeaponSpec {
-  const tier = Math.ceil(lv / 5); // 1..4
-  const k = lv - (tier - 1) * 5; // 1..5
-  let shots: ShotSpec[];
-  if (tier === 1) shots = narrow(k);
-  else if (tier === 2) shots = twoRows((x) => narrow(k, x));
-  else if (tier === 3) shots = fan(k + 4);
-  else shots = twoRows((x) => fan(k + 4, x));
-  return { intervalMs: Math.round(250 - ((lv - 1) * 110) / 19), shots };
+  const intervalMs = Math.round(250 - ((lv - 1) * 110) / 20);
+  const base = { intervalMs, petMissiles: 0 };
+  if (lv <= 5) return { ...base, shots: lines(lv), look: 'bolt4', damage: 1, pierce: false };
+  if (lv <= 8) return { ...base, shots: lines(5), ...BOLT_BY_LEVEL[lv], pierce: false };
+  if (lv <= 13) return { ...base, shots: lines(lv - 8), look: 'crescent', damage: 3, pierce: true };
+  if (lv <= 16) return { ...base, shots: lines(5), ...CRESCENT_BY_LEVEL[lv], pierce: true };
+  return {
+    intervalMs,
+    shots: lines(5),
+    look: 'crescentGold',
+    damage: round1(4.5 + (lv - 16) * 0.2),
+    pierce: true,
+    petMissiles: lv - (PET_START_LEVEL - 1),
+  };
 }
 
 const cache = new Map<number, WeaponSpec>();

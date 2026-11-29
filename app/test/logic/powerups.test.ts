@@ -28,13 +28,13 @@ describe('drops', () => {
 
 describe('applyPowerup', () => {
   it('raises the weapon level', () => {
-    const r = applyPowerup(target(19), 'power', 1000);
-    expect(r.powerLevel).toBe(20);
+    const r = applyPowerup(target(20), 'power', 1000);
+    expect(r.powerLevel).toBe(21);
     expect(r.message).toBe('POWER UP!');
   });
 
   it('starts rapid fire at max level and overwrites the remaining time', () => {
-    const first = applyPowerup(target(20), 'power', 1000);
+    const first = applyPowerup(target(21), 'power', 1000);
     expect(first.rapidFireUntilMs).toBe(6000);
     expect(first.message).toBe('RAPID FIRE!');
     const second = applyPowerup(first, 'power', 3000);
