@@ -24,7 +24,7 @@ const seenAt = async (ms, watch) => {
   }
   return { kinds: [...seen].sort(), mines };
 };
-const u20 = await seenAt(20000, 4000), u40 = await seenAt(32000, 16000) /* 32–48s: before the 50s sniper unlock */, u60 = await seenAt(60000, 12000), u125 = await seenAt(125000, 25000);
+const u20 = await seenAt(20000, 4000), u40 = await seenAt(32000, 16000) /* 32–48s: before the 50s sniper unlock */, u60 = await seenAt(52000, 20000) /* 52–72s: sniper unlocked, before the 75s boss */, u125 = await seenAt(125000, 25000);
 t.check('2 unlock schedule', u20.kinds.join() === 'normal' && u40.kinds.includes('charger') && u60.kinds.includes('sniper') && u125.mines > 0,
   { u20: u20.kinds, u40: u40.kinds, u60: u60.kinds, mines125: u125.mines });
 

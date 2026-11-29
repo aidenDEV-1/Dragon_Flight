@@ -1,6 +1,6 @@
 # Task: T02 펫(Lv17–21) + 플레이어 유도탄
 
-## Status: pending
+## Status: done
 
 ## Goal
 무기 Lv17 이상에서 기체 왼쪽에 작은 펫이 따라다니며 1초마다 `getWeaponSpec(lv).petMissiles`(1–5)발의 유도탄을 쏜다. 유도탄은 가장 가까운 비-저격형 적(없으면 보스, 둘 다 없으면 직진)을 향해 선회하고 피해 1.5를 준다.
@@ -113,6 +113,6 @@ Task: T02-pet-homing
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

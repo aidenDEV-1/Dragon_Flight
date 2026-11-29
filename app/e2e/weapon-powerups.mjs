@@ -17,6 +17,15 @@ for (const lv of [1, 6, 9, 14, 21]) {
   await t.page.screenshot({ path: `${OUT}/weapon-powerups-lv${lv}.png` });
 }
 await t.game((s) => { s.run.powerLevel = 21; return 1; });
+// pet (Lv17+): visible, fires homing missiles; hidden again below Lv17
+await t.sleep(1200);
+const pet = await t.game((s) => ({ visible: s.pet.visible, dx: Math.round(s.pet.x - s.player.x), missiles: s.playerBullets.getChildren().filter((b) => b.active && b.getData('homing')).length }));
+await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet.png` });
+await t.game((s) => { s.run.powerLevel = 16; return 1; });
+await t.sleep(80);
+const petHidden = await t.game((s) => !s.pet.visible);
+await t.game((s) => { s.run.powerLevel = 21; return 1; });
+t.check('pet at Lv21 fires homing missiles, hidden at Lv16', pet.visible && Math.abs(pet.dx + 24) < 8 && pet.missiles >= 5 && petHidden, { ...pet, petHidden });
 // powerups: drop each kind on the player
 for (const [kind, check] of [['shield', (s) => s.run.health.shield === true], ['heal', (s) => s.run.health.hp === 3], ['power', (s) => s.run.rapidFireUntilMs > s.run.elapsedMs]]) {
   await t.game((s, kind) => { const orig = Math.random; Math.random = () => ({ power: 0.1, shield: 0.7, heal: 0.9 })[kind]; s.dropPowerup(s.player.x, s.player.y - 30); Math.random = orig; return 1; }, kind);

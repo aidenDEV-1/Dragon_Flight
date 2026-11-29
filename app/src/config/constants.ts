@@ -11,6 +11,7 @@ export const COLORS = {
   crescentSky: 0x4fc3f7,
   crescentViolet: 0xb388ff,
   crescentGold: 0xffc107,
+  pet: 0x80deea,
   enemy: 0xef5350,
   enemyCore: 0xffcdd2,
   enemyBullet: 0xff7043,

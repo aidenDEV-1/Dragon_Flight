@@ -22,6 +22,8 @@ export const TextureKeys = {
   CrescentSky: 'bullet-crescent-sky',
   CrescentViolet: 'bullet-crescent-violet',
   CrescentGold: 'bullet-crescent-gold',
+  Pet: 'pet',
+  PetMissile: 'bullet-pet-missile',
   EnemyBullet: 'bullet-enemy',
   EnemyBulletLarge: 'bullet-enemy-large',
   EnemyMissile: 'bullet-enemy-missile',

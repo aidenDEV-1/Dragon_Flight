@@ -157,6 +157,29 @@ const TEXTURES: TextureSpec[] = [
   crescentTexture(TextureKeys.CrescentViolet, 18, COLORS.crescentViolet),
   crescentTexture(TextureKeys.CrescentGold, 20, COLORS.crescentGold),
   {
+    key: TextureKeys.Pet,
+    width: 14,
+    height: 14,
+    draw: (g) => {
+      g.fillStyle(COLORS.pet);
+      g.fillCircle(7, 7, 7);
+      g.fillStyle(0xffffff);
+      g.fillCircle(7, 5, 2);
+    },
+  },
+  {
+    // nose points up; rotate by (heading + π/2)
+    key: TextureKeys.PetMissile,
+    width: 6,
+    height: 12,
+    draw: (g) => {
+      g.fillStyle(COLORS.pet);
+      g.fillTriangle(3, 0, 6, 8, 0, 8);
+      g.fillStyle(0xffffff);
+      g.fillRect(2, 8, 2, 4);
+    },
+  },
+  {
     key: TextureKeys.EnemyBullet,
     width: 10,
     height: 10,

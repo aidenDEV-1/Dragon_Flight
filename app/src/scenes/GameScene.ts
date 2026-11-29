@@ -27,6 +27,7 @@ import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
 import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
+import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
 import {
   canUseUlt,
   chargeByTime,
@@ -97,6 +98,9 @@ export class GameScene extends Phaser.Scene {
   private prevCycleTime!: CycleTime;
   private diff!: DifficultyParams;
   private shieldRing!: Phaser.GameObjects.Arc;
+  /** plain image without a body: the pet cannot be hit */
+  private pet!: Phaser.GameObjects.Image;
+  private nextPetVolleyAtMs!: number;
   private starfield!: Phaser.GameObjects.TileSprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: {
@@ -159,6 +163,8 @@ export class GameScene extends Phaser.Scene {
     this.player = this.physics.add.sprite(GAME_WIDTH / 2, PLAYER_START_Y, TextureKeys.Player);
     this.player.setCollideWorldBounds(true).setDepth(10);
     (this.player.body as Phaser.Physics.Arcade.Body).setSize(PLAYER_HITBOX, PLAYER_HITBOX, true);
+    this.pet = this.add.image(this.player.x + PET.offsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setVisible(false);
+    this.nextPetVolleyAtMs = 0;
     this.shieldRing = this.add.circle(0, 0, 20).setStrokeStyle(2, COLORS.shield, 0.9).setDepth(11).setVisible(false);
 
     this.diff = getDifficulty(this.prevCycleTime, { bossAlive: false });
@@ -225,6 +231,7 @@ export class GameScene extends Phaser.Scene {
       this.fireWeapon();
       this.run.nextFireAtMs = now + fireIntervalMs(this.run.powerLevel, now < this.run.rapidFireUntilMs);
     }
+    this.updatePet(dt);
 
     this.run.spawnAccumulatorMs += dt;
     if (this.run.spawnAccumulatorMs >= diff.spawnIntervalMs) {
@@ -240,6 +247,7 @@ export class GameScene extends Phaser.Scene {
       if (this.boss) this.bossBar.update(this.boss.health, dt);
     }
     this.updateHomingBullets(dt);
+    this.updatePlayerHoming(dt);
     this.hazards.update(now, this.player, PLAYER_HITBOX / 2, () => this.damagePlayer());
 
     this.recycleOffscreen(this.playerBullets);
@@ -282,6 +290,64 @@ export class GameScene extends Phaser.Scene {
       bullet.setData('homing', null); // never inherit a pet missile's homing
       bullet.setVelocity(0, -PLAYER_BULLET_SPEED);
     }
+  }
+
+  private updatePet(dt: number): void {
+    const spec = getWeaponSpec(this.run.powerLevel);
+    if (spec.petMissiles === 0) {
+      this.pet.setVisible(false);
+      return;
+    }
+    if (!this.pet.visible) {
+      // appear right at the slot instead of flying in from a stale position
+      this.pet.setPosition(this.player.x + PET.offsetX, this.player.y + PET.offsetY).setVisible(true);
+    }
+    const p = petFollow(this.pet, this.player, dt);
+    this.pet.setPosition(p.x, p.y);
+    const now = this.run.elapsedMs;
+    if (now >= this.nextPetVolleyAtMs) {
+      this.firePetVolley(spec.petMissiles);
+      this.nextPetVolleyAtMs = now + PET.volleyIntervalMs;
+    }
+  }
+
+  private firePetVolley(n: number): void {
+    for (const angle of petVolleyAngles(n)) {
+      const bullet = this.playerBullets.get() as Sprite | null;
+      if (!bullet) return;
+      bullet.enableBody(true, this.pet.x, this.pet.y - 6, true, true);
+      bullet.setTexture(TextureKeys.PetMissile).setRotation(angle + Math.PI / 2);
+      bullet.setBodySize(bullet.width, bullet.height, true);
+      const shot: ShotData = { damage: PET.missileDamage, pierce: false, hitIds: null, hitBoss: false };
+      const homing: HomingData = { untilMs: Infinity, turnRadPerSec: PET.missileTurnRadPerSec, heading: angle, speed: PET.missileSpeed };
+      bullet.setData('shot', shot);
+      bullet.setData('homing', homing);
+      bullet.setVelocity(Math.cos(angle) * PET.missileSpeed, Math.sin(angle) * PET.missileSpeed);
+    }
+  }
+
+  /** Pet missiles steer to the nearest non-sniper enemy, else the boss, else fly straight. */
+  private updatePlayerHoming(dt: number): void {
+    const now = this.run.elapsedMs;
+    let targets: Array<{ x: number; y: number }> | null = null;
+    for (const bullet of this.playerBullets.getChildren() as Sprite[]) {
+      if (!bullet.active) continue;
+      const h = bullet.getData('homing') as HomingData | null;
+      if (!h) continue;
+      // built lazily once per frame, only when a missile is in flight
+      targets ??= this.homingTargets(now);
+      const target = pickHomingTarget(bullet, targets);
+      if (!target) continue;
+      h.heading = steerHeading(h.heading, angleTo(bullet, target), (h.turnRadPerSec * dt) / 1000);
+      bullet.setVelocity(Math.cos(h.heading) * h.speed, Math.sin(h.heading) * h.speed);
+      bullet.setRotation(h.heading + Math.PI / 2);
+    }
+  }
+
+  private homingTargets(now: number): Array<{ x: number; y: number }> {
+    const enemies = (this.enemies.getChildren() as Sprite[]).filter((e) => e.active && e.y > 0 && getEnemyState(e).kind !== 'sniper');
+    if (enemies.length) return enemies;
+    return this.boss && !this.boss.isEntering(now) ? [this.boss.sprite] : [];
   }
 
   private spawnByKind(ct: CycleTime, ctx: { bossAlive: boolean }): void {
