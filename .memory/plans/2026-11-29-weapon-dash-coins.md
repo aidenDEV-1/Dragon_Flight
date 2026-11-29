@@ -12,4 +12,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 무기·펫·저격형·대쉬·코인·보너스 드롭 구현 및 통합 검증 (7 Tasks) | [P01](../phases/2026-11-29-weapon-dash-coins/P01-weapon-dash-coins/phase.md) |
+| P01 | `done` ✅ | 무기·펫·저격형·대쉬·코인·보너스 드롭 구현 및 통합 검증 (7 Tasks) | [P01](../phases/2026-11-29-weapon-dash-coins/P01-weapon-dash-coins/phase.md) |
