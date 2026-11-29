@@ -4,7 +4,7 @@
 
 - `app/` — Phaser 3 + TypeScript + Vite 게임 클라이언트
 - `api/` — Azure Functions(Node v4 모델, TypeScript) 랭킹 API, Azure Table Storage 저장
-- `app/staticwebapps.config.json` — Azure Static Web Apps 라우팅/인증 설정
+- `app/staticwebapp.config.json` — Azure Static Web Apps 라우팅/인증 설정
 
 ## 요구사항
 
@@ -24,14 +24,51 @@ cp api/local.settings.sample.json api/local.settings.json
 ## 로컬 실행
 
 ```bash
-npm run dev
+npm run dev        # 게임만 (Vite, http://localhost:5180) — 로그인·랭킹 없이 브라우저 단독 실행
+npm run dev:full   # 배포 환경 흉내: Azurite + Functions + Vite + SWA 에뮬레이터(http://localhost:4280)
 ```
 
-- Azurite(Table, 10002) + Functions(7071) + Vite(5173) + SWA 에뮬레이터(4280)가 함께 실행됩니다.
-- 브라우저에서 `http://localhost:4280` 접속 → SWA 에뮬레이터 로그인 폼이 나타납니다.
-  - Claims 예시: `[{"typ":"name","val":"테스터"},{"typ":"oid","val":"oid-1"}]`
-  - 다른 사용자로 테스트하려면 `oid` 값을 바꿔 다시 로그인합니다. 로그아웃: `http://localhost:4280/.auth/logout`
-- **주의**: 로컬 에뮬레이터는 아무 사용자나 로그인시켜 주므로, 회사 테넌트 제한은 로컬에서 검증되지 않습니다.
+- 지금은 **로컬 전용 모드**입니다. 최고 기록은 브라우저(localStorage)에만 저장되고, 로그인·서버 랭킹은 배포 단계에서 연결합니다(`api/` 코드는 보존).
+- `dev:full` 사용 시 SWA 에뮬레이터 로그인 폼에서 `User ID`가 사용자 식별 키, `Username`이 표시 이름이 됩니다. 로컬 에뮬레이터는 아무 사용자나 로그인시켜 주므로 회사 테넌트 제한은 검증되지 않습니다.
+
+## 조작
+
+| 키 | 동작 |
+|---|---|
+| 방향키 / WASD | 이동 (공격은 자동 발사) |
+| Space | 궁극기 (하단 게이지 100%일 때) |
+| ESC | 일시정지 / 재개 (창 포커스를 잃어도 자동 일시정지) |
+| Enter | 시작 / 다시 하기 |
+
+## 게임 규칙
+
+- **점수** = 처치 수 × 1 + 생존 초 × 10
+- **난이도**: 3분(180초) 주기 곡선을 반복하며, 주기마다 이전 주기의 끝 난이도에서 이어서 오릅니다. 75초에 보스 등장(보스가 살아 있으면 110초까지 잡몹 압박 완화), 135초는 숨 고르기 구간입니다.
+- **적 5종**
+  - 일반형: 직선 하강 + 플레이어 조준 사격
+  - 돌진형(30초~): 좌·우 상단에서 약하게 따라오며 돌진, 부딪히면 체력 −1
+  - 저격형(50초~): 조준선 0.5초 예고 후 가장자리 직선 / 대각선 / 레이저 중 하나로 저격, 3회 후 퇴장
+  - 방어형(90초~): 느림, 큰 탄. 방어막 동안 피해 50%, 깨지면 125%
+  - 지뢰형(120초~): 1초 경고 원 → 폭발 순간 원 안이면 체력 −1
+- **보스 2종**(주기마다 교대: 포격함 → 요새 → …, 주기마다 체력 +50%·공격 간격 단축): 체력 60%/25%에서 PHASE 2 / FINAL로 강화, 최상단 체력 바 표시. 처치 시 **처치 수 +5000**. 보스가 주기 끝(180초)까지 살아 있으면 난이도는 그 주기의 끝 값에서 멈추고, 보스를 처치하는 순간 다음 주기가 0초부터 시작합니다(보스를 건너뛰지 않음).
+- **파워업**(적 처치 시 12%): P 공격(무기 1→20단계: 1줄 → 2줄 → 부채꼴 → 부채꼴 2줄, 20단계에서 또 먹으면 5초 연사 가속), S 보호막(피격 1회 무효), H 회복(체력 +1, 최대 3)
+- **궁극기**: 처치 +2%, 초당 +1%, 보스 명중 +0.1%로 충전. 화면의 일반 적 전멸(처치 인정) + 보스 최대 체력 10% 피해 + 1.5초 무적. 적 탄·지뢰 경고는 남습니다.
+
+### 밸런스 조정 위치
+
+수치는 모두 상수로 분리되어 있습니다.
+
+| 항목 | 파일 |
+|---|---|
+| 난이도 곡선·주기 보너스·수치 변환·적 해금/비중 | `app/src/logic/difficulty.ts` |
+| 무기 20단계·발사 간격 | `app/src/logic/weapon.ts` |
+| 파워업 드롭률·비중·연사 시간 | `app/src/logic/powerups.ts` |
+| 궁극기 충전량·효과 | `app/src/logic/ultimate.ts` |
+| 적 유형별 체력·속도·돌진·방어막 | `app/src/logic/enemyStats.ts` |
+| 저격형 타이밍 | `app/src/logic/sniper.ts` |
+| 지뢰 크기·경고 시간·개수 | `app/src/logic/mines.ts` |
+| 보스 체력·페이즈·보상·주기 강화 | `app/src/logic/boss.ts` |
+| 보스 패턴 | `app/src/entities/bossA.ts`, `app/src/entities/bossB.ts` |
 
 ## 테스트 / 빌드
 
@@ -40,10 +77,24 @@ npm test
 npm run build
 ```
 
+## 브라우저 검증 (e2e)
+
+설치된 Chrome을 `playwright-core`로 조종해 실제 게임 화면에서 규칙을 확인합니다. 개발 모드에서만 노출되는 `window.__SKY_GAME__` 훅을 사용하므로 **`npm run dev`가 켜져 있어야** 합니다.
+
+```bash
+npm run dev                         # 다른 터미널에서 실행해 둠
+npm --prefix app run e2e            # 전체 8개 묶음 (약 5분)
+npm --prefix app run e2e -- mines   # 특정 묶음만: weapon-powerups, ultimate, enemies, sniper, mines, boss-gunship, boss-fortress, combat
+```
+
+- 스크린샷은 `app/e2e/out/`에 저장됩니다(git 제외).
+- 환경변수: `CHROME_PATH`(기본 macOS Chrome 경로), `E2E_URL`(기본 `http://localhost:5180/`), `E2E_OUT`.
+
 ## 배포 메모 (아직 범위 밖)
 
 - Azure Static Web Apps **Standard** 플랜 (커스텀 Entra 공급자는 Standard 전용)
 - 회사 테넌트 단일 테넌트 App Registration 생성 → 리디렉션 URI `https://<host>/.auth/login/aad/callback`
 - SWA 앱 설정: `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `STORAGE_CONNECTION_STRING`, `BEST_SCORES_TABLE`
-- `app/staticwebapps.config.json`의 `<TENANT_ID>`를 회사 테넌트 ID로 교체
+- `app/staticwebapp.config.json`의 `<TENANT_ID>`를 회사 테넌트 ID로 교체
+- 랭킹 이름은 `userDetailsClaim: "name"` 설정으로 Entra 실명을 사용합니다. 배포 후 한 번 로그인해 랭킹에 실명이 보이는지 확인하세요 (`알 수 없음`이 보이면 토큰에 `name` 클레임이 없는 것 — App Registration의 토큰 구성 확인).
 - 기록 관리(삭제·초기화)는 Azure Portal / Storage Explorer에서 `BestScores` 테이블을 직접 편집

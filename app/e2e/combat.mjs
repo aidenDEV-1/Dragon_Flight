@@ -1,0 +1,112 @@
+// Integrated combat scenario (11 checks) incl. 30s FPS under Lv20 + FINAL barrage.
+import { open, OUT, setTime } from './lib.mjs';
+const t = await open();
+const near = (a, b, tol = 0.05) => Math.abs(a - b) <= tol;
+const setT = async (ms) => { await setTime(t, ms); await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; return 1; }); };
+const pressure = async (ms) => { await setT(ms); await t.sleep(60); return t.game((s) => s.diff.pressure); };
+await t.start();
+
+// 1. curve (no boss: prevElapsed=ms so the 75s crossing is not triggered)
+const pts = [[0, 0.4], [30000, 1.0], [60000, 1.6], [100000, 2.2], [135000, 1.8], [180000, 3.8]];
+const got = [];
+for (const [ms] of pts) got.push(await pressure(ms));
+t.check('1 curve values', pts.every(([, p], i) => near(got[i], p)), got.map((v) => v.toFixed(2)).join(' '));
+
+// 2. unlocks
+const seenAt = async (ms, watch) => {
+  await setT(ms);
+  await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); return 1; });
+  const seen = new Set(); let mines = 0;
+  for (let i = 0; i < watch / 250; i++) {
+    await t.sleep(250);
+    const r = await t.game((s) => ({ k: s.enemies.getChildren().filter((e) => e.active).map((e) => e.getData('state').kind), m: s.hazards.mines.length }));
+    r.k.forEach((k) => seen.add(k)); mines = Math.max(mines, r.m);
+  }
+  return { kinds: [...seen].sort(), mines };
+};
+const u20 = await seenAt(20000, 4000), u40 = await seenAt(32000, 16000) /* 32–48s: before the 50s sniper unlock */, u60 = await seenAt(60000, 12000), u125 = await seenAt(125000, 25000);
+t.check('2 unlock schedule', u20.kinds.join() === 'normal' && u40.kinds.includes('charger') && u60.kinds.includes('sniper') && u125.mines > 0,
+  { u20: u20.kinds, u40: u40.kinds, u60: u60.kinds, mines125: u125.mines });
+
+// 3. boss at 75s
+await setTime(t, 74500, 74000);
+await t.game((s) => { s.run.powerLevel = 6; return 1; });
+await t.sleep(900);
+const b3 = await t.game((s) => ({ boss: !!s.boss, kind: s.boss?.kind, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y }));
+t.check('3 boss appears at 75s', b3.boss && b3.kind === 'A' && b3.bar && b3.hpY >= 40, b3);
+
+// 4. grace
+await t.game((s) => { s.run.elapsedMs = 100000; return 1; }); await t.sleep(60);
+const g1 = await t.game((s) => s.diff.pressure);
+await t.game((s) => { s.run.elapsedMs = 112000; return 1; }); await t.sleep(60);
+const g2 = await t.game((s) => s.diff.pressure);
+t.check('4 boss grace 1.0 then curve at 112s', near(g1, 1.0) && near(g2, 2.44), { g1, g2 });
+
+// 5. phases (with invulnerability right after a transition)
+await t.sleep(2000);
+await t.game((s) => { s.run.nextFireAtMs = 1e12; s.boss.health = { ...s.boss.health, hp: s.boss.health.maxHp * 0.6 + 0.5, invulnUntilMs: 0 }; s.onBossDamaged(s.boss.hit(1, s.run.elapsedMs)); return 1; });
+const ph = await t.game((s) => { const hp = s.boss.health.hp; s.onBossDamaged(s.boss.hit(5, s.run.elapsedMs)); return { phase: s.boss.health.phase, unchanged: s.boss.health.hp === hp }; });
+await t.game((s) => { s.boss.health = { ...s.boss.health, hp: s.boss.health.maxHp * 0.25 + 0.5, invulnUntilMs: 0 }; s.onBossDamaged(s.boss.hit(1, s.run.elapsedMs)); return 1; });
+const ph2 = await t.game((s) => s.boss.health.phase);
+t.check('5 P2/FINAL transitions with 1s invulnerability', ph.phase === 'P2' && ph.unchanged && ph2 === 'FINAL', { ...ph, ph2 });
+
+// 7. ultimate (before killing the boss): screen enemies cleared, boss -10%
+await t.sleep(1200);
+const u0 = await t.game((s) => ({ hp: s.boss.health.hp, max: s.boss.health.maxHp, kills: s.run.kills }));
+await t.game((s) => { s.run.ultGauge = 100; s.run.health.invincibleUntilMs = 0; return 1; });
+await t.page.keyboard.press('Space'); await t.sleep(30);
+const u1 = await t.game((s) => ({ hp: s.boss?.health.hp ?? 0, gauge: s.run.ultGauge, inv: s.run.health.invincibleUntilMs - s.run.elapsedMs,
+  onScreen: s.enemies.getChildren().filter((e) => e.active && e.y > -20 && e.y < 820).length }));
+t.check('7 ultimate: enemies cleared, boss -10%, invincible', u1.onScreen === 0 && u1.gauge < 1 && u1.inv > 1300 && near(u0.hp - u1.hp, u0.max * 0.1, 0.01), { u0, u1 });
+
+// 6. defeat reward
+const k0 = await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; s.boss.health = { ...s.boss.health, hp: 1, invulnUntilMs: 0 }; s.run.nextFireAtMs = 0; return s.run.kills; });
+await t.sleep(1200);
+const d = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bar: s.bossBar.g.visible }));
+t.check('6 defeat: +5000 kills, bar hidden', d.boss === null && d.kills >= k0 + 5000 && !d.bar, { k0, ...d });
+
+// 8. weapon Lv20 + rapid fire
+await t.game((s) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = 20; s.run.nextFireAtMs = 0; return 1; });
+await t.sleep(40);
+const shots = await t.game((s) => s.playerBullets.countActive(true));
+await t.game((s) => { const o = Math.random; Math.random = () => 0.1; s.dropPowerup(s.player.x, s.player.y - 20); Math.random = o; return 1; });
+await t.sleep(400);
+const rapid = await t.game((s) => s.run.rapidFireUntilMs - s.run.elapsedMs);
+t.check('8 Lv20 fires 18 per shot, P at max → rapid fire', shots > 0 && shots % 18 === 0 && rapid > 4000, { shots, rapid });
+
+// 9. fortress at cycle 2
+await setTime(t, 254500, 254000);
+await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
+await t.sleep(3600);
+const f = await t.game((s) => ({ kind: s.boss?.kind, tel: s.hazards.telegraphs.length, beams: s.hazards.beams.length }));
+t.check('9 cycle-2 fortress with telegraph → beams', f.kind === 'B' && f.beams >= 2, f);
+
+// 10. FPS: Lv20 + gunship FINAL for 30s
+await t.game((s) => { s.onBossDamaged(s.boss.hit(99999, s.run.elapsedMs, true)); s.run.nextFireAtMs = 0; return 1; });
+await setTime(t, 434500, 434000);
+await t.sleep(2600);
+const fps = [];
+for (let i = 0; i < 30; i++) {
+  await t.game((s) => { if (s.boss) s.boss.health = { ...s.boss.health, hp: s.boss.health.maxHp * 0.2, phase: 'FINAL', invulnUntilMs: 0 }; return 1; });
+  await t.sleep(1000);
+  fps.push(await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps)));
+}
+await t.page.screenshot({ path: `${OUT}/combat-stress.png` });
+const avg = fps.reduce((a, b) => a + b, 0) / fps.length;
+t.check('10 FPS under Lv20 + FINAL (avg ≥ 55)', avg >= 55, { avg: avg.toFixed(1), min: Math.min(...fps), boss: await t.game((s) => s.boss?.kind) });
+
+// 11. regression: pause freezes boss timers; restart clears everything
+const before = await t.game((s) => ({ e: s.run.elapsedMs, timers: JSON.stringify(s.boss?.timers ?? {}) }));
+await t.page.keyboard.press('Escape'); await t.sleep(1500);
+const during = await t.game((s) => ({ e: s.run.elapsedMs, timers: JSON.stringify(s.boss?.timers ?? {}) }));
+await t.page.keyboard.press('Escape'); await t.sleep(300);
+const resumed = await t.game((s) => s.run.elapsedMs);
+await t.game((s) => { s.run.health = { hp: 1, invincibleUntilMs: 0, shield: false }; s.damagePlayer(); return 1; });
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));
+await t.page.keyboard.press('Enter');
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
+await t.sleep(300);
+const fresh = await t.game((s) => ({ boss: s.boss, lv: s.run.powerLevel, ult: Math.floor(s.run.ultGauge), mines: s.hazards.mines.length }));
+t.check('11 pause freezes time/boss timers; restart resets', Math.abs(during.e - before.e) < 50 && during.timers === before.timers && resumed > during.e
+  && fresh.boss === null && fresh.lv === 1 && fresh.ult === 0 && fresh.mines === 0, { before: before.e, during: during.e, resumed, fresh });
+await t.finish();

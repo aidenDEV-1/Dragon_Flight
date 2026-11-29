@@ -1,6 +1,6 @@
 # Task: T02 공용 타입 · 랭킹 정렬 · 인증 주체 파싱
 
-## Status: pending
+## Status: done
 
 ## Goal
 API 응답 계약 타입, 개인 최고기록 목록을 순위표(Top 10 + 내 순위)로 만드는 순수 함수, 그리고 SWA 가 주입하는 `x-ms-client-principal` 헤더에서 사용자(oid, 표시 이름)를 안전하게 꺼내는 함수를 구현·테스트한다. 저장소/HTTP 없이 검증 가능한 규칙을 먼저 고정해 T03/T04 가 이를 조립만 하도록 한다.
@@ -168,6 +168,6 @@ Task: T02-leaderboard-and-principal
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: 3571388

@@ -8,10 +8,11 @@
   },
   "scripts": {
     "setup": "npm install && npm --prefix api install && npm --prefix app install",
-    "dev": "concurrently -k -n storage,api,web -c blue,magenta,green \"npm:dev:storage\" \"npm:dev:api\" \"npm:dev:swa\"",
+    "dev": "npm --prefix app run dev",
+    "dev:full": "concurrently -k -n storage,api,web -c blue,magenta,green \"npm:dev:storage\" \"npm:dev:api\" \"npm:dev:swa\"",
     "dev:storage": "azurite-table --location .azurite --silent --skipApiVersionCheck --tableHost 127.0.0.1 --tablePort 10002",
     "dev:api": "npm --prefix api start",
-    "dev:swa": "swa start http://localhost:5173 --run \"npm --prefix app run dev\" --api-devserver-url http://localhost:7071 --swa-config-location app --port 4280",
+    "dev:swa": "swa start http://localhost:5180 --run \"npm --prefix app run dev\" --api-devserver-url http://localhost:7071 --swa-config-location app --port 4280",
     "test": "npm --prefix api test && npm --prefix app test",
     "build": "npm --prefix api run build && npm --prefix app run build"
   },

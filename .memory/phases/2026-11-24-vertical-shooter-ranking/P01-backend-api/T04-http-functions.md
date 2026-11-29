@@ -1,6 +1,6 @@
 # Task: T04 HTTP Functions (`POST /api/scores`, `GET /api/leaderboard`)
 
-## Status: pending
+## Status: done
 
 ## Goal
 T02/T03 의 규칙·서비스를 Azure Functions v4 HTTP 트리거 두 개로 노출하고, 인증 헤더 누락(401)·잘못된 본문(400)·내부 오류(500) 를 계약대로 응답한다. Azurite + `func start` 로컬 실행에서 실제 Table 에 기록이 저장·조회되는 것까지 확인한다.
@@ -151,6 +151,6 @@ Task: T04-http-functions
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: 0210a77

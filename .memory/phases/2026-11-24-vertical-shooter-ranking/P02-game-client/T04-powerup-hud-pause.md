@@ -1,6 +1,6 @@
 # Task: T04 파워업 · HUD · 일시정지
 
-## Status: pending
+## Status: done
 
 ## Goal
 적 처치 시 확률적으로 파워업이 떨어지고 획득하면 무기 단계가 올라가며, 화면 상단 HUD 에 HP·생존 시간·처치 수·무기 단계가 실시간 표시되고, ESC 또는 브라우저 창 포커스 이탈 시 게임이 일시정지(생존 시간 정지)되며 ESC 로 재개되도록 한다.
@@ -82,6 +82,10 @@
   - `this.input.keyboard!.once('keydown-ESC', () => { this.scene.resume(SceneKeys.Game); this.scene.stop(); });`
   - ESC 키 한 번 누름이 "일시정지 → 즉시 재개" 로 이어지지 않는 이유: PauseScene 리스너는 해당 keydown 처리 후 `create` 에서 등록되므로 같은 이벤트를 받지 않는다. 일시정지된 GameScene 의 입력 플러그인은 이벤트를 처리하지 않으므로 재개 시 중복 pause 도 없음. 이 가정이 실제로 깨지면(즉시 재개 현상) PauseScene 에서 `this.time.delayedCall(100, register)` 로 등록 지연.
 
+## Execution Notes (2026-11-25)
+- 브라우저 자동 검증(playwright-core + Chrome): HUD, 파워업 Lv2/MAX, ESC 일시정지·재개(시간 점프 없음), 일시정지 중 뗀 키 고착 없음, window blur/hidden 자동 일시정지, **65초 이탈 후 복귀 → 재개 → 사망 시 처치 수 유지·이탈 시간 제외 기록**, 게임오버 화면 blur 무해, 5회 재시작 후 리스너 수 불변(blur 4 / hidden 2), 페이지 오류 없음.
+- 120초 연속 실행(Lv5, 무적): FPS 60 유지, 오브젝트 수 상한 내 유지(T03 Acceptance 의 장시간 항목 포함 확인).
+
 ## Acceptance Criteria
 - [ ] 적 처치 약 8마리당 1개 꼴로 파워업이 떨어지고, 획득 시 'POWER UP!' 표시와 함께 탄 패턴이 표(Lv1~5)대로 변함; Lv5 에서 획득 시 'MAX POWER'
 - [ ] HUD 의 HP/시간/처치/Lv 가 실시간으로 맞게 표시됨
@@ -93,7 +97,7 @@
 ## Validation
 - `npm --prefix app run typecheck` — 오류 없음
 - `npm --prefix app test` — 기존 테스트 PASS
-- `npm --prefix app run dev` → `http://localhost:5173` 수동 확인(위 Acceptance)
+- `npm --prefix app run dev` → `http://localhost:5180` 수동 확인(위 Acceptance)
 - 리스너 누적 확인: 임시로 `pauseGame` 첫 줄에 `console.count('pause')` 를 넣고 5판 재시작 후 다른 창 클릭 → 블러 1회당 카운트가 1만 증가하는지 확인 → 확인 후 **반드시 삭제**하고 커밋
 
 ## Commit Message
@@ -110,6 +114,6 @@ Task: T04-powerup-hud-pause
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: 88e919c

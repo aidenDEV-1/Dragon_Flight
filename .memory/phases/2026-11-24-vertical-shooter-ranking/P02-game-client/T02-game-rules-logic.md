@@ -1,6 +1,6 @@
 # Task: T02 순수 게임 규칙 로직 (난이도·무기·체력·시간 포맷)
 
-## Status: pending
+## Status: done
 
 ## Goal
 게임 밸런스를 결정하는 규칙(시간 비례 난이도, 파워업 무기 단계, HP/무적, 시간 표시 포맷)을 **Phaser 를 import 하지 않는 순수 함수**로 `app/src/logic/` 에 구현하고 Vitest 로 고정한다. 씬 코드(T03/T04)는 이 함수들의 반환값만 사용한다.
@@ -139,6 +139,6 @@ Task: T02-game-rules-logic
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: 0d9c09e

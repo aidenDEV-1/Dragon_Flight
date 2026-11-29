@@ -14,12 +14,14 @@
 - **Rationale**: Entra ID를 쓰는 회사라 Azure가 자연스럽고, 정적 호스팅·인증·API가 한 리소스로 묶여 구성이 가장 단순. 랭킹 데이터는 단순 키-값이라 Table Storage로 충분하고 저렴.
 
 ## D03. 접근 제어 (회사 사람만) [사용자 선택]
-- **Chosen**: SWA **Standard 플랜** + 회사 테넌트 전용(단일 테넌트) App Registration을 커스텀 인증 공급자로 연결. `staticwebapps.config.json`에서 모든 경로(`/*`, `/api/*`)를 `authenticated` 역할로 보호하고, 401 시 `/.auth/login/aad`로 리다이렉트.
+- **Chosen**: SWA **Standard 플랜** + 회사 테넌트 전용(단일 테넌트) App Registration을 커스텀 인증 공급자로 연결. `staticwebapp.config.json`에서 모든 경로(`/*`, `/api/*`)를 `authenticated` 역할로 보호하고, 401 시 `/.auth/login/aad`로 리다이렉트.
 - **Rationale**: SWA 기본(Free) Entra 로그인은 아무 MS 계정이나 통과하므로, 테넌트 제한은 issuer를 회사 테넌트로 고정한 커스텀 등록이 필요(Standard 전용, 약 $9/월). 게임 정적 파일까지 외부인 차단됨.
 
 ## D04. 사용자 식별 / 표시 이름 [사용자 선택 + 자동 확정]
 - **Chosen**: 저장 키는 Entra 객체 ID(`oid` 클레임, SWA `x-ms-client-principal`의 `userId`)를 사용. 랭킹 표시는 토큰의 `name` 클레임(Entra 표시 이름). 닉네임 입력 없음.
 - **Rationale**: oid는 이름·이메일이 바뀌어도 불변. 표시 이름은 사칭이 불가하고 별도 관리 불필요. 이름은 제출 시마다 최신 값으로 갱신.
+- **Open issue (2026-11-25, 구현 중 발견)**: Azure SWA 는 API 로 전달하는 `x-ms-client-principal` 에서 **claims 를 제거**한다(SWA CLI `function.handler.js` 주석, MicrosoftDocs issue 86803). 따라서 API 에서는 oid·name 클레임을 받을 수 없고 현재 구현은 대체값으로 동작한다: 저장 키 = SWA `userId`(사용자별 고유·불변), 표시 이름 = `userDetails`(보통 회사 이메일/UPN). 표시 이름을 실명으로 바꾸려면 별도 결정 필요.
+- **Resolved (2026-11-25, 사용자: "실명만 보이게")**: 랭킹에는 **Entra 실명만** 표시한다. 사용자는 (c) `rolesSource` 방식을 골랐으나, 같은 결과를 더 단순·안전하게 내는 SWA 공식 설정 `azureActiveDirectory.userDetailsClaim = "name"` 으로 구현(SWA 가 서버 측에서 `userDetails` 를 실명으로 채움 → 위조 불가, 추가 함수·테이블 불필요). `rolesSource` 는 로컬 폼 로그인에서 호출되지 않아 검증 불가하다는 점도 확인. 안전장치: 이름 후보에 `@` 가 있으면(이메일/UPN) 표시하지 않고 `알 수 없음` 으로 대체. 저장 키는 SWA `userId` 유지. 실제 Entra 토큰의 `name` 클레임 반영 여부는 배포 후 확인 필요.
 
 ## D05. 점수 공식 [사용자 선택]
 - **Chosen**: `score = kills × 1 + floor(survivalMs / 1000) × 10`
@@ -70,7 +72,7 @@
 
 ## D16. 배포 / 로컬 개발 [사용자 선택]
 - **Chosen**: **로컬 개발만 우선.** SWA CLI(npm devDependency)로 인증을 에뮬레이션하고, Azurite(로컬 Storage 에뮬레이터)로 Table Storage 대체. GitHub Actions 배포·Azure 리소스 생성은 이번 범위 밖.
-- **Rationale**: 사용자 선택. 다만 D03 설정 파일(`staticwebapps.config.json`)은 미리 작성해 추후 배포 시 그대로 사용.
+- **Rationale**: 사용자 선택. 다만 D03 설정 파일(`staticwebapp.config.json`)은 미리 작성해 추후 배포 시 그대로 사용.
 - **Note [자동 확정]**: 로컬 환경에 Node v26 / npm 11 있음, Azure CLI·SWA CLI·Functions Core Tools 미설치 → 모두 npm devDependency로 설치해 전역 설치 의존 제거. Storage 연결 문자열은 환경변수(`local.settings.json`, git 제외)로 주입.
 
 ## D17. 테스트 [사용자 선택]
@@ -89,7 +91,7 @@
 - **Rationale**: 사내 인원 규모(수백~수천 행)에서는 전체 조회 정렬이 충분히 빠르고 가장 단순. Table Storage는 정렬 인덱스가 없음.
 
 ## D20. 프로젝트 구조 / UI 언어 [자동 확정, 2026-11-24 수정]
-- **Chosen**: 루트에 `app/`(Phaser + Vite 프론트엔드), `api/`(Azure Functions). SWA 설정 파일은 **`app/staticwebapps.config.json`** (루트 아님). 세로형 고정 해상도 캔버스 480×800 을 화면에 맞춰 스케일. UI 텍스트는 한국어.
+- **Chosen**: 루트에 `app/`(Phaser + Vite 프론트엔드), `api/`(Azure Functions). SWA 설정 파일은 **`app/staticwebapp.config.json`** (루트 아님). 세로형 고정 해상도 캔버스 480×800 을 화면에 맞춰 스케일. UI 텍스트는 한국어.
 - **Rationale**: SWA 표준 레이아웃. 설정 파일은 SWA 배포가 `app_location`(= `app/`)에서 읽으므로 그 안에 두고, 로컬 SWA CLI 에는 `--swa-config-location app` 으로 지정. 세로형은 종스크롤 장르 관례.
 
 ## D21. 게임 표시명 [사용자 선택]

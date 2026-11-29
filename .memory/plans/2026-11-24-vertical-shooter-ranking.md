@@ -19,5 +19,5 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 루트/API 스캐폴드, 점수·랭킹·인증 도메인, Table Storage 저장소, HTTP Functions | [P01](../phases/2026-11-24-vertical-shooter-ranking/P01-backend-api/phase.md) |
-| P02 | `pending` | Phaser 클라이언트 스캐폴드, 게임 규칙 로직, 플레이 씬, 파워업/HUD/일시정지, 랭킹 UI·점수 제출 | [P02](../phases/2026-11-24-vertical-shooter-ranking/P02-game-client/phase.md) |
+| P01 | `done` ✅ | 루트/API 스캐폴드, 점수·랭킹·인증 도메인, Table Storage 저장소, HTTP Functions | [P01](../phases/2026-11-24-vertical-shooter-ranking/P01-backend-api/phase.md) |
+| P02 | `done` ✅ | Phaser 클라이언트 스캐폴드, 게임 규칙 로직, 플레이 씬, 파워업/HUD/일시정지, 랭킹 UI·점수 제출 | [P02](../phases/2026-11-24-vertical-shooter-ranking/P02-game-client/phase.md) |

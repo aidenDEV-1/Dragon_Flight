@@ -3,13 +3,13 @@
 ## Status: done
 
 ## Goal
-빈 저장소에 루트 개발 도구(npm 스크립트, Azurite, SWA CLI), `.gitignore`, 배포용 `staticwebapps.config.json`, 그리고 빌드·테스트가 되는 `api/` Azure Functions(Node v4 모델, TypeScript) 프로젝트를 만든다. 첫 도메인 코드로 서버·클라이언트가 공유할 **점수 공식/입력 검증 모듈**을 넣어 `tsc` 와 `vitest` 가 실제로 돌아가는 상태를 만든다(빈 프로젝트는 tsc가 "No inputs" 로 실패하므로 Task 검증이 성립하지 않음).
+빈 저장소에 루트 개발 도구(npm 스크립트, Azurite, SWA CLI), `.gitignore`, 배포용 `staticwebapp.config.json`, 그리고 빌드·테스트가 되는 `api/` Azure Functions(Node v4 모델, TypeScript) 프로젝트를 만든다. 첫 도메인 코드로 서버·클라이언트가 공유할 **점수 공식/입력 검증 모듈**을 넣어 `tsc` 와 `vitest` 가 실제로 돌아가는 상태를 만든다(빈 프로젝트는 tsc가 "No inputs" 로 실패하므로 Task 검증이 성립하지 않음).
 
 ## Decision Summary
 - D01/D02/D16/D17/D20: Azure Functions v4 Node 모델 + TS, Vitest, 로컬 전용(SWA CLI·Azurite·Functions Core Tools 를 **npm devDependency** 로 설치, 전역 설치 금지).
 - D03: 단일 테넌트 커스텀 Entra 인증 + 전 경로 `authenticated` 보호 설정 파일을 미리 작성(로컬 SWA CLI 는 이 파일의 routes/responseOverrides 를 적용하지만 테넌트 제한은 에뮬레이트 못함).
 - D05: `score = kills × 1 + floor(survivalMs / 1000) × 10`. D08: 타입·음수·상한 형식 검사만.
-- **D20 보정**: `staticwebapps.config.json` 위치는 루트가 아니라 `app/staticwebapps.config.json` (SWA 배포 시 `app_location` 에서 읽히고, 로컬 SWA CLI 에는 `--swa-config-location app` 으로 지정). 결정 문서와의 차이는 이 이유 때문.
+- **D20 보정**: `staticwebapp.config.json` 위치는 루트가 아니라 `app/staticwebapp.config.json` (SWA 배포 시 `app_location` 에서 읽히고, 로컬 SWA CLI 에는 `--swa-config-location app` 으로 지정). 결정 문서와의 차이는 이 이유 때문.
 
 ## Implementation
 
@@ -35,7 +35,7 @@
       "dev": "concurrently -k -n storage,api,web -c blue,magenta,green \"npm:dev:storage\" \"npm:dev:api\" \"npm:dev:swa\"",
       "dev:storage": "azurite-table --location .azurite --silent --skipApiVersionCheck --tableHost 127.0.0.1 --tablePort 10002",
       "dev:api": "npm --prefix api start",
-      "dev:swa": "swa start http://localhost:5173 --run \"npm --prefix app run dev\" --api-devserver-url http://localhost:7071 --swa-config-location app --port 4280",
+      "dev:swa": "swa start http://localhost:5180 --run \"npm --prefix app run dev\" --api-devserver-url http://localhost:7071 --swa-config-location app --port 4280",
       "test": "npm --prefix api test && npm --prefix app test",
       "build": "npm --prefix api run build && npm --prefix app run build"
     },
@@ -65,12 +65,12 @@
   ```
   - 사전 검증 결과: 이 환경에서 `azure-functions-core-tools@4`(4.17.0) + `@azure/functions@4` 로 HTTP 함수 `func start` 및 호출 성공.
   - `npm` 셔뱅(`#!/usr/bin/env node`)은 PATH 의 첫 `node` 를 쓰므로, PATH 를 앞에 두지 않으면 npm 이 v26 으로 실행된다.
-- **`README.md`** 섹션: `## 요구사항`(Node 22 — nvm 사용자는 `nvm use`, Homebrew 사용자는 `brew install node@22` 후 `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"`), `## 설치`(`npm run setup`, `cp api/local.settings.sample.json api/local.settings.json`), `## 로컬 실행`(`npm run dev` → `http://localhost:4280`, SWA 에뮬레이터 로그인 폼에서 아무 userId/이름 입력 가능 — **로컬에서는 테넌트 제한이 검증되지 않음** 명시), `## 테스트`(`npm test`), `## 배포 메모`(아직 범위 밖: SWA Standard, App Registration, 앱 설정 `AZURE_CLIENT_ID`/`AZURE_CLIENT_SECRET`/`STORAGE_CONNECTION_STRING`, `app/staticwebapps.config.json` 의 `<TENANT_ID>` 교체).
+- **`README.md`** 섹션: `## 요구사항`(Node 22 — nvm 사용자는 `nvm use`, Homebrew 사용자는 `brew install node@22` 후 `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"`), `## 설치`(`npm run setup`, `cp api/local.settings.sample.json api/local.settings.json`), `## 로컬 실행`(`npm run dev` → `http://localhost:4280`, SWA 에뮬레이터 로그인 폼에서 아무 userId/이름 입력 가능 — **로컬에서는 테넌트 제한이 검증되지 않음** 명시), `## 테스트`(`npm test`), `## 배포 메모`(아직 범위 밖: SWA Standard, App Registration, 앱 설정 `AZURE_CLIENT_ID`/`AZURE_CLIENT_SECRET`/`STORAGE_CONNECTION_STRING`, `app/staticwebapp.config.json` 의 `<TENANT_ID>` 교체).
 
 ### I02. SWA 라우팅·인증 설정
 
 - Related Files:
-  - `app/staticwebapps.config.json` :: — 테넌트 전용 로그인 + 전 경로 인증 필수; new (폴더 `app/` 은 이 파일만으로 생성, 나머지는 P02-T01)
+  - `app/staticwebapp.config.json` :: — 테넌트 전용 로그인 + 전 경로 인증 필수; new (폴더 `app/` 은 이 파일만으로 생성, 나머지는 P02-T01)
 
 #### Details
 - **정확한 내용**:
@@ -230,7 +230,7 @@
 - [ ] `npm install && npm --prefix api install` 성공 (전역 `func`/`swa` 없이 `api/node_modules/.bin/func`, `node_modules/.bin/swa`, `node_modules/.bin/azurite-table` 존재)
 - [ ] `npm --prefix api run build` 성공, `api/dist/domain/scoring.js` 생성
 - [ ] `npm --prefix api test` 에서 scoring 테스트 전부 통과
-- [ ] `app/staticwebapps.config.json` 이 유효한 JSON
+- [ ] `app/staticwebapp.config.json` 이 유효한 JSON
 - [ ] `api/src/domain/scoring.ts` 에 Node/Azure import 없음
 
 ## Validation
@@ -239,7 +239,7 @@
 - `npm install && npm --prefix api install` — 오류·engines 경고 없이 완료
 - `npm --prefix api run build && ls api/dist/domain/scoring.js` — 파일 존재
 - `npm --prefix api test` — scoring.test.ts 전체 PASS
-- `node -e "JSON.parse(require('fs').readFileSync('app/staticwebapps.config.json','utf8'))"` — 예외 없음
+- `node -e "JSON.parse(require('fs').readFileSync('app/staticwebapp.config.json','utf8'))"` — 예외 없음
 - `grep -nE "from '(node:|@azure|fs|path)" api/src/domain/*.ts` — 출력 없음
 
 ## Commit Message
@@ -251,7 +251,7 @@ Phase: P01-backend-api
 Task: T01-scaffold-and-scoring
 
 - add root scripts orchestrating azurite, functions and swa emulator
-- add tenant-restricted staticwebapps.config.json under app/
+- add tenant-restricted staticwebapp.config.json under app/
 - scaffold Azure Functions v4 TypeScript project with vitest
 - add shared scoring formula and game result validation with tests
 ```
@@ -259,4 +259,4 @@ Task: T01-scaffold-and-scoring
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 3bf4177

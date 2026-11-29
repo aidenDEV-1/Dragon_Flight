@@ -1,0 +1,62 @@
+// Gunship boss: 75s spawn, HP bar, grace pressure, phases, ultimate damage, +5000 reward, restart.
+import { open, OUT } from './lib.mjs';
+const t = await open();
+await t.start();
+await t.game((s) => { s.run.elapsedMs = 74500; s.run.health.invincibleUntilMs = 1e12; s.run.powerLevel = 8; return 1; });
+await t.sleep(1000);
+const spawned = await t.game((s) => ({ boss: !!s.boss, kind: s.boss?.kind, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, label: s.bossBar.label.text }));
+t.check('boss appears at 75s with bar and HUD offset', spawned.boss && spawned.kind === 'A' && spawned.bar && spawned.hpY >= 40, spawned);
+await t.sleep(2500); // entering done
+const grace = await t.game((s) => { s.run.elapsedMs = 100000; return 1; });
+await t.sleep(100);
+const p1 = await t.game((s) => ({ p: s.diff.pressure, kinds: [...new Set(s.enemies.getChildren().filter((e) => e.active).map((e) => e.getData('state').kind))] }));
+t.check('boss grace: pressure 1.0', Math.abs(p1.p - 1.0) < 0.01, p1);
+await t.game((s) => { s.run.elapsedMs = 112000; return 1; });
+await t.sleep(100);
+const p2 = await t.game((s) => s.diff.pressure);
+t.check('after 110s with boss: curve value', Math.abs(p2 - 2.4667) < 0.05, p2);
+await t.page.screenshot({ path: `${OUT}/boss-gunship-p1.png` });
+// damage + trail
+const hp0 = await t.game((s) => s.boss.health.hp);
+await t.sleep(1500);
+const hp1 = await t.game((s) => ({ hp: s.boss.health.hp, trail: s.bossBar.trail, ratio: s.boss.health.hp / s.boss.health.maxHp, gauge: s.run.ultGauge }));
+t.check('bullets damage the boss', hp1.hp < hp0, { hp0, ...hp1 });
+// phase 2
+await t.game((s) => { s.boss.health = { ...s.boss.health, hp: Math.ceil(s.boss.health.maxHp * 0.6) + 1, phase: 'P1' }; return 1; });
+await t.sleep(800);
+const ph2 = await t.game((s) => ({ phase: s.boss.health.phase, inv: s.boss.health.invulnUntilMs - s.run.elapsedMs, label: s.bossBar.label.text }));
+t.check('phase 2 transition', ph2.phase === 'P2' && ph2.label.endsWith('PHASE 2'), ph2);
+await t.sleep(6500);
+const minions = await t.game((s) => s.enemies.getChildren().filter((e) => e.active).length);
+await t.page.screenshot({ path: `${OUT}/boss-gunship-p2.png` });
+t.check('P2 summons/ring bullets', minions > 0, minions);
+// final
+await t.game((s) => { s.run.nextFireAtMs = 1e12; s.boss.health = { ...s.boss.health, hp: s.boss.health.maxHp * 0.25 + 1, phase: 'P2', invulnUntilMs: 0 }; s.onBossDamaged(s.boss.hit(2, s.run.elapsedMs)); return 1; });
+await t.sleep(400);
+await t.game((s) => { s.run.nextFireAtMs = 1e12; s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); return 1; }); // hold fire so the boss survives the observation
+await t.sleep(2600);
+const fin = await t.game((s) => ({ phase: s.boss.health.phase, bullets: s.enemyBullets.countActive(true), label: s.bossBar.label.text }));
+await t.page.screenshot({ path: `${OUT}/boss-gunship-final.png` });
+t.check('FINAL spiral', fin.phase === 'FINAL' && fin.bullets > 20 && fin.label.endsWith('FINAL'), fin);
+const fps = [];
+for (let i = 0; i < 8; i++) { await t.sleep(1000); fps.push(await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps))); }
+t.check('FINAL fps', Math.min(...fps) >= 55, fps.join(','));
+// ultimate on boss: -10%
+const u = await t.game((s) => { s.boss.health = { ...s.boss.health, invulnUntilMs: 0 }; const before = s.boss.health.hp; s.run.ultGauge = 100; return { before, max: s.boss.health.maxHp }; });
+await t.page.keyboard.press('Space');
+await t.sleep(30);
+const u2 = await t.game((s) => s.boss ? s.boss.health.hp : -1);
+t.check('ultimate deals 10% max HP', u2 > 0 && u.before - u2 >= u.max * 0.1 - 0.001 && u.before - u2 < u.max * 0.1 + 5, { ...u, after: u2 });
+// defeat
+const k0 = await t.game((s) => { s.boss.health = { ...s.boss.health, hp: 1, invulnUntilMs: 0 }; s.run.nextFireAtMs = 0; return s.run.kills; });
+await t.sleep(1500);
+const dead = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, p: s.diff.pressure, t: s.run.elapsedMs }));
+t.check('defeat: +5000 kills, bar hidden, HUD restored', dead.boss === null && dead.kills >= k0 + 5000 && !dead.bar && dead.hpY === 10, dead);
+// restart → no boss
+await t.game((s) => { s.run.health = { hp: 1, invincibleUntilMs: 0, shield: false }; s.damagePlayer(); return 1; });
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));
+await t.page.keyboard.press('Enter');
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
+await t.sleep(300);
+t.check('restart has no boss', (await t.game((s) => s.boss === null && !s.bossBar.g.visible && s.hud.hpText.y === 10)));
+await t.finish();

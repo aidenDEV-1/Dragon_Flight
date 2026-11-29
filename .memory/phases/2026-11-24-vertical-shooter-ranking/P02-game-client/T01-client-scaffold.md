@@ -1,6 +1,6 @@
 # Task: T01 클라이언트 스캐폴드 + 텍스처 생성 + 로컬 통합 실행
 
-## Status: pending
+## Status: done
 
 ## Goal
 `app/` 에 Vite + Phaser 3 + TypeScript 프로젝트를 만들고, 공유 도메인(`api/src/domain`)을 `@shared/*` 별칭으로 import 할 수 있게 한다. BootScene 이 모든 게임 텍스처를 코드로 생성한 뒤 임시 TitleScene 으로 넘어가며, 루트 `npm run dev` 로 Azurite + Functions + Vite + SWA 에뮬레이터가 함께 떠서 `http://localhost:4280` 접속 시 **로그인 → 게임 캔버스** 가 보이는 상태를 만든다.
@@ -71,12 +71,12 @@
 
   export default defineConfig({
     resolve: { alias: { '@shared': fileURLToPath(new URL('../api/src/domain', import.meta.url)) } },
-    server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
+    server: { port: 5180, strictPort: true, fs: { allow: ['..'] } },
     build: { outDir: 'dist', chunkSizeWarningLimit: 2000 },
     test: { include: ['test/**/*.test.ts'], environment: 'node' },
   });
   ```
-  - `strictPort: true` 이유: 루트 `dev:swa` 가 `http://localhost:5173` 을 고정으로 프록시하므로 포트가 바뀌면 SWA 가 빈 화면.
+  - `strictPort: true` 이유: 루트 `dev:swa` 가 `http://localhost:5180` 을 고정으로 프록시하므로 포트가 바뀌면 SWA 가 빈 화면.
   - `fs.allow: ['..']` 이유: dev 서버가 `app/` 밖(`../api/src/domain`)의 파일을 서빙해야 함.
   - `chunkSizeWarningLimit` 이유: Phaser 번들(~1.2MB)이 기본 500KB 경고를 항상 띄움.
 - **`app/index.html`**:
@@ -189,7 +189,12 @@
   - `README.md` :: `## 로컬 실행` — 필요 시 보완; modify
 
 #### Details
-- SWA CLI 인증 에뮬레이터 흐름: `http://localhost:4280` → `staticwebapps.config.json` 의 `/*` 인증 요구로 401 → `responseOverrides` 에 따라 `/.auth/login/aad` 로 302 → 에뮬레이터 폼에서 `User ID`, `Username`, Claims(`[{"typ":"name","val":"테스터"},{"typ":"oid","val":"oid-1"}]`) 입력 → 로그인 후 게임 표시. README 에 이 Claims 예시를 그대로 기록.
+- SWA CLI 인증 에뮬레이터 흐름: `http://localhost:4280` → `staticwebapp.config.json` 의 `/*` 인증 요구로 401 → `responseOverrides` 에 따라 `/.auth/login/aad` 로 302 → 에뮬레이터 폼에서 `User ID`, `Username`, Claims(`[{"typ":"name","val":"테스터"},{"typ":"oid","val":"oid-1"}]`) 입력 → 로그인 후 게임 표시. README 에 이 Claims 예시를 그대로 기록.
+
+## Execution Notes (2026-11-25)
+- 설정 파일명 오류 수정: SWA 가 읽는 이름은 `staticwebapp.config.json`(단수). 기존 `staticwebapps.config.json` 은 로드되지 않아 인증 규칙이 적용되지 않았음 → `git mv` 로 수정, 문서 참조 일괄 교체.
+- 5173 포트를 다른 로컬 프로젝트(KPC_ESG Vite)가 점유 → Vite 포트를 5180 으로 변경(`strictPort` 유지).
+- SWA(클라우드·CLI 모두)는 API 로 넘기는 `x-ms-client-principal` 에서 claims 를 제거함(CLI `function.handler.js` 주석, MicrosoftDocs issue 86803). → API 는 `userId`/`userDetails` 대체값으로 동작. 표시 이름 정책은 사용자 결정 필요(D04 재검토).
 
 ## Acceptance Criteria
 - [ ] `npm --prefix app install` 후 `phaser` 가 3.x 로 설치됨
@@ -216,9 +221,11 @@ Task: T01-client-scaffold
 - add Vite + Phaser 3 + TypeScript app with 480x800 FIT scaling
 - generate player, enemy, bullet, powerup and starfield textures in BootScene
 - alias @shared to api/src/domain so scoring is single-sourced
+- fix SWA config file name to staticwebapp.config.json so auth routes apply
+- move Vite dev port to 5180 to avoid clashing with other local Vite apps
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: 06c50de
