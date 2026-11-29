@@ -1,4 +1,5 @@
 // Mutable state of a single run. Pure module: must not import phaser.
+import { createDash, DashState } from './dash';
 import { createHealth, HealthState } from './playerHealth';
 import { MIN_POWER_LEVEL } from './weapon';
 
@@ -12,6 +13,7 @@ export interface RunState {
   rapidFireUntilMs: number;
   /** ultimate gauge, 0..100 */
   ultGauge: number;
+  dash: DashState;
   nextFireAtMs: number;
   spawnAccumulatorMs: number;
   isOver: boolean;
@@ -25,6 +27,7 @@ export function createRunState(): RunState {
     powerLevel: MIN_POWER_LEVEL,
     rapidFireUntilMs: 0,
     ultGauge: 0,
+    dash: createDash(),
     nextFireAtMs: 0,
     spawnAccumulatorMs: 0,
     isOver: false,

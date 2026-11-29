@@ -1,0 +1,62 @@
+// Shift dash: 120px over 0.1s, 0.1s invincibility, 3s cooldown, no-input = no dash, edge bump, HUD bar.
+import { open, OUT } from './lib.mjs';
+const t = await open();
+await t.start();
+// isolate: no spawns, no bonus drops, no auto fire; no long invincibility so the dash's own one is visible
+const isolate = () => t.game((s) => {
+  s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
+  s.enemyBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true));
+  s.run.spawnAccumulatorMs = -1e12; s.run.nextFireAtMs = 1e12;
+  if ('nextBonusAtMs' in s.run) s.run.nextBonusAtMs = Infinity;
+  s.run.health = { ...s.run.health, invincibleUntilMs: 0 };
+  return 1;
+});
+await isolate();
+
+// 1. right + Shift → fast slide and 0.1s invincibility
+await t.game((s) => { s.player.setPosition(150, 600); return 1; });
+await t.page.keyboard.down('ArrowRight');
+await t.sleep(30);
+const x0 = await t.game((s) => s.player.x);
+await t.page.keyboard.press('Shift');
+const inv = await t.game((s) => ({ inv: s.run.health.invincibleUntilMs - s.run.elapsedMs, dashing: s.run.dash.activeUntilMs > s.run.elapsedMs }));
+await t.sleep(150);
+await t.page.keyboard.up('ArrowRight');
+const x1 = await t.game((s) => s.player.x);
+await t.page.screenshot({ path: `${OUT}/dash-trail.png` });
+t.check('dash slides ~120px with ~0.1s invincibility', x1 - x0 >= 100 && x1 - x0 <= 180 && inv.inv > 0 && inv.inv <= 100 && inv.dashing, { moved: Math.round(x1 - x0), ...inv });
+
+// 2. HUD bar empties right after the dash
+const bar0 = await t.game((s) => s.hud.lastDashStep);
+t.check('HUD dash bar empty after use', bar0 <= 2, bar0);
+
+// 3. cooldown: second dash is ignored
+await t.game((s) => { s.player.setPosition(150, 600); return 1; });
+await t.page.keyboard.down('ArrowRight');
+await t.sleep(30);
+const y0 = await t.game((s) => s.player.x);
+await t.page.keyboard.press('Shift');
+await t.sleep(150);
+await t.page.keyboard.up('ArrowRight');
+const y1 = await t.game((s) => s.player.x);
+t.check('no dash during cooldown (normal move only)', y1 - y0 < 70, { moved: Math.round(y1 - y0) });
+
+// 4. no direction → nothing, cooldown not spent
+await t.sleep(3000);
+const ready0 = await t.game((s) => ({ readyAt: s.run.dash.readyAtMs, step: s.hud.lastDashStep }));
+await t.page.keyboard.press('Shift');
+await t.sleep(60);
+const ready1 = await t.game((s) => s.run.dash.readyAtMs);
+t.check('HUD dash bar full when ready', ready0.step === 20, ready0);
+t.check('Shift without direction does nothing', ready1 === ready0.readyAt, { ready0, ready1 });
+
+// 5. edge bump: dash into the right wall
+await t.game((s) => { s.player.setPosition(460, 600); return 1; });
+await t.page.keyboard.down('ArrowRight');
+await t.page.keyboard.press('Shift');
+await t.sleep(150);
+await t.page.keyboard.up('ArrowRight');
+const bump = await t.game((s) => ({ bumped: s.run.dash.bumped, x: Math.round(s.player.x), sx: s.player.scaleX, sy: s.player.scaleY }));
+await t.page.screenshot({ path: `${OUT}/dash-bump.png` });
+t.check('edge bump stops at the wall, ship size unchanged', bump.bumped && bump.x <= 480 && bump.sx === 1 && bump.sy === 1, bump);
+await t.finish();

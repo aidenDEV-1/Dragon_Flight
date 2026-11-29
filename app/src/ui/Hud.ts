@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { formatClock } from '../logic/format';
+import { dashCooldownRatio } from '../logic/dash';
 import { PLAYER_MAX_HP } from '../logic/playerHealth';
 import type { RunState } from '../logic/runState';
 import { MAX_POWER_LEVEL } from '../logic/weapon';
@@ -11,6 +12,10 @@ const ULT_BAR_X = 90;
 const ULT_BAR_W = 300;
 const ULT_BAR_H = 10;
 const ULT_BAR_Y = GAME_HEIGHT - 22;
+const DASH_BAR_X = ULT_BAR_X;
+const DASH_BAR_Y = ULT_BAR_Y - 12;
+const DASH_BAR_W = 80;
+const DASH_BAR_H = 5;
 
 export class Hud {
   private readonly hpText: Phaser.GameObjects.Text;
@@ -22,6 +27,9 @@ export class Hud {
   private readonly ultBar: Phaser.GameObjects.Graphics;
   private readonly ultReady: Phaser.GameObjects.Text;
   private lastUltPct = -1;
+  private readonly dashBar: Phaser.GameObjects.Graphics;
+  /** cooldown ratio quantized to 1/20 steps; -1 forces the first draw */
+  private lastDashStep = -1;
   /** top HUD texts and their original y, shifted down while the boss bar is shown */
   private readonly topTexts: Array<{ text: Phaser.GameObjects.Text; baseY: number }>;
 
@@ -42,6 +50,8 @@ export class Hud {
 
     make(ULT_BAR_X - 8, ULT_BAR_Y - 4, '14px', COLORS.muted).setOrigin(1, 0).setText('ULT');
     this.ultBar = scene.add.graphics().setDepth(HUD_DEPTH).setScrollFactor(0);
+    make(DASH_BAR_X - 8, DASH_BAR_Y - 4, '12px', COLORS.muted).setOrigin(1, 0).setText('DASH');
+    this.dashBar = scene.add.graphics().setDepth(HUD_DEPTH).setScrollFactor(0);
     this.ultReady = make(ULT_BAR_X + ULT_BAR_W + 8, ULT_BAR_Y - 5, '14px', COLORS.accent, true).setText('SPACE!').setVisible(false);
   }
 
@@ -54,6 +64,7 @@ export class Hud {
     const lv = run.powerLevel >= MAX_POWER_LEVEL ? 'Lv MAX' : `Lv ${run.powerLevel}`;
     setIfChanged(this.powerText, run.elapsedMs < run.rapidFireUntilMs ? `${lv} ⚡` : lv);
     this.updateUlt(run);
+    this.updateDash(run);
   }
 
   setTopOffset(offsetPx: number): void {
@@ -73,6 +84,16 @@ export class Hud {
     const ready = pct >= 100;
     this.ultReady.setVisible(ready);
     if (ready) this.ultReady.setAlpha(Math.floor(run.elapsedMs / 250) % 2 ? 0.4 : 1);
+  }
+
+  private updateDash(run: RunState): void {
+    const step = Math.floor(dashCooldownRatio(run.dash, run.elapsedMs) * 20);
+    if (step === this.lastDashStep) return;
+    this.lastDashStep = step;
+    const ready = step >= 20;
+    this.dashBar.clear();
+    this.dashBar.fillStyle(0x263238, 0.9).fillRect(DASH_BAR_X, DASH_BAR_Y, DASH_BAR_W, DASH_BAR_H);
+    this.dashBar.fillStyle(ready ? 0x80deea : 0x546e7a).fillRect(DASH_BAR_X, DASH_BAR_Y, (DASH_BAR_W * step) / 20, DASH_BAR_H);
   }
 
   flash(message: string): void {

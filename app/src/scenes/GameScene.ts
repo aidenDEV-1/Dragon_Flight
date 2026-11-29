@@ -27,6 +27,7 @@ import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
 import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
+import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
 import {
   canUseUlt,
@@ -50,6 +51,7 @@ const STARFIELD_SPEED = 60; // px/s
 const MAX_FRAME_DELTA_MS = 50; // avoid time jumps after a hiccup / tab switch
 const GAME_OVER_DELAY_MS = 700;
 const POWERUP_FALL_SPEED = 110; // px/s
+const DASH_GHOST_INTERVAL_MS = 33; // ~4 afterimages per 0.1s dash
 const PLAYER_BULLET_POOL = 300; // Lv21: 5 lines + pet missiles
 const ENEMY_BULLET_POOL = 600;
 
@@ -101,6 +103,7 @@ export class GameScene extends Phaser.Scene {
   /** plain image without a body: the pet cannot be hit */
   private pet!: Phaser.GameObjects.Image;
   private nextPetVolleyAtMs!: number;
+  private nextGhostAtMs!: number;
   private starfield!: Phaser.GameObjects.TileSprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: {
@@ -139,6 +142,17 @@ export class GameScene extends Phaser.Scene {
     this.hud.flash('ULTIMATE!');
   };
 
+  private useDash = (): void => {
+    if (!this.run || this.run.isOver) return;
+    const now = this.run.elapsedMs;
+    const a = this.readAxes();
+    const next = tryStartDash(this.run.dash, a.x, a.y, now);
+    if (next === this.run.dash) return; // not ready or no direction
+    this.run.dash = next;
+    this.run.health = { ...this.run.health, invincibleUntilMs: Math.max(this.run.health.invincibleUntilMs, now + DASH.invincibleMs) };
+    this.nextGhostAtMs = 0; // first afterimage on the next movement update
+  };
+
   private resetKeysOnResume = (): void => {
     // keys released while paused would otherwise stay "down" and move the player by itself
     this.input.keyboard?.resetKeys();
@@ -165,6 +179,7 @@ export class GameScene extends Phaser.Scene {
     (this.player.body as Phaser.Physics.Arcade.Body).setSize(PLAYER_HITBOX, PLAYER_HITBOX, true);
     this.pet = this.add.image(this.player.x + PET.offsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setVisible(false);
     this.nextPetVolleyAtMs = 0;
+    this.nextGhostAtMs = 0;
     this.shieldRing = this.add.circle(0, 0, 20).setStrokeStyle(2, COLORS.shield, 0.9).setDepth(11).setVisible(false);
 
     this.diff = getDifficulty(this.prevCycleTime, { bossAlive: false });
@@ -203,6 +218,7 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-ESC', this.pauseGame);
     // keyboard listeners are removed by Phaser on scene shutdown (unlike game.events below)
     kb.on('keydown-SPACE', this.useUltimate);
+    kb.on('keydown-SHIFT', this.useDash);
     // game.events outlives this scene: listeners MUST be removed on shutdown or they pile up per restart
     this.game.events.on(Phaser.Core.Events.BLUR, this.pauseGame);
     this.game.events.on(Phaser.Core.Events.HIDDEN, this.pauseGame);
@@ -267,19 +283,51 @@ export class GameScene extends Phaser.Scene {
     this.hud.update(this.run);
   }
 
-  private updateMovement(): void {
+  private readAxes(): { x: number; y: number } {
     const right = this.cursors.right.isDown || this.wasd.right.isDown;
     const left = this.cursors.left.isDown || this.wasd.left.isDown;
     const down = this.cursors.down.isDown || this.wasd.down.isDown;
     const up = this.cursors.up.isDown || this.wasd.up.isDown;
+    return { x: (right ? 1 : 0) - (left ? 1 : 0), y: (down ? 1 : 0) - (up ? 1 : 0) };
+  }
 
-    let x = (right ? 1 : 0) - (left ? 1 : 0);
-    let y = (down ? 1 : 0) - (up ? 1 : 0);
+  private updateMovement(): void {
+    const now = this.run.elapsedMs;
+    const dash = this.run.dash;
+    if (isDashing(dash, now)) {
+      this.player.setVelocity(dash.dirX * DASH_SPEED, dash.dirY * DASH_SPEED);
+      if (now >= this.nextGhostAtMs) {
+        this.spawnDashGhost();
+        this.nextGhostAtMs = now + DASH_GHOST_INTERVAL_MS;
+      }
+      this.checkDashBump();
+      return;
+    }
+
+    let { x, y } = this.readAxes();
     if (x !== 0 && y !== 0) {
       x /= Math.SQRT2;
       y /= Math.SQRT2;
     }
     this.player.setVelocity(x * PLAYER_SPEED, y * PLAYER_SPEED);
+  }
+
+  /** Stops the dash against a screen edge with a small camera shake (ship size never changes). */
+  private checkDashBump(): void {
+    const dash = this.run.dash;
+    if (dash.bumped) return;
+    const b = (this.player.body as Phaser.Physics.Arcade.Body).blocked;
+    const hit = (dash.dirX < 0 && b.left) || (dash.dirX > 0 && b.right) || (dash.dirY < 0 && b.up) || (dash.dirY > 0 && b.down);
+    if (!hit) return;
+    this.run.dash = { ...dash, bumped: true, activeUntilMs: this.run.elapsedMs };
+    this.player.setVelocity(0, 0);
+    this.cameras.main.shake(80, 0.004);
+  }
+
+  /** "Swoosh": a fading afterimage left on the dash path. */
+  private spawnDashGhost(): void {
+    const ghost = this.add.image(this.player.x, this.player.y, TextureKeys.Player).setAlpha(0.45).setTint(COLORS.pet).setDepth(9);
+    this.tweens.add({ targets: ghost, alpha: 0, duration: 180, onComplete: () => ghost.destroy() });
   }
 
   private fireWeapon(): void {
