@@ -58,9 +58,19 @@ await t.sleep(150);
 const scatter = await t.game((s) => ({ boss: s.boss, coins: s.coins.countActive(true) }));
 await t.page.screenshot({ path: `${OUT}/coins-boss.png` });
 t.check('boss scatters ~30 coins', scatter.boss === null && scatter.coins >= 25, scatter);
+// fly through the scatter: coins home in and are collected
+const c0 = await t.game((s) => s.run.coins);
+for (let i = 0; i < 12; i++) {
+  await t.game((s) => { const c = s.coins.getChildren().find((x) => x.active); if (c) s.player.setPosition(c.x, Math.min(780, c.y + 30)); return 1; });
+  await t.sleep(150);
+}
+const c1 = await t.game((s) => s.run.coins);
+t.check('scattered boss coins are collectable', c1 - c0 >= 20, { c0, c1 });
 
 // 5. game over shows run + bank; bank persists in localStorage
-const runCoins = await t.game((s) => { s.run.coins = 7; s.endRun(); return s.run.coins; });
+const runCoins = await t.game((s) => { s.run.coins = 7; return s.run.coins; });
+const expectScore = await t.game((s) => s.run.kills + Math.floor(Math.floor(s.run.elapsedMs) / 1000) * 10);
+await t.game((s) => { s.endRun(); return 1; });
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));
 await t.sleep(200);
 const over = await t.page.evaluate(() => ({
@@ -68,5 +78,6 @@ const over = await t.page.evaluate(() => ({
   bank: localStorage.getItem('skyadventure.coins'),
 }));
 await t.page.screenshot({ path: `${OUT}/coins-gameover.png` });
+t.check('score ignores coins', over.texts.includes(`점수 ${expectScore}`), { expectScore });
 t.check('game over shows coins and banks them', over.texts.some((x) => x.startsWith(`코인 +${runCoins}`) && x.includes('보유 7')) && over.bank === '7', over);
 await t.finish();

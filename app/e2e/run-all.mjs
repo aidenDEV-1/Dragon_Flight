@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const suites = ['weapon-powerups', 'ultimate', 'enemies', 'sniper', 'mines', 'boss-gunship', 'boss-fortress', 'boss-cycle', 'combat'];
+const suites = ['weapon-powerups', 'ultimate', 'enemies', 'sniper', 'mines', 'boss-gunship', 'boss-fortress', 'boss-cycle', 'dash', 'coins', 'combat'];
 const only = process.argv.slice(2);
 let failed = 0;
 for (const name of only.length ? only : suites) {

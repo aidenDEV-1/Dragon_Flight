@@ -1,6 +1,6 @@
 # Task: T07 통합 e2e·FPS·README
 
-## Status: pending
+## Status: done
 
 ## Goal
 T01–T06 결과를 한 번에 검증한다. 새 스위트(dash, coins)를 `run-all` 에 등록하고, Lv21 + 펫 + 보스 FINAL 탄막 + 코인 30개 상황에서 FPS ≥ 55 를 확인한 뒤, README 조작법·게임 규칙을 새 내용으로 갱신한다.
@@ -56,6 +56,6 @@ Task: T07-integration
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

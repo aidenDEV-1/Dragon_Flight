@@ -101,12 +101,15 @@ await t.sleep(2600);
 const fps = [];
 for (let i = 0; i < 30; i++) {
   await t.game((s) => { if (s.boss) s.boss.health = { ...s.boss.health, hp: s.boss.health.maxHp * 0.2, phase: 'FINAL', invulnUntilMs: 0 }; return 1; });
+  // dash every ~4s during the stress run (afterimages + edge bumps under load)
+  if (i % 4 === 0) { await t.page.keyboard.down(i % 8 ? 'ArrowLeft' : 'ArrowRight'); await t.page.keyboard.press('Shift'); await t.sleep(120); await t.page.keyboard.up(i % 8 ? 'ArrowLeft' : 'ArrowRight'); }
   await t.sleep(1000);
   fps.push(await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps)));
 }
 await t.page.screenshot({ path: `${OUT}/combat-stress.png` });
 const avg = fps.reduce((a, b) => a + b, 0) / fps.length;
-t.check('10 FPS under Lv21 + FINAL (avg ≥ 55)', avg >= 55, { avg: avg.toFixed(1), min: Math.min(...fps), boss: await t.game((s) => s.boss?.kind) });
+const stress = await t.game((s) => ({ boss: s.boss?.kind, pet: s.pet.visible, missiles: s.playerBullets.getChildren().filter((b) => b.active && b.getData('homing')).length }));
+t.check('10 FPS under Lv21 + pet + FINAL + dashes (avg ≥ 55, min ≥ 50)', avg >= 55 && Math.min(...fps) >= 50 && stress.pet, { avg: avg.toFixed(1), min: Math.min(...fps), ...stress });
 
 // 11. regression: pause freezes boss timers; restart clears everything
 const before = await t.game((s) => ({ e: s.run.elapsedMs, timers: JSON.stringify(s.boss?.timers ?? {}) }));
