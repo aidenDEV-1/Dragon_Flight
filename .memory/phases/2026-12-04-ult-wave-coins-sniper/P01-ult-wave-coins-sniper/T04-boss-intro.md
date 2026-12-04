@@ -218,4 +218,4 @@ Task: T04-boss-intro
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: d7d6174

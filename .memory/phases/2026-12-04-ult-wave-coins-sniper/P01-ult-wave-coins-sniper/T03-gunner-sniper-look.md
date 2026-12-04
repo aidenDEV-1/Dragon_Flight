@@ -106,4 +106,4 @@ Task: T03-gunner-sniper-look
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 1f27a98
