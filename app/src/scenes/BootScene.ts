@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
+import { CRESCENT_GEOM, CRESCENT_STYLES, CRESCENT_TEXTURE, type CrescentStyle } from '../config/crescent';
 
 type Draw = (g: Phaser.GameObjects.Graphics) => void;
 
@@ -28,23 +29,39 @@ function boltTexture(key: string, w: number): TextureSpec {
   };
 }
 
-/** Upward-bulging crescent (Lv9+): outer arc, then the inner arc back, filled as one path. */
-function crescentTexture(key: string, w: number, color: number): TextureSpec {
-  const r = w / 2;
+/**
+ * Pointed lune path: outer circle from the left tip (150°) clockwise over the top to the right tip (390° = 30°),
+ * then the inner circle (centre d lower) from the right tip (330°) anticlockwise over its top to the left tip (210°).
+ * These angles only meet at the tips when r === d (CRESCENT_GEOM); recompute them if the geometry changes.
+ */
+function lunePath(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number, d: number): void {
+  g.beginPath();
+  g.arc(cx, cy, r, (5 * Math.PI) / 6, (13 * Math.PI) / 6, false);
+  g.arc(cx, cy + d, r, (11 * Math.PI) / 6, (7 * Math.PI) / 6, true);
+  g.closePath();
+}
+
+/** Thick crescent (Lv9+) with a baked glow; the glow lives in the pad, outside the 14x11 hitbox. */
+function crescentTexture(key: string, style: CrescentStyle): TextureSpec {
+  const { radius: r, offset: d, pad } = CRESCENT_GEOM;
+  const cx = CRESCENT_TEXTURE.width / 2;
+  const cy = pad + r;
   return {
     key,
-    width: w,
-    height: 10,
+    width: CRESCENT_TEXTURE.width,
+    height: CRESCENT_TEXTURE.height,
     draw: (g) => {
-      g.fillStyle(color);
-      g.beginPath();
-      g.arc(r, 10, r, Math.PI, Math.PI * 2, false);
-      g.arc(r, 12, r - 3, Math.PI * 2, Math.PI, true);
-      g.closePath();
+      for (const [w, a] of style.glow) {
+        g.lineStyle(w, style.color, a);
+        lunePath(g, cx, cy, r, d);
+        g.strokePath();
+      }
+      g.fillStyle(style.color, 1);
+      lunePath(g, cx, cy, r, d);
       g.fillPath();
-      g.lineStyle(1, 0xffffff, 0.6);
+      g.lineStyle(style.rim.width, 0xffffff, style.rim.alpha);
       g.beginPath();
-      g.arc(r, 10, r - 0.5, Math.PI, Math.PI * 2, false);
+      g.arc(cx, cy, r - 0.8, Math.PI * 1.2, Math.PI * 1.8, false);
       g.strokePath();
     },
   };
@@ -152,10 +169,10 @@ const TEXTURES: TextureSpec[] = [
   boltTexture(TextureKeys.PlayerBolt5, 5),
   boltTexture(TextureKeys.PlayerBolt6, 6),
   boltTexture(TextureKeys.PlayerBolt7, 7),
-  crescentTexture(TextureKeys.Crescent, 14, COLORS.crescent),
-  crescentTexture(TextureKeys.CrescentSky, 16, COLORS.crescentSky),
-  crescentTexture(TextureKeys.CrescentViolet, 18, COLORS.crescentViolet),
-  crescentTexture(TextureKeys.CrescentGold, 20, COLORS.crescentGold),
+  crescentTexture(TextureKeys.Crescent, CRESCENT_STYLES.crescent),
+  crescentTexture(TextureKeys.CrescentEmber, CRESCENT_STYLES.crescentEmber),
+  crescentTexture(TextureKeys.CrescentBlaze, CRESCENT_STYLES.crescentBlaze),
+  crescentTexture(TextureKeys.CrescentInferno, CRESCENT_STYLES.crescentInferno),
   {
     key: TextureKeys.Pet,
     width: 14,

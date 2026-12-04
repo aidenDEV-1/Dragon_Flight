@@ -25,10 +25,10 @@ describe('getWeaponSpec', () => {
     [8, 'bolt7'],
     [9, 'crescent'],
     [13, 'crescent'],
-    [14, 'crescentSky'],
-    [15, 'crescentViolet'],
-    [16, 'crescentGold'],
-    [21, 'crescentGold'],
+    [14, 'crescentEmber'],
+    [15, 'crescentBlaze'],
+    [16, 'crescentInferno'],
+    [21, 'crescentInferno'],
   ])('Lv%i looks like %s', (lv, look) => {
     expect(getWeaponSpec(lv).look).toBe(look);
   });

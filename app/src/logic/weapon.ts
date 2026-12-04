@@ -1,7 +1,7 @@
 // Pure rules: must not import phaser.
 
 /** Visual id of a player bullet; GameScene maps it to a texture key. */
-export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'crescent' | 'crescentSky' | 'crescentViolet' | 'crescentGold';
+export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'crescent' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno';
 
 /** All shots fly straight up; offsetX is relative to the player's x. */
 export interface ShotSpec {
@@ -45,9 +45,9 @@ const BOLT_BY_LEVEL: Record<number, { look: BulletLook; damage: number }> = {
 };
 
 const CRESCENT_BY_LEVEL: Record<number, { look: BulletLook; damage: number }> = {
-  14: { look: 'crescentSky', damage: 3.5 },
-  15: { look: 'crescentViolet', damage: 4.0 },
-  16: { look: 'crescentGold', damage: 4.5 },
+  14: { look: 'crescentEmber', damage: 3.5 },
+  15: { look: 'crescentBlaze', damage: 4.0 },
+  16: { look: 'crescentInferno', damage: 4.5 },
 };
 
 function buildSpec(lv: number): WeaponSpec {
@@ -60,7 +60,7 @@ function buildSpec(lv: number): WeaponSpec {
   return {
     intervalMs,
     shots: lines(5),
-    look: 'crescentGold',
+    look: 'crescentInferno',
     damage: round1(4.5 + (lv - 16) * 0.2),
     pierce: true,
     petMissiles: lv - (PET_START_LEVEL - 1),

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
+import { CRESCENT_GEOM, isCrescentLook } from '../config/crescent';
 import {
   advanceCycleClock,
   createCycleClock,
@@ -68,9 +69,9 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
   bolt6: TextureKeys.PlayerBolt6,
   bolt7: TextureKeys.PlayerBolt7,
   crescent: TextureKeys.Crescent,
-  crescentSky: TextureKeys.CrescentSky,
-  crescentViolet: TextureKeys.CrescentViolet,
-  crescentGold: TextureKeys.CrescentGold,
+  crescentEmber: TextureKeys.CrescentEmber,
+  crescentBlaze: TextureKeys.CrescentBlaze,
+  crescentInferno: TextureKeys.CrescentInferno,
 };
 
 /** Stored on each player bullet via setData('shot', ...). */
@@ -350,7 +351,15 @@ export class GameScene extends Phaser.Scene {
       bullet.enableBody(true, this.player.x + shot.offsetX, this.player.y - 18, true, true);
       // pooled: reset texture, body, rotation and per-shot data every time
       bullet.setTexture(texture).setRotation(0);
-      bullet.setBodySize(bullet.width, bullet.height, true);
+      if (isCrescentLook(spec.look)) {
+        // the texture has a glow pad: keep the hitbox on the crescent itself.
+        // setSize(..., false) keeps the old offset, so a pooled sprite needs setOffset every time.
+        const body = bullet.body as Phaser.Physics.Arcade.Body;
+        body.setSize(CRESCENT_GEOM.bodyWidth, CRESCENT_GEOM.bodyHeight, false);
+        body.setOffset(CRESCENT_GEOM.pad, CRESCENT_GEOM.pad);
+      } else {
+        bullet.setBodySize(bullet.width, bullet.height, true);
+      }
       const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false };
       bullet.setData('shot', data);
       bullet.setData('homing', null); // never inherit a pet missile's homing
