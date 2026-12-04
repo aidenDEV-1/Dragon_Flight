@@ -22,15 +22,16 @@ const sniperId = await t.page.evaluate(async () => {
 await t.game((s) => { s.run.ultGauge = 100; return 1; });
 await t.sleep(700); // sniper entry
 await t.page.screenshot({ path: `${OUT}/ultimate-ready.png` });
-const before = await t.game((s) => ({
-  onScreen: s.enemies.getChildren().filter((e) => e.active && e.y >= -20 && e.y <= 820 && e.getData('state').kind !== 'sniper').length,
-  kills: s.run.kills, bullets: s.enemyBullets.countActive(true), ready: s.hud.ultReady.visible, readyText: s.hud.ultReady.text,
-}));
-await t.game((s) => { s.run.health.invincibleUntilMs = 0; return 1; });
+// Space check first: counting on-screen enemies must happen right before R, or some leave the screen in between
 await t.page.keyboard.press('Space');
 await t.sleep(50);
 const spaceGauge = await t.game((s) => s.run.ultGauge);
 t.check('Space does not fire the ultimate', spaceGauge >= 99, spaceGauge);
+await t.game((s) => { s.run.health.invincibleUntilMs = 0; return 1; });
+const before = await t.game((s) => ({
+  onScreen: s.enemies.getChildren().filter((e) => e.active && e.y >= -20 && e.y <= 820 && e.getData('state').kind !== 'sniper').length,
+  kills: s.run.kills, bullets: s.enemyBullets.countActive(true), ready: s.hud.ultReady.visible, readyText: s.hud.ultReady.text,
+}));
 await t.page.keyboard.press('r');
 await t.sleep(50);
 const after = await t.game((s) => ({

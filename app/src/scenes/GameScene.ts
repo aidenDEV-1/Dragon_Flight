@@ -62,6 +62,7 @@ const POWERUP_TEXTURES: Record<PowerupKind, string> = {
   power: TextureKeys.Powerup,
   shield: TextureKeys.PowerupShield,
   heal: TextureKeys.PowerupHeal,
+  ult: TextureKeys.PowerupUlt,
 };
 
 const BULLET_TEXTURES: Record<BulletLook, string> = {
@@ -805,13 +806,14 @@ export class GameScene extends Phaser.Scene {
     if (!powerup.active) return;
     powerup.disableBody(true, true);
     const result = applyPowerup(
-      { powerLevel: this.run.powerLevel, rapidFireUntilMs: this.run.rapidFireUntilMs, health: this.run.health },
+      { powerLevel: this.run.powerLevel, rapidFireUntilMs: this.run.rapidFireUntilMs, health: this.run.health, ultCharges: this.run.ultCharges },
       powerup.getData('kind') as PowerupKind,
       this.run.elapsedMs,
     );
     this.run.powerLevel = result.powerLevel;
     this.run.rapidFireUntilMs = result.rapidFireUntilMs;
     this.run.health = result.health;
+    this.run.ultCharges = result.ultCharges;
     this.hud.flash(result.message);
   }
 

@@ -29,7 +29,7 @@ t.check('pet at Lv21 fires homing missiles, hidden at Lv16', pet.visible && Math
 // item icons: 28px boxes for every kind, upright (no spin)
 const icons = await t.game((s) => {
   const out = {};
-  for (const [kind, r, x] of [['power', 0.1, 60], ['shield', 0.7, 100], ['heal', 0.9, 140]]) {
+  for (const [kind, r, x] of [['power', 0.1, 60], ['shield', 0.7, 100], ['heal', 0.9, 140], ['ult', 0.99, 180]]) {
     const orig = Math.random; Math.random = () => r; s.dropPowerup(x, 100); Math.random = orig;
     const p = s.powerups.getChildren().filter((q) => q.active).pop();
     out[kind] = { key: p.texture.key, w: p.width, h: p.height, bw: p.body.width, bh: p.body.height, spin: p.body.angularVelocity, rot: p.rotation };
@@ -39,7 +39,7 @@ const icons = await t.game((s) => {
 await t.sleep(300);
 await t.page.screenshot({ path: `${OUT}/items-icons.png` });
 await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); return 1; });
-t.check('item icons are upright 28px boxes', Object.values(icons).every((i) => i.w === 28 && i.h === 28 && i.bw === 28 && i.bh === 28 && i.spin === 0 && i.rot === 0), icons);
+t.check('item icons (incl. ULT) are upright 28px boxes', icons.ult.key === 'powerup-ult' && Object.values(icons).every((i) => i.w === 28 && i.h === 28 && i.bw === 28 && i.bh === 28 && i.spin === 0 && i.rot === 0), icons);
 // items follow the ship like coins once within 60px; far items keep falling straight
 await t.game((s) => {
   s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
@@ -64,6 +64,11 @@ for (const [kind, check] of [['shield', (s) => s.run.health.shield === true], ['
   t.check(`pickup ${kind}`, kind === 'shield' ? st.shield && st.ring && st.flash === 'SHIELD!' : kind === 'heal' ? st.flash === 'HP FULL' : st.rapid > 4000 && st.flash === 'RAPID FIRE!' && st.power === 'Lv MAX ⚡', st);
 }
 await t.page.screenshot({ path: `${OUT}/weapon-powerups-shield.png` });
+// ULT item: stores one charge
+await t.game((s) => { s.run.ultCharges = 0; const orig = Math.random; Math.random = () => 0.99; s.dropPowerup(s.player.x, s.player.y - 30); Math.random = orig; return 1; });
+await t.sleep(500);
+const ultPick = await t.game((s) => ({ charges: s.run.ultCharges, flash: s.hud.flashText.text, label: s.hud.ultChargeText.text }));
+t.check('pickup ult stores a charge', ultPick.charges === 1 && ultPick.flash === 'ULT +1' && ultPick.label === 'ULT ×1', ultPick);
 // shield absorbs a hit
 await t.game((s) => { s.run.health = { ...s.run.health, invincibleUntilMs: 0 }; s.damagePlayer(); return 1; });
 const after = await t.game((s) => ({ hp: s.run.health.hp, shield: s.run.health.shield, ring: s.shieldRing.visible }));

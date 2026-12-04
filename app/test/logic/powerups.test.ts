@@ -6,18 +6,28 @@ const target = (powerLevel = 1, hp = 3) => ({
   powerLevel,
   rapidFireUntilMs: 0,
   health: { ...createHealth(), hp },
+  ultCharges: 0,
 });
 
 describe('drops', () => {
   it.each<[number, PowerupKind]>([
     [0, 'power'],
-    [0.5999, 'power'],
-    [0.6, 'shield'],
-    [0.7499, 'shield'],
-    [0.75, 'heal'],
-    [0.999, 'heal'],
+    [0.58, 'power'],
+    [0.585, 'shield'],
+    [0.728, 'shield'],
+    [0.7285, 'heal'],
+    [0.97, 'heal'],
+    [0.971, 'ult'],
+    [0.999, 'ult'],
   ])('pickPowerupKind(%d) = %s', (r, kind) => {
     expect(pickPowerupKind(r)).toBe(kind);
+  });
+
+  it('keeps the ULT item rare (about 1 in 30)', () => {
+    const w = POWERUP_WEIGHTS;
+    const total = w.power + w.shield + w.heal + w.ult;
+    expect(w.ult / total).toBeCloseTo(3 / 103, 6);
+    expect(w.ult / total).toBeLessThan(0.04);
   });
 
   it('drops heal more often than shield', () => {
@@ -35,6 +45,14 @@ describe('applyPowerup', () => {
     const r = applyPowerup(target(20), 'power', 1000);
     expect(r.powerLevel).toBe(21);
     expect(r.message).toBe('POWER UP!');
+    expect(r.ultCharges).toBe(0);
+  });
+
+  it('stores one ultimate charge per ULT item', () => {
+    const r = applyPowerup({ ...target(), ultCharges: 2 }, 'ult', 0);
+    expect(r.ultCharges).toBe(3);
+    expect(r.message).toBe('ULT +1');
+    expect(r.powerLevel).toBe(1);
   });
 
   it('starts rapid fire at max level and overwrites the remaining time', () => {

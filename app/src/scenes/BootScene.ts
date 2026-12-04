@@ -88,6 +88,15 @@ function starPoints(cx: number, cy: number, outer: number, inner: number): Phase
   });
 }
 
+/** n-point burst polygon (2n points, starting at the top). */
+function burstPoints(cx: number, cy: number, outer: number, inner: number, n: number): Phaser.Types.Math.Vector2Like[] {
+  return Array.from({ length: n * 2 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / n;
+    const r = i % 2 ? inner : outer;
+    return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+  });
+}
+
 const TEXTURES: TextureSpec[] = [
   {
     key: TextureKeys.Player,
@@ -347,6 +356,40 @@ const TEXTURES: TextureSpec[] = [
       g.fillStyle(COLORS.heal);
       g.fillRect(12.5, 7.5, 3, 13);
       g.fillRect(7.5, 12.5, 13, 3);
+    },
+  },
+  {
+    // ULT charge: purple box, white burst, pixel "ULT" plate (rects, not a font, so it stays crisp at 28px)
+    key: TextureKeys.PowerupUlt,
+    width: ITEM_SIZE,
+    height: ITEM_SIZE,
+    draw: (g) => {
+      g.fillStyle(0x2a1050, 1);
+      g.fillRoundedRect(1, 1, 26, 26, 6);
+      g.fillStyle(0xb388ff, 0.25);
+      g.fillRoundedRect(3, 3, 22, 9, 4);
+      g.lineStyle(2, 0xb388ff, 1);
+      g.strokeRoundedRect(1, 1, 26, 26, 6);
+      g.fillStyle(0xe1bee7, 0.55);
+      g.fillPoints(burstPoints(14, 9, 7, 2, 4), true);
+      g.fillStyle(0xffffff, 1);
+      g.fillPoints(burstPoints(14, 9, 5, 1.5, 4), true);
+      // plate
+      g.fillStyle(0x4a148c, 1);
+      g.fillRoundedRect(3, 15, 22, 10, 3);
+      g.lineStyle(1, 0xffffff, 0.9);
+      g.strokeRoundedRect(3.5, 15.5, 21, 9, 3);
+      // U
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(5, 17, 1.5, 6);
+      g.fillRect(8.5, 17, 1.5, 6);
+      g.fillRect(5, 21.5, 5, 1.5);
+      // L
+      g.fillRect(11.5, 17, 1.5, 6);
+      g.fillRect(11.5, 21.5, 4, 1.5);
+      // T
+      g.fillRect(17, 17, 6, 1.5);
+      g.fillRect(19.25, 17, 1.5, 6);
     },
   },
   {

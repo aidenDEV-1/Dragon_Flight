@@ -2,10 +2,10 @@
 import { healOne, HealthState } from './playerHealth';
 import { MAX_POWER_LEVEL, nextPowerLevel } from './weapon';
 
-export type PowerupKind = 'power' | 'shield' | 'heal';
+export type PowerupKind = 'power' | 'shield' | 'heal' | 'ult';
 
 export const POWERUP_DROP_CHANCE = 0.12;
-export const POWERUP_WEIGHTS = { power: 60, shield: 15, heal: 25 } as const;
+export const POWERUP_WEIGHTS = { power: 60, shield: 15, heal: 25, ult: 3 } as const;
 export const RAPID_FIRE_MS = 5000;
 
 /** Bonus powerups drop on a game-time timer, independent of kills. */
@@ -22,19 +22,22 @@ export function shouldDropPowerup(random: number): boolean {
   return random < POWERUP_DROP_CHANCE;
 }
 
-/** random ∈ [0, 1): [0,0.6) power, [0.6,0.75) shield, [0.75,1) heal */
+/** random ∈ [0, 1): power → shield → heal → ult over a total of 103 ([.9709, 1) is ult) */
 export function pickPowerupKind(random: number): PowerupKind {
-  const total = POWERUP_WEIGHTS.power + POWERUP_WEIGHTS.shield + POWERUP_WEIGHTS.heal;
-  const t = random * total;
-  if (t < POWERUP_WEIGHTS.power) return 'power';
-  if (t < POWERUP_WEIGHTS.power + POWERUP_WEIGHTS.shield) return 'shield';
-  return 'heal';
+  const w = POWERUP_WEIGHTS;
+  const t = random * (w.power + w.shield + w.heal + w.ult);
+  if (t < w.power) return 'power';
+  if (t < w.power + w.shield) return 'shield';
+  if (t < w.power + w.shield + w.heal) return 'heal';
+  return 'ult';
 }
 
 export interface PowerupTarget {
   powerLevel: number;
   rapidFireUntilMs: number;
   health: HealthState;
+  /** stored ultimate uses (ULT item) */
+  ultCharges: number;
 }
 
 export interface PowerupResult extends PowerupTarget {
@@ -42,7 +45,7 @@ export interface PowerupResult extends PowerupTarget {
 }
 
 export function applyPowerup(target: PowerupTarget, kind: PowerupKind, nowMs: number): PowerupResult {
-  const base = { powerLevel: target.powerLevel, rapidFireUntilMs: target.rapidFireUntilMs, health: target.health };
+  const base = { powerLevel: target.powerLevel, rapidFireUntilMs: target.rapidFireUntilMs, health: target.health, ultCharges: target.ultCharges };
   switch (kind) {
     case 'power':
       if (target.powerLevel < MAX_POWER_LEVEL) {
@@ -56,5 +59,7 @@ export function applyPowerup(target: PowerupTarget, kind: PowerupKind, nowMs: nu
       const { state, healed } = healOne(target.health);
       return { ...base, health: state, message: healed ? 'HP +1' : 'HP FULL' };
     }
+    case 'ult':
+      return { ...base, ultCharges: target.ultCharges + 1, message: 'ULT +1' };
   }
 }
