@@ -42,6 +42,13 @@ const sniperAlive = await t.game((s, id) => s.enemies.getChildren().some((e) => 
 t.check('R! shown at 100%', before.ready && before.readyText === 'R!', before);
 t.check('ultimate clears on-screen enemies with kill credit', before.onScreen > 0 && after.onScreen === 0 && after.kills - before.kills >= before.onScreen, { before, after });
 t.check('gauge reset, ~1.5s invincible', after.gauge < 1 && after.inv > 1300 && after.inv <= 1500, after);
+// shockwave: rings spread from the cast point and are gone after ~1.2s
+await t.sleep(250);
+const wave = await t.game((s) => ({ visible: s.ultWave.visible, since: Math.round(s.run.elapsedMs - s.ultWaveAtMs), dx: Math.round(s.ultWaveX - s.player.x) }));
+await t.page.screenshot({ path: `${OUT}/ultimate-wave.png` });
+await t.sleep(1100);
+const waveGone = await t.game((s) => s.ultWave.visible);
+t.check('ultimate shockwave spreads then fades', wave.visible && wave.since > 200 && wave.since < 600 && waveGone === false, { wave, waveGone });
 t.check('enemy bullets kept', before.bullets === 0 || after.bullets > 0, { before: before.bullets, after: after.bullets });
 t.check('sniper survives the ultimate', sniperAlive, { sniperId });
 await t.finish();

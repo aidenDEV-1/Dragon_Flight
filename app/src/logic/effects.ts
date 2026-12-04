@@ -44,3 +44,40 @@ export const HIT_SPARK = {
   maxAlive: 90,
   depth: 12,
 } as const;
+
+export const ULT_WAVE = {
+  ringDelaysMs: [0, 120, 240],
+  ringColors: [0xffffff, 0x80deea, 0xffd54f],
+  ringDurationMs: 900,
+  /** covers the 480x800 screen from the bottom edge to the far top corner (≈933) */
+  maxRadiusPx: 950,
+  startWidthPx: 14,
+  endWidthPx: 4,
+  startAlpha: 0.9,
+  depth: 50,
+} as const;
+
+export interface UltRing {
+  radius: number;
+  lineWidth: number;
+  alpha: number;
+  color: number;
+}
+
+/** ms since the ultimate → rings visible this frame (empty array when none). */
+export function ultWaveRings(sinceMs: number): UltRing[] {
+  const rings: UltRing[] = [];
+  if (!(sinceMs >= 0)) return rings; // NaN / negative
+  ULT_WAVE.ringDelaysMs.forEach((delay, i) => {
+    const s = (sinceMs - delay) / ULT_WAVE.ringDurationMs;
+    if (s < 0 || s >= 1) return;
+    const eased = 1 - (1 - s) * (1 - s);
+    rings.push({
+      radius: eased * ULT_WAVE.maxRadiusPx,
+      lineWidth: ULT_WAVE.startWidthPx + (ULT_WAVE.endWidthPx - ULT_WAVE.startWidthPx) * s,
+      alpha: ULT_WAVE.startAlpha * (1 - s),
+      color: ULT_WAVE.ringColors[i],
+    });
+  });
+  return rings;
+}

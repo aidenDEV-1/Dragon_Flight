@@ -31,7 +31,7 @@ import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } f
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
-import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx } from '../logic/effects';
+import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings } from '../logic/effects';
 import {
   canUseUlt,
   chargeByTime,
@@ -117,6 +117,11 @@ export class GameScene extends Phaser.Scene {
   /** reused for every Lv9+ shot; driven by game time in updateMuzzleFlash */
   private muzzleFlash!: Phaser.GameObjects.Image;
   private muzzleFlashAtMs!: number;
+  /** ultimate shockwave rings, redrawn each frame from game time */
+  private ultWave!: Phaser.GameObjects.Graphics;
+  private ultWaveAtMs!: number;
+  private ultWaveX!: number;
+  private ultWaveY!: number;
   private sparkEmitters!: Map<number, Phaser.GameObjects.Particles.ParticleEmitter>;
   private nextGhostAtMs!: number;
   private starfield!: Phaser.GameObjects.TileSprite;
@@ -153,7 +158,11 @@ export class GameScene extends Phaser.Scene {
       this.onBossDamaged(this.boss.hit(this.boss.health.maxHp * ULT_BOSS_DAMAGE_RATIO, now, true));
     }
     this.run.health = { ...this.run.health, invincibleUntilMs: ultInvincibleUntil(this.run.health.invincibleUntilMs, now) };
-    this.cameras.main.flash(300, 255, 255, 255);
+    this.ultWaveAtMs = now;
+    this.ultWaveX = this.player.x;
+    this.ultWaveY = this.player.y;
+    this.cameras.main.flash(150, 255, 255, 255);
+    this.cameras.main.shake(200, 0.004);
     this.hud.flash('ULTIMATE!');
   };
 
@@ -198,6 +207,10 @@ export class GameScene extends Phaser.Scene {
     this.nextPetVolleyAtMs = 0;
     this.muzzleFlash = this.add.image(0, 0, TextureKeys.MuzzleFlash).setBlendMode(Phaser.BlendModes.ADD).setDepth(11).setVisible(false);
     this.muzzleFlashAtMs = -Infinity;
+    this.ultWave = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setDepth(ULT_WAVE.depth).setVisible(false);
+    this.ultWaveAtMs = -Infinity;
+    this.ultWaveX = 0;
+    this.ultWaveY = 0;
     // display objects die on shutdown, so emitters are rebuilt on every create()
     this.sparkEmitters = new Map();
     for (const color of SPARK_COLORS) {
@@ -294,6 +307,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.updatePet(dt);
     this.updateMuzzleFlash();
+    this.drawUltWave();
 
     this.run.spawnAccumulatorMs += dt;
     if (this.run.spawnAccumulatorMs >= diff.spawnIntervalMs) {
@@ -405,6 +419,19 @@ export class GameScene extends Phaser.Scene {
       bullet.setData('shot', data);
       bullet.setData('homing', null); // never inherit a pet missile's homing
       bullet.setVelocity(0, -PLAYER_BULLET_SPEED);
+    }
+  }
+
+  private drawUltWave(): void {
+    const rings = ultWaveRings(this.run.elapsedMs - this.ultWaveAtMs);
+    if (rings.length === 0) {
+      if (this.ultWave.visible) this.ultWave.clear().setVisible(false);
+      return;
+    }
+    this.ultWave.clear().setVisible(true);
+    for (const r of rings) {
+      this.ultWave.lineStyle(r.lineWidth, r.color, r.alpha);
+      this.ultWave.strokeCircle(this.ultWaveX, this.ultWaveY, r.radius);
     }
   }
 
@@ -739,6 +766,7 @@ export class GameScene extends Phaser.Scene {
     this.run.isOver = true;
     this.physics.pause();
     this.muzzleFlash.setVisible(false); // update() stops after game over: don't leave a frozen flash
+    this.ultWave.clear().setVisible(false);
     this.player.setTint(0xff0000).setAlpha(1);
 
     const data: GameOverData = {
