@@ -19,7 +19,7 @@ await t.sleep(600);
 await t.game((s) => { s.run.elapsedMs = 200000; return 1; });
 await t.sleep(300);
 const held = await t.game((s) => ({ clock: s.cycleClock, ct: s.prevCycleTime, p: s.diff.pressure, boss: s.boss?.kind }));
-t.check('boss alive past 180s: clock holds at the cycle end (pressure 3.8), same boss', held.clock.cycle === 0 && held.ct.inCycleMs === 180000 && Math.abs(held.p - 3.8) < 0.01 && held.boss === 'A', held);
+t.check('first boss alive past 180s: clock holds, pressure stays at the 2.4 cap, same boss', held.clock.cycle === 0 && held.ct.inCycleMs === 180000 && Math.abs(held.p - 2.4) < 0.01 && held.boss === 'A', held);
 await t.page.screenshot({ path: `${OUT}/boss-cycle-held.png` });
 
 const deathAt = await t.game((s) => { const now = s.run.elapsedMs; s.onBossDamaged(s.boss.hit(99999, now, true)); return now; });

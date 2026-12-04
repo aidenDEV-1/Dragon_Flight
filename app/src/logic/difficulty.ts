@@ -20,6 +20,8 @@ export const CYCLE_PRESSURE_STEP = 3.4;
 export const BOSS_SPAWN_IN_CYCLE_MS = 75_000;
 export const BOSS_GRACE_END_IN_CYCLE_MS = 110_000;
 export const BOSS_FIGHT_PRESSURE = 1.0;
+/** First boss only: pressure ramps from BOSS_FIGHT_PRESSURE to the curve value at the defender unlock (110s), then holds until the boss dies. */
+export const FIRST_BOSS_CAP_PRESSURE = curvePressure(BOSS_GRACE_END_IN_CYCLE_MS / 1000); // 2.4
 
 export interface CycleTime {
   cycle: number;
@@ -40,7 +42,7 @@ export function toCycleTime(elapsedMs: number): CycleTime {
 /**
  * Cycle clock: which cycle we are in and the game time it started.
  * A cycle normally rolls over every 180s. If a boss is still alive at the cycle end,
- * the clock holds at the end (pressure stays at the cycle's end value) and the next cycle
+ * the clock holds at the end (pressure stays at the cycle's end value; cycle 0: the first-boss cap applies instead) and the next cycle
  * starts from 0 at the moment the boss dies (no boss is ever skipped).
  */
 export interface CycleClock {
@@ -89,9 +91,21 @@ function inBossGrace(inCycleMs: number, ctx: DifficultyContext): boolean {
   return ctx.bossAlive && inCycleMs >= BOSS_SPAWN_IN_CYCLE_MS && inCycleMs < BOSS_GRACE_END_IN_CYCLE_MS;
 }
 
+/** The cycle-0 boss is alive (from its spawn mark on, even past the cycle end while the clock holds). */
+function isFirstBossFight(ct: CycleTime, ctx: DifficultyContext): boolean {
+  return ct.cycle === 0 && ctx.bossAlive && ct.inCycleMs >= BOSS_SPAWN_IN_CYCLE_MS;
+}
+
+export function firstBossPressure(inCycleMs: number): number {
+  const span = BOSS_GRACE_END_IN_CYCLE_MS - BOSS_SPAWN_IN_CYCLE_MS;
+  const t = Math.min(1, Math.max(0, (inCycleMs - BOSS_SPAWN_IN_CYCLE_MS) / span));
+  return BOSS_FIGHT_PRESSURE + (FIRST_BOSS_CAP_PRESSURE - BOSS_FIGHT_PRESSURE) * t;
+}
+
 export function getPressure(ct: CycleTime, ctx: DifficultyContext): number {
   const { cycle, inCycleMs } = ct;
   const bonus = CYCLE_PRESSURE_STEP * cycle;
+  if (isFirstBossFight(ct, ctx)) return firstBossPressure(inCycleMs);
   if (inBossGrace(inCycleMs, ctx)) return BOSS_FIGHT_PRESSURE + bonus;
   return curvePressure(inCycleMs / 1000) + bonus;
 }
@@ -153,8 +167,8 @@ export function unlockedKinds(ct: CycleTime, ctx: DifficultyContext): EnemyKind[
       return inCycleMs >= UNLOCK_AT_MS[kind];
     });
   }
-  // During the boss fight, minions are limited to the simple kinds.
-  if (inBossGrace(inCycleMs, ctx)) kinds = kinds.filter((kind) => kind === 'normal' || kind === 'charger');
+  // During a boss grace window — and for the whole first boss fight — minions are limited to the simple kinds.
+  if (inBossGrace(inCycleMs, ctx) || isFirstBossFight(ct, ctx)) kinds = kinds.filter((kind) => kind === 'normal' || kind === 'charger');
   return kinds;
 }
 

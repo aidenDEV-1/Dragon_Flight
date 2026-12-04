@@ -48,12 +48,12 @@ await t.sleep(900);
 const b3 = await t.game((s) => ({ boss: !!s.boss, kind: s.boss?.kind, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y }));
 t.check('3 boss appears at 75s', b3.boss && b3.kind === 'A' && b3.bar && b3.hpY >= 40, b3);
 
-// 4. grace
+// 4. first boss: pressure ramps to the 110s level, then holds
 await t.game((s) => { s.run.elapsedMs = 100000; return 1; }); await t.sleep(60);
 const g1 = await t.game((s) => s.diff.pressure);
 await t.game((s) => { s.run.elapsedMs = 112000; return 1; }); await t.sleep(60);
 const g2 = await t.game((s) => s.diff.pressure);
-t.check('4 boss grace 1.0 then curve at 112s', near(g1, 1.0) && near(g2, 2.44), { g1, g2 });
+t.check('4 first boss ramps (2.0 at 100s) then holds 2.4 at 112s', near(g1, 2.0) && near(g2, 2.4), { g1, g2 });
 
 // 5. phases (with invulnerability right after a transition)
 await t.sleep(2000);

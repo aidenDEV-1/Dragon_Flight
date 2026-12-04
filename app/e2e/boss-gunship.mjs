@@ -1,4 +1,4 @@
-// Gunship boss: 75s spawn, HP bar, grace pressure, phases, ultimate damage, +5000 reward, restart.
+// Gunship boss: 75s spawn, HP bar, first-boss pressure ramp, phases, ultimate damage, +5000 reward, restart.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -10,11 +10,11 @@ await t.sleep(2500); // entering done
 const grace = await t.game((s) => { s.run.elapsedMs = 100000; return 1; });
 await t.sleep(100);
 const p1 = await t.game((s) => ({ p: s.diff.pressure, kinds: [...new Set(s.enemies.getChildren().filter((e) => e.active).map((e) => e.getData('state').kind))] }));
-t.check('boss grace: pressure 1.0', Math.abs(p1.p - 1.0) < 0.01, p1);
+t.check('first boss: pressure ramps (2.0 at 100s), simple minions only', Math.abs(p1.p - 2.0) < 0.02 && p1.kinds.every((k) => k === 'normal' || k === 'charger'), p1);
 await t.game((s) => { s.run.elapsedMs = 112000; return 1; });
 await t.sleep(100);
 const p2 = await t.game((s) => s.diff.pressure);
-t.check('after 110s with boss: curve value', Math.abs(p2 - 2.4667) < 0.05, p2);
+t.check('first boss past 110s: held at 2.4', Math.abs(p2 - 2.4) < 0.02, p2);
 await t.page.screenshot({ path: `${OUT}/boss-gunship-p1.png` });
 // damage + trail (shots fly straight: stand under the boss)
 const hp0 = await t.game((s) => { s.player.setPosition(s.boss.sprite.x, 650); return s.boss.health.hp; });
@@ -53,6 +53,13 @@ const k0 = await t.game((s) => { s.boss.health = { ...s.boss.health, hp: 1, invu
 for (let i = 0; i < 10; i++) { await t.game((s) => { if (s.boss) s.player.setPosition(s.boss.sprite.x, 650); return 1; }); await t.sleep(150); }
 const dead = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, p: s.diff.pressure, t: s.run.elapsedMs }));
 t.check('defeat: +5000 kills, bar hidden, HUD restored', dead.boss === null && dead.kills >= k0 + 5000 && !dead.bar && dead.hpY === 10, dead);
+const afterKill = await t.page.evaluate(async () => {
+  const s = window.__SKY_GAME__.scene.getScene('Game');
+  const mod = await import('/src/logic/difficulty.ts');
+  const inCycle = s.prevCycleTime.inCycleMs;
+  return { p: s.diff.pressure, curve: mod.curvePressure(inCycle / 1000), inCycle, boss: s.boss };
+});
+t.check('after the first boss dies the curve resumes', afterKill.boss === null && Math.abs(afterKill.p - afterKill.curve) < 0.05, afterKill);
 // restart → no boss
 await t.game((s) => { s.run.health = { hp: 1, invincibleUntilMs: 0, shield: false }; s.damagePlayer(); return 1; });
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));

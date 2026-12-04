@@ -7,6 +7,8 @@ import {
   restartCycleIfLate,
   curvePressure,
   EnemyKind,
+  FIRST_BOSS_CAP_PRESSURE,
+  firstBossPressure,
   getPressure,
   kindWeights,
   paramsFromPressure,
@@ -52,11 +54,21 @@ describe('getPressure', () => {
     expect(getPressure(toCycleTime(100_000), noBoss)).toBeCloseTo(2.2, 6);
   });
 
-  it('holds 1.0 while a boss is alive between 75s and 110s', () => {
-    expect(getPressure(toCycleTime(75_000), boss)).toBeCloseTo(1.0, 6);
-    expect(getPressure(toCycleTime(100_000), boss)).toBeCloseTo(1.0, 6);
-    expect(getPressure(toCycleTime(110_000), boss)).toBeCloseTo(curvePressure(110), 6);
+  it('ramps the first boss fight from 1.0 to 2.4 by 110s, then holds until the boss dies', () => {
+    expect(FIRST_BOSS_CAP_PRESSURE).toBeCloseTo(curvePressure(110), 6);
     expect(curvePressure(110)).toBeCloseTo(2.4, 6);
+    expect(getPressure(toCycleTime(75_000), boss)).toBeCloseTo(1.0, 6);
+    expect(getPressure(toCycleTime(92_500), boss)).toBeCloseTo(1.7, 6);
+    expect(getPressure(toCycleTime(110_000), boss)).toBeCloseTo(2.4, 6);
+    expect(getPressure(toCycleTime(150_000), boss)).toBeCloseTo(2.4, 6);
+    expect(getPressure(toCycleTime(150_000), noBoss)).toBeCloseTo(3.0, 6); // killed: the curve resumes
+    expect(firstBossPressure(0)).toBeCloseTo(1.0, 6);
+    expect(firstBossPressure(999_999)).toBeCloseTo(2.4, 6);
+  });
+
+  it('keeps the old grace window for later bosses', () => {
+    expect(getPressure({ cycle: 1, inCycleMs: 100_000 }, boss)).toBeCloseTo(1.0 + 3.4, 6);
+    expect(getPressure({ cycle: 1, inCycleMs: 150_000 }, boss)).toBeCloseTo(3.0 + 3.4, 6);
   });
 
   it('adds +3.4 per cycle', () => {
@@ -103,10 +115,12 @@ describe('unlockedKinds', () => {
     [80_000, true, ['normal', 'charger']],
     [95_000, false, ['normal', 'charger', 'sniper', 'defender']],
     [95_000, true, ['normal', 'charger']],
-    [115_000, true, ['normal', 'charger', 'sniper', 'defender']],
+    [115_000, true, ['normal', 'charger']],
+    [125_000, true, ['normal', 'charger']],
     [125_000, false, ['normal', 'charger', 'sniper', 'defender', 'mine']],
     [190_000, false, ['normal', 'charger', 'sniper', 'defender', 'mine']],
     [260_000, true, ['normal', 'charger']],
+    [295_000, true, ['normal', 'charger', 'sniper', 'defender', 'mine']],
   ])('at %dms bossAlive=%s', (ms, alive, expected) => {
     expect(unlockedKinds(toCycleTime(ms), { bossAlive: alive })).toEqual(expected);
   });
@@ -155,7 +169,13 @@ describe('cycle clock', () => {
     const held = advanceCycleClock(createCycleClock(), 200_000, true);
     expect(held).toEqual({ cycle: 0, startMs: 0 });
     expect(cycleTimeOf(held, 200_000)).toEqual({ cycle: 0, inCycleMs: 180_000 });
-    expect(getPressure(cycleTimeOf(held, 200_000), { bossAlive: true })).toBeCloseTo(3.8, 6);
+    // first boss: capped at 2.4 even while the clock holds
+    expect(getPressure(cycleTimeOf(held, 200_000), { bossAlive: true })).toBeCloseTo(2.4, 6);
+  });
+
+  it('holds a later boss at its cycle end value', () => {
+    const held1 = advanceCycleClock({ cycle: 1, startMs: 180_000 }, 400_000, true);
+    expect(getPressure(cycleTimeOf(held1, 400_000), { bossAlive: true })).toBeCloseTo(3.8 + 3.4, 6);
   });
 
   it('starts the next cycle at the moment a late boss dies', () => {
