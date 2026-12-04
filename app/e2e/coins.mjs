@@ -63,14 +63,13 @@ await t.sleep(150);
 const scatter = await t.game((s) => ({ boss: s.boss, coins: s.coins.countActive(true) }));
 await t.page.screenshot({ path: `${OUT}/coins-boss.png` });
 t.check('boss scatters ~30 coins', scatter.boss === null && scatter.coins >= 25, scatter);
-// fly through the scatter: coins home in and are collected
+// scattered boss coins fly in by themselves after 0.9s; the ship does not move
 const c0 = await t.game((s) => s.run.coins);
-for (let i = 0; i < 12; i++) {
-  await t.game((s) => { const c = s.coins.getChildren().find((x) => x.active); if (c) s.player.setPosition(c.x, Math.min(780, c.y + 30)); return 1; });
-  await t.sleep(150);
-}
-const c1 = await t.game((s) => s.run.coins);
-t.check('scattered boss coins are collectable', c1 - c0 >= 20, { c0, c1 });
+await t.sleep(400); // ~550ms after the kill: still scattering, nothing pulled in yet
+const early = await t.game((s) => s.coins.getChildren().filter((c) => c.active && c.getData('magnet') === true).length);
+await t.sleep(2600);
+const late = await t.game((s) => ({ coins: s.run.coins, active: s.coins.countActive(true) }));
+t.check('boss coins scatter first, then are all pulled in', early === 0 && late.active === 0 && late.coins - c0 >= 25, { early, c0, late });
 
 // 5. game over shows run + bank; bank persists in localStorage
 const runCoins = await t.game((s) => { s.run.coins = 7; return s.run.coins; });

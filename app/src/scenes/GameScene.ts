@@ -669,6 +669,8 @@ export class GameScene extends Phaser.Scene {
       // pooled: reset gravity, spin and magnet state every time
       (coin.body as Phaser.Physics.Arcade.Body).setGravityY(scatter ? COIN.bossGravity : 0);
       coin.setAngularVelocity(0).setData('magnet', false);
+      // pooled: always overwrite; Infinity = normal coin (60px magnet only)
+      coin.setData('autoCollectAtMs', scatter ? this.run.elapsedMs + COIN.bossAutoCollectDelayMs : Infinity);
       if (scatter) {
         coin.setVelocity(
           Phaser.Math.FloatBetween(-COIN.bossScatterVx, COIN.bossScatterVx),
@@ -684,7 +686,9 @@ export class GameScene extends Phaser.Scene {
   private updateMagnet(group: Phaser.Physics.Arcade.Group): void {
     for (const item of group.getChildren() as Sprite[]) {
       if (!item.active) continue;
-      const caught = item.getData('magnet') === true;
+      const autoAt = item.getData('autoCollectAtMs') as number | undefined;
+      // powerups never set autoCollectAtMs (undefined → never auto)
+      const caught = item.getData('magnet') === true || (autoAt !== undefined && this.run.elapsedMs >= autoAt);
       const v = coinMagnetVelocity(item, this.player, caught);
       if (!v) continue;
       if (!caught) {

@@ -13,6 +13,8 @@ export const COIN = {
   bossScatterVyMin: -180,
   bossScatterVyMax: -60,
   bossGravity: 260, // px/s², scattered boss coins only
+  /** scattered boss coins are pulled in from anywhere this long after the kill */
+  bossAutoCollectDelayMs: 900,
 } as const;
 
 /** random ∈ [0,1). Snipers are immune (never killed in play), so they drop none. */
