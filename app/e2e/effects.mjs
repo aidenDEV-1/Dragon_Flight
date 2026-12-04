@@ -28,4 +28,21 @@ await fireAt(5);
 await t.sleep(40);
 const bolt = await t.game((s) => { const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('homing')); return { bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y }; });
 t.check('bolt hitbox reset after crescents', bolt.bw === 4 && bolt.bh === 14 && bolt.ox === 0 && bolt.oy === 0, bolt);
+// muzzle flash: none for bolts, Lv9 one-line width, Lv13 five-line width, fades within 75ms
+const flashAfterFire = async (lv) => {
+  await t.game((s, lv) => { s.run.powerLevel = lv; s.muzzleFlashAtMs = -Infinity; s.run.nextFireAtMs = 0; return 1; }, lv);
+  await t.sleep(20);
+  return t.game((s) => ({ visible: s.muzzleFlash.visible, w: Math.round(s.muzzleFlash.displayWidth), alpha: s.muzzleFlash.alpha, tint: s.muzzleFlash.tintTopLeft, dy: Math.round(s.muzzleFlash.y - s.player.y) }));
+};
+const f5 = await flashAfterFire(5);
+t.check('no muzzle flash for bolts (Lv5)', !f5.visible, f5);
+const f9 = await flashAfterFire(9);
+t.check('Lv9 muzzle flash: orange, 22px, in front of the ship', f9.visible && f9.w === 22 && f9.alpha > 0 && f9.tint === 0xff9800 && f9.dy === -20, f9);
+const f13 = await flashAfterFire(13);
+await t.page.screenshot({ path: `${OUT}/effects-muzzle-lv13.png` });
+t.check('Lv13 muzzle flash spans 5 lines (62px)', f13.visible && f13.w === 62, f13);
+await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
+await t.sleep(150);
+const gone = await t.game((s) => s.muzzleFlash.visible);
+t.check('muzzle flash fades when firing stops', gone === false, gone);
 await t.finish();

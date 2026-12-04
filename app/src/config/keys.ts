@@ -25,6 +25,7 @@ export const TextureKeys = {
   Pet: 'pet',
   PetMissile: 'bullet-pet-missile',
   Coin: 'coin',
+  MuzzleFlash: 'fx-muzzle-flash',
   EnemyBullet: 'bullet-enemy',
   EnemyBulletLarge: 'bullet-enemy-large',
   EnemyMissile: 'bullet-enemy-missile',

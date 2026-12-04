@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
-import { CRESCENT_GEOM, isCrescentLook } from '../config/crescent';
+import { CRESCENT_GEOM, CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
 import {
   advanceCycleClock,
   createCycleClock,
@@ -31,6 +31,7 @@ import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } f
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
+import { MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx } from '../logic/effects';
 import {
   canUseUlt,
   chargeByTime,
@@ -106,6 +107,9 @@ export class GameScene extends Phaser.Scene {
   /** plain image without a body: the pet cannot be hit */
   private pet!: Phaser.GameObjects.Image;
   private nextPetVolleyAtMs!: number;
+  /** reused for every Lv9+ shot; driven by game time in updateMuzzleFlash */
+  private muzzleFlash!: Phaser.GameObjects.Image;
+  private muzzleFlashAtMs!: number;
   private nextGhostAtMs!: number;
   private starfield!: Phaser.GameObjects.TileSprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -184,6 +188,8 @@ export class GameScene extends Phaser.Scene {
     (this.player.body as Phaser.Physics.Arcade.Body).setSize(PLAYER_HITBOX, PLAYER_HITBOX, true);
     this.pet = this.add.image(this.player.x + PET.offsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setVisible(false);
     this.nextPetVolleyAtMs = 0;
+    this.muzzleFlash = this.add.image(0, 0, TextureKeys.MuzzleFlash).setBlendMode(Phaser.BlendModes.ADD).setDepth(11).setVisible(false);
+    this.muzzleFlashAtMs = -Infinity;
     this.nextGhostAtMs = 0;
     this.shieldRing = this.add.circle(0, 0, 20).setStrokeStyle(2, COLORS.shield, 0.9).setDepth(11).setVisible(false);
 
@@ -261,6 +267,7 @@ export class GameScene extends Phaser.Scene {
       this.run.nextFireAtMs = now + fireIntervalMs(this.run.powerLevel, now < this.run.rapidFireUntilMs);
     }
     this.updatePet(dt);
+    this.updateMuzzleFlash();
 
     this.run.spawnAccumulatorMs += dt;
     if (this.run.spawnAccumulatorMs >= diff.spawnIntervalMs) {
@@ -345,6 +352,12 @@ export class GameScene extends Phaser.Scene {
   private fireWeapon(): void {
     const spec = getWeaponSpec(this.run.powerLevel);
     const texture = BULLET_TEXTURES[spec.look];
+    // before the loop: it returns early when the pool runs dry
+    if (isCrescentLook(spec.look)) {
+      this.muzzleFlashAtMs = this.run.elapsedMs;
+      this.muzzleFlash.setTint(CRESCENT_STYLES[spec.look].color);
+      this.muzzleFlash.scaleX = muzzleFlashWidthPx(spec.shots.length) / MUZZLE_FLASH.textureWidth;
+    }
     for (const shot of spec.shots) {
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
@@ -365,6 +378,19 @@ export class GameScene extends Phaser.Scene {
       bullet.setData('homing', null); // never inherit a pet missile's homing
       bullet.setVelocity(0, -PLAYER_BULLET_SPEED);
     }
+  }
+
+  private updateMuzzleFlash(): void {
+    const f = muzzleFlashFrame(this.run.elapsedMs - this.muzzleFlashAtMs);
+    if (!f) {
+      this.muzzleFlash.setVisible(false);
+      return;
+    }
+    this.muzzleFlash
+      .setVisible(true)
+      .setPosition(this.player.x, this.player.y + MUZZLE_FLASH.offsetY)
+      .setAlpha(f.alpha);
+    this.muzzleFlash.scaleY = f.scaleY;
   }
 
   private updatePet(dt: number): void {
@@ -676,6 +702,7 @@ export class GameScene extends Phaser.Scene {
   private endRun(): void {
     this.run.isOver = true;
     this.physics.pause();
+    this.muzzleFlash.setVisible(false); // update() stops after game over: don't leave a frozen flash
     this.player.setTint(0xff0000).setAlpha(1);
 
     const data: GameOverData = {

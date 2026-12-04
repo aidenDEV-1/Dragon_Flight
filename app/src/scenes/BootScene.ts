@@ -217,6 +217,20 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    // white so GameScene can tint it with the level's crescent color
+    key: TextureKeys.MuzzleFlash,
+    width: 32,
+    height: 16,
+    draw: (g) => {
+      g.fillStyle(0xffffff, 0.25);
+      g.fillEllipse(16, 8, 32, 16);
+      g.fillStyle(0xffffff, 0.5);
+      g.fillEllipse(16, 8, 22, 10);
+      g.fillStyle(0xffffff, 1);
+      g.fillEllipse(16, 8, 10, 5);
+    },
+  },
+  {
     key: TextureKeys.Powerup,
     width: 20,
     height: 20,
