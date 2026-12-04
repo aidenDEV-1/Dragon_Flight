@@ -24,14 +24,18 @@ describe('sniperTimeline', () => {
 
 describe('random picks', () => {
   it.each<[number, SniperMode, EdgeSide]>([
-    [0, 'edge', 'top'],
-    [0.3333, 'edge', 'top'],
-    [0.34, 'diagonal', 'left'],
-    [0.6666, 'diagonal', 'left'],
+    [0, 'laser', 'top'],
+    [0.3333, 'laser', 'top'],
+    [0.34, 'laser', 'left'],
+    [0.6666, 'laser', 'left'],
     [0.67, 'laser', 'right'],
     [0.999, 'laser', 'right'],
-  ])('%d → %s / %s', (r, mode, side) => {
+  ])('%d → laser / %s', (r, mode, side) => {
     expect(pickSniperMode(r)).toBe(mode);
     expect(pickEdgeSide(r)).toBe(side);
+  });
+
+  it('only ever picks the laser', () => {
+    for (const r of [0, 0.2, 0.5, 0.8, 0.999]) expect(pickSniperMode(r)).toBe('laser');
   });
 });

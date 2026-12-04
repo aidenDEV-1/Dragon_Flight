@@ -33,9 +33,12 @@ export function fireAgeMs(shotIndex: number): number {
   return SNIPER.enterMs + shotIndex * SNIPER.cycleMs + SNIPER.alignMs + SNIPER.telegraphMs;
 }
 
-export function pickSniperMode(random: number): SniperMode {
-  if (random < 1 / 3) return 'edge';
-  if (random < 2 / 3) return 'diagonal';
+/**
+ * Regular snipers are laser-only (bullet sniping moved to the fortress drones).
+ * The random value is still consumed by the caller so stubbed random sequences keep their order;
+ * edge/diagonal code paths are kept but unreachable — re-enable them here if needed.
+ */
+export function pickSniperMode(_random: number): SniperMode {
   return 'laser';
 }
 

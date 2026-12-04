@@ -1,4 +1,4 @@
-// Sniper modes (edge/diagonal/laser), telegraph lock, immunity to player attacks, forced kill cancels telegraph, exit after 3 shots.
+// Snipers are laser-only: telegraph lock, beam hits once, immunity to player attacks, forced kill cancels telegraph, exit after 3 shots.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -25,23 +25,21 @@ const spawn = (mode, side) => t.page.evaluate(async ([mode, side]) => {
 const telegraphs = () => t.game((s) => s.hazards.telegraphs.length);
 const beams = () => t.game((s) => s.hazards.beams.length);
 
-// edge-left: aligns to player row, fires horizontally
-await setup();
-const m1 = await spawn('edge', 'left');
-await t.sleep(1000);
-const tel = await telegraphs();
-const pos = await t.game((s) => { const e = s.enemies.getChildren().find((x) => x.active); return { x: Math.round(e.x), y: Math.round(e.y) }; });
-await t.page.screenshot({ path: `${OUT}/sniper-telegraph.png` });
-await t.game((s) => { s.player.setPosition(240, 400); return 1; }); // step out of the locked line
-await t.sleep(600);
-const shot = await t.game((s) => s.enemyBullets.getChildren().filter((b) => b.active).map((b) => ({ vx: Math.round(b.body.velocity.x), vy: Math.round(b.body.velocity.y), y: Math.round(b.y) })));
-t.check('edge-left telegraph then horizontal shot on player row', m1.mode === 'edge' && m1.side === 'left' && tel === 1 && Math.abs(pos.y - 600) < 30 && shot.some((b) => b.vx > 800 && Math.abs(b.vy) < 5 && Math.abs(b.y - pos.y) < 5), { m1, tel, pos, shot });
+// every roll gives a laser sniper (bullet snipers moved to the fortress drones)
+const rolled = [];
+for (const mode of ['edge', 'diagonal', 'laser']) {
+  await setup();
+  rolled.push((await spawn(mode, 'left')).mode);
+}
+t.check('regular snipers are laser-only', rolled.every((m) => m === 'laser'), rolled);
 
 // laser: beam appears and damages once
 await setup();
 await t.game((s) => { s.run.health.invincibleUntilMs = 0; return 1; });
 const m2 = await spawn('laser', 'top');
-await t.sleep(1450);
+await t.sleep(900);
+await t.page.screenshot({ path: `${OUT}/sniper-telegraph.png` });
+await t.sleep(550);
 const b = await beams();
 await t.page.screenshot({ path: `${OUT}/sniper-laser.png` });
 await t.sleep(400);
@@ -57,8 +55,8 @@ await t.game((s) => { const e = s.enemies.getChildren().find((x) => x.active); s
 await t.sleep(100);
 const after = await telegraphs();
 await t.sleep(600);
-const shots = await t.game((s) => s.enemyBullets.countActive(true));
-t.check('dead sniper (forced) removes telegraph, no shot', m3.mode === 'diagonal' && before === 1 && after === 0 && shots === 0, { before, after, shots });
+const shots = await beams();
+t.check('dead sniper (forced) removes telegraph, no beam', m3.mode === 'laser' && before === 1 && after === 0 && shots === 0, { before, after, shots });
 
 // 3 shots then leaves
 await setup();
