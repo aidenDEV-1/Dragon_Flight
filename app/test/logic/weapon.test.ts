@@ -6,7 +6,7 @@ const offsets = (lv: number) => getWeaponSpec(lv).shots.map((s) => s.offsetX);
 describe('getWeaponSpec', () => {
   it('has the expected line count for every level', () => {
     const counts = Array.from({ length: 21 }, (_, i) => getWeaponSpec(i + 1).shots.length);
-    expect(counts).toEqual([1, 2, 3, 4, 5, 5, 5, 5, 1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5]);
+    expect(counts).toEqual([1, 2, 3, 4, 5, 5, 5, 5, 3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5]);
   });
 
   it('spaces straight lines 10px apart, symmetric around the ship', () => {
@@ -24,7 +24,10 @@ describe('getWeaponSpec', () => {
     [7, 'bolt6'],
     [8, 'bolt7'],
     [9, 'crescent'],
-    [13, 'crescent'],
+    [10, 'crescentAmber'],
+    [11, 'crescentAmber'],
+    [12, 'crescentOrange'],
+    [13, 'crescentOrange'],
     [14, 'crescentEmber'],
     [15, 'crescentBlaze'],
     [16, 'crescentInferno'],
@@ -38,6 +41,10 @@ describe('getWeaponSpec', () => {
     [6, 1.2],
     [8, 1.6],
     [9, 3],
+    [10, 3.2],
+    [11, 3.2],
+    [12, 3.4],
+    [13, 3.4],
     [14, 3.5],
     [16, 4.5],
     [17, 4.7],
@@ -45,6 +52,11 @@ describe('getWeaponSpec', () => {
     [21, 5.5],
   ])('Lv%i deals %d per bullet', (lv, dmg) => {
     expect(getWeaponSpec(lv).damage).toBe(dmg);
+  });
+
+  it('never loses firepower when leveling up', () => {
+    const power = (lv: number) => getWeaponSpec(lv).shots.length * getWeaponSpec(lv).damage;
+    for (let lv = 2; lv <= MAX_POWER_LEVEL; lv += 1) expect(power(lv)).toBeGreaterThanOrEqual(power(lv - 1));
   });
 
   it('pierces from Lv9 (crescents)', () => {

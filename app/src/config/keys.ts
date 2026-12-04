@@ -19,6 +19,8 @@ export const TextureKeys = {
   PlayerBolt6: 'bullet-player-6',
   PlayerBolt7: 'bullet-player-7',
   Crescent: 'bullet-crescent',
+  CrescentAmber: 'bullet-crescent-amber',
+  CrescentOrange: 'bullet-crescent-orange',
   CrescentEmber: 'bullet-crescent-ember',
   CrescentBlaze: 'bullet-crescent-blaze',
   CrescentInferno: 'bullet-crescent-inferno',

@@ -1,6 +1,6 @@
 import type { BulletLook } from '../logic/weapon';
 
-export type CrescentLook = Extract<BulletLook, 'crescent' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno'>;
+export type CrescentLook = Extract<BulletLook, 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno'>;
 
 export interface CrescentStyle {
   color: number;
@@ -23,7 +23,9 @@ export const CRESCENT_TEXTURE = {
 } as const;
 
 export const CRESCENT_STYLES: Record<CrescentLook, CrescentStyle> = {
-  crescent: { color: 0xff9800, glow: [[6, 0.18]], rim: { width: 1.2, alpha: 0.75 } }, // Lv9-13
+  crescent: { color: 0xffb74d, glow: [[6, 0.15]], rim: { width: 1.2, alpha: 0.75 } }, // Lv9
+  crescentAmber: { color: 0xffa726, glow: [[6, 0.2]], rim: { width: 1.2, alpha: 0.75 } }, // Lv10-11
+  crescentOrange: { color: 0xff9800, glow: [[6, 0.2], [3, 0.3]], rim: { width: 1.2, alpha: 0.75 } }, // Lv12-13
   crescentEmber: { color: 0xff6d00, glow: [[8, 0.15], [4, 0.3]], rim: { width: 1.2, alpha: 0.75 } }, // Lv14
   crescentBlaze: { color: 0xff3d00, glow: [[10, 0.14], [6, 0.25], [3, 0.4]], rim: { width: 1.2, alpha: 0.75 } }, // Lv15
   crescentInferno: { color: 0xe53935, glow: [[10, 0.2], [6, 0.32], [3, 0.5]], rim: { width: 1.8, alpha: 1 } }, // Lv16-21

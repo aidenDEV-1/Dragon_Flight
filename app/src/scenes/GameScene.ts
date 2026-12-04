@@ -70,6 +70,8 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
   bolt6: TextureKeys.PlayerBolt6,
   bolt7: TextureKeys.PlayerBolt7,
   crescent: TextureKeys.Crescent,
+  crescentAmber: TextureKeys.CrescentAmber,
+  crescentOrange: TextureKeys.CrescentOrange,
   crescentEmber: TextureKeys.CrescentEmber,
   crescentBlaze: TextureKeys.CrescentBlaze,
   crescentInferno: TextureKeys.CrescentInferno,

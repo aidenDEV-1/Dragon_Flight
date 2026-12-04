@@ -23,6 +23,6 @@ describe('crescent look', () => {
 
   it('uses a different color for each level band', () => {
     const colors = Object.values(CRESCENT_STYLES).map((s) => s.color);
-    expect(new Set(colors).size).toBe(4);
+    expect(new Set(colors).size).toBe(6);
   });
 });

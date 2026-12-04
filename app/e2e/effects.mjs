@@ -13,7 +13,7 @@ const isolate = () => t.game((s) => {
 });
 const fireAt = (lv) => t.game((s, lv) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return 1; }, lv);
 await isolate();
-for (const [lv, key] of [[9, 'bullet-crescent'], [14, 'bullet-crescent-ember'], [15, 'bullet-crescent-blaze'], [16, 'bullet-crescent-inferno'], [21, 'bullet-crescent-inferno']]) {
+for (const [lv, key] of [[9, 'bullet-crescent'], [10, 'bullet-crescent-amber'], [12, 'bullet-crescent-orange'], [14, 'bullet-crescent-ember'], [15, 'bullet-crescent-blaze'], [16, 'bullet-crescent-inferno'], [21, 'bullet-crescent-inferno']]) {
   await fireAt(lv);
   await t.sleep(40);
   const st = await t.game((s) => {
@@ -37,7 +37,7 @@ const flashAfterFire = async (lv) => {
 const f5 = await flashAfterFire(5);
 t.check('no muzzle flash for bolts (Lv5)', !f5.visible, f5);
 const f9 = await flashAfterFire(9);
-t.check('Lv9 muzzle flash: orange, 22px, in front of the ship', f9.visible && f9.w === 22 && f9.alpha > 0 && f9.tint === 0xff9800 && f9.dy === -20, f9);
+t.check('Lv9 muzzle flash: light orange, 3 lines (42px), in front of the ship', f9.visible && f9.w === 42 && f9.alpha > 0 && f9.tint === 0xffb74d && f9.dy === -20, f9);
 const f13 = await flashAfterFire(13);
 await t.page.screenshot({ path: `${OUT}/effects-muzzle-lv13.png` });
 t.check('Lv13 muzzle flash spans 5 lines (62px)', f13.visible && f13.w === 62, f13);
@@ -71,7 +71,7 @@ const sparkOnHit = async (lv, color) => {
 };
 const sBolt = await sparkOnHit(1, 0xfff176);
 t.check('bolt hit makes yellow sparks', sBolt.n >= 1 && sBolt.ok && sBolt.alive > 0 && sBolt.alive <= 90, sBolt);
-const sCres = await sparkOnHit(9, 0xff9800);
+const sCres = await sparkOnHit(9, 0xffb74d);
 await t.page.screenshot({ path: `${OUT}/effects-spark-lv9.png` });
 t.check('crescent hit makes orange sparks', sCres.n >= 1 && sCres.ok && sCres.alive > 0, sCres);
 await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });

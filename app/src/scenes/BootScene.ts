@@ -170,6 +170,8 @@ const TEXTURES: TextureSpec[] = [
   boltTexture(TextureKeys.PlayerBolt6, 6),
   boltTexture(TextureKeys.PlayerBolt7, 7),
   crescentTexture(TextureKeys.Crescent, CRESCENT_STYLES.crescent),
+  crescentTexture(TextureKeys.CrescentAmber, CRESCENT_STYLES.crescentAmber),
+  crescentTexture(TextureKeys.CrescentOrange, CRESCENT_STYLES.crescentOrange),
   crescentTexture(TextureKeys.CrescentEmber, CRESCENT_STYLES.crescentEmber),
   crescentTexture(TextureKeys.CrescentBlaze, CRESCENT_STYLES.crescentBlaze),
   crescentTexture(TextureKeys.CrescentInferno, CRESCENT_STYLES.crescentInferno),

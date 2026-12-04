@@ -10,7 +10,7 @@ for (const lv of [1, 6, 9, 14, 21]) {
     const bs = s.playerBullets.getChildren().filter((b) => b.active && !b.getData('homing'));
     return { n: bs.length, straight: bs.every((b) => b.body.velocity.x === 0), keys: [...new Set(bs.map((b) => b.texture.key))] };
   });
-  const expected = { 1: 1, 6: 5, 9: 1, 14: 5, 21: 5 }[lv];
+  const expected = { 1: 1, 6: 5, 9: 3, 14: 5, 21: 5 }[lv];
   const crescent = lv >= 9;
   t.check(`Lv${lv} shot count, straight, look`, st.n >= expected && st.n % expected === 0 && st.straight && st.keys.every((k) => k.startsWith('bullet-crescent') === crescent), { ...st, expected });
   await t.sleep(250);
