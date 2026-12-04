@@ -24,7 +24,7 @@ await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet.png` });
 await t.game((s) => { s.run.powerLevel = 16; return 1; });
 await t.sleep(80);
 const petHidden = await t.game((s) => !s.pet.visible);
-await t.game((s) => { s.run.powerLevel = 21; return 1; });
+await t.game((s) => { s.run.powerLevel = 24; return 1; }); // max level: P gives rapid fire
 t.check('pet at Lv21 fires homing missiles, hidden at Lv16', pet.visible && Math.abs(pet.dx + 24) < 8 && pet.missiles >= 5 && petHidden, { ...pet, petHidden });
 // item icons: 28px boxes for every kind, upright (no spin)
 const icons = await t.game((s) => {
@@ -96,6 +96,28 @@ const capped = await t.game((s) => {
   return r;
 });
 t.check('P level cap: second P before boss 1 becomes a coin', !capped.boss && capped.power === 1 && capped.coins === 1 && capped.after === 2, capped);
+// evolution picker: Lv21 + P opens three cards; clicking the middle one (beam) applies Lv22 and resumes
+await t.game((s) => {
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  s.run.evolution = null; s.run.powerLevel = 21; s.player.setPosition(240, 700);
+  const orig = Math.random; Math.random = () => 0.1; s.dropPowerup(240, 670); Math.random = orig;
+  return 1;
+});
+await t.sleep(400);
+const pick0 = await t.game((s) => ({ picking: s.evolutionPicking, shown: s.evoLayer.visible, lv: s.run.powerLevel, paused: s.physics.world.isPaused, ms: s.run.elapsedMs }));
+await t.page.screenshot({ path: `${OUT}/evolution-cards.png` });
+await t.sleep(200);
+const frozen = await t.game((s) => s.run.elapsedMs);
+await t.page.mouse.click(240, 400); // middle card = beam
+await t.sleep(250);
+const pick1 = await t.game((s) => {
+  const bs = s.playerBullets.getChildren().filter((b) => b.active && b.texture.key.startsWith('bullet-beam'));
+  return { picking: s.evolutionPicking, shown: s.evoLayer.visible, lv: s.run.powerLevel, evo: s.run.evolution, beams: bs.length, vy: bs[0] ? Math.round(bs[0].body.velocity.y) : null };
+});
+t.check('Lv22 opens the evolution cards and freezes the game', pick0.picking && pick0.shown && pick0.lv === 21 && pick0.paused && frozen === pick0.ms, { pick0, frozen });
+t.check('clicking a card applies the evolution (beam: two fast beams)', !pick1.picking && !pick1.shown && pick1.lv === 22 && pick1.evo === 'beam' && pick1.beams >= 2 && pick1.vy === -900, pick1);
+await t.page.screenshot({ path: `${OUT}/evolution-beam.png` });
+await t.game((s) => { s.run.evolution = 'pet'; return 1; });
 // FPS at Lv21
 await t.game((s) => { s.run.powerLevel = 21; s.run.health.invincibleUntilMs = 1e12; return 1; });
 const fps = [];

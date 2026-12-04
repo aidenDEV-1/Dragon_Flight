@@ -56,7 +56,7 @@ describe('applyPowerup', () => {
   });
 
   it('starts rapid fire at max level and overwrites the remaining time', () => {
-    const first = applyPowerup(target(21), 'power', 1000);
+    const first = applyPowerup(target(24), 'power', 1000);
     expect(first.rapidFireUntilMs).toBe(6000);
     expect(first.message).toBe('RAPID FIRE!');
     const second = applyPowerup(first, 'power', 3000);

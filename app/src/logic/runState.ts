@@ -2,7 +2,7 @@
 import { createDash, DashState } from './dash';
 import { createHealth, HealthState } from './playerHealth';
 import { BONUS_DROP } from './powerups';
-import { MIN_POWER_LEVEL } from './weapon';
+import { type Evolution, MIN_POWER_LEVEL } from './weapon';
 
 export interface RunState {
   /** accumulated game time; stops while the scene is paused */
@@ -20,6 +20,8 @@ export interface RunState {
   ultGauge: number;
   /** stored ultimate uses from ULT items; spent when the gauge is not full */
   ultCharges: number;
+  /** Lv22-24 branch chosen this run (null until the picker) */
+  evolution: Evolution | null;
   dash: DashState;
   nextFireAtMs: number;
   spawnAccumulatorMs: number;
@@ -39,6 +41,7 @@ export function createRunState(): RunState {
     rapidFireUntilMs: 0,
     ultGauge: 0,
     ultCharges: 0,
+    evolution: null,
     dash: createDash(),
     nextFireAtMs: 0,
     spawnAccumulatorMs: 0,

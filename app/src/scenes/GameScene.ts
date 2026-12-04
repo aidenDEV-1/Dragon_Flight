@@ -27,7 +27,8 @@ import { isInvulnerableKind, steerHeading } from '../logic/enemyStats';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
-import { type BulletLook, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL, PLAYER_BULLET_SPEED } from '../logic/weapon';
+import { type BulletLook, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL } from '../logic/weapon';
+import { EVOLUTION_CARDS } from '../logic/evolution';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
@@ -77,6 +78,9 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
   crescentEmber: TextureKeys.CrescentEmber,
   crescentBlaze: TextureKeys.CrescentBlaze,
   crescentInferno: TextureKeys.CrescentInferno,
+  beam8: TextureKeys.Beam8,
+  beam11: TextureKeys.Beam11,
+  beam14: TextureKeys.Beam14,
 };
 
 /** Stored on each player bullet via setData('shot', ...). */
@@ -91,7 +95,7 @@ interface ShotData {
 }
 
 /** one particle emitter per spark color (bolts, pet missiles, each crescent level) */
-const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.pet, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
+const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.dragonAttack, COLORS.pet, COLORS.beam, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
 
 export class GameScene extends Phaser.Scene {
   // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
@@ -118,6 +122,9 @@ export class GameScene extends Phaser.Scene {
   private nextPetVolleyAtMs!: number;
   /** P level caps on (e2e turns them off in lib.start for deterministic pickups) */
   private powerCapOn!: boolean;
+  /** true while the Lv22 evolution cards are shown (world frozen like the boss intro) */
+  private evolutionPicking!: boolean;
+  private evoLayer!: Phaser.GameObjects.Container;
   /** reused for every Lv9+ shot; driven by game time in updateMuzzleFlash */
   private muzzleFlash!: Phaser.GameObjects.Image;
   private muzzleFlashAtMs!: number;
@@ -159,7 +166,7 @@ export class GameScene extends Phaser.Scene {
   };
 
   private useUltimate = (): void => {
-    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.evolutionPicking) return;
     const source = pickUltSource(this.run.ultGauge, this.run.ultCharges);
     if (!source) return;
     const now = this.run.elapsedMs;
@@ -185,7 +192,7 @@ export class GameScene extends Phaser.Scene {
   };
 
   private useDash = (): void => {
-    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.evolutionPicking) return;
     const now = this.run.elapsedMs;
     const a = this.readAxes();
     const next = tryStartDash(this.run.dash, a.x, a.y, now);
@@ -300,6 +307,28 @@ export class GameScene extends Phaser.Scene {
       .setDepth(BOSS_INTRO.depth)
       .setVisible(false);
 
+    this.evolutionPicking = false;
+    const evoItems: Phaser.GameObjects.GameObject[] = [
+      this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setOrigin(0, 0).setInteractive(), // swallow clicks behind the cards
+      this.add.text(GAME_WIDTH / 2, 230, '진화 선택', { fontFamily: FONT_FAMILY, fontSize: '32px', color: COLORS.accent, fontStyle: 'bold' }).setOrigin(0.5),
+      this.add.text(GAME_WIDTH / 2, 268, '클릭해서 하나를 고르세요', { fontFamily: FONT_FAMILY, fontSize: '15px', color: COLORS.muted }).setOrigin(0.5),
+    ];
+    EVOLUTION_CARDS.forEach((card, i) => {
+      const x = 85 + i * 155; // 85 / 240 / 395, cards 140 wide
+      const box = this.add.rectangle(x, 400, 140, 200, 0x1a2340, 0.95).setStrokeStyle(2, card.color, 0.8).setInteractive({ useHandCursor: true });
+      box.on('pointerover', () => box.setStrokeStyle(4, card.color, 1));
+      box.on('pointerout', () => box.setStrokeStyle(2, card.color, 0.8));
+      box.on('pointerdown', () => this.chooseEvolution(card.id));
+      const icon = card.id === 'pet' ? TextureKeys.Pet : card.id === 'beam' ? TextureKeys.Beam11 : TextureKeys.PowerupUlt;
+      evoItems.push(
+        box,
+        this.add.image(x, 345, icon).setScale(card.id === 'pet' ? 2 : 1.5),
+        this.add.text(x, 395, card.title, { fontFamily: FONT_FAMILY, fontSize: '18px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5),
+        this.add.text(x, 445, card.desc, { fontFamily: FONT_FAMILY, fontSize: '12px', color: '#cfd8dc', align: 'center' }).setOrigin(0.5),
+      );
+    });
+    this.evoLayer = this.add.container(0, 0, evoItems).setDepth(96).setVisible(false);
+
     this.hud = new Hud(this);
     this.bossBar = new BossBar(this);
     this.hud.update(this.run);
@@ -321,6 +350,7 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (this.run.isOver) return;
+    if (this.evolutionPicking) return; // world frozen while choosing
     if (this.bossIntroLeftMs > 0) {
       this.updateBossIntro(Math.min(delta, MAX_FRAME_DELTA_MS));
       return; // world frozen: no game time, spawns, firing or input-driven movement
@@ -433,9 +463,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private fireWeapon(): void {
-    const spec = getWeaponSpec(this.run.powerLevel);
+    const spec = getWeaponSpec(this.run.powerLevel, this.run.evolution);
     const texture = BULLET_TEXTURES[spec.look];
-    const color = isCrescentLook(spec.look) ? CRESCENT_STYLES[spec.look].color : COLORS.playerBullet;
+    const color = isCrescentLook(spec.look) ? CRESCENT_STYLES[spec.look].color : spec.look.startsWith('beam') ? COLORS.beam : spec.look === 'bolt4' ? COLORS.dragonAttack : COLORS.playerBullet;
     // before the loop: it returns early when the pool runs dry
     if (isCrescentLook(spec.look)) {
       this.muzzleFlashAtMs = this.run.elapsedMs;
@@ -455,12 +485,13 @@ export class GameScene extends Phaser.Scene {
         body.setSize(CRESCENT_GEOM.bodyWidth, CRESCENT_GEOM.bodyHeight, false);
         body.setOffset(CRESCENT_GEOM.pad, CRESCENT_GEOM.pad);
       } else {
-        bullet.setBodySize(bullet.width, bullet.height, true);
+        // The breath orb is intentionally larger visually than its gameplay hitbox.
+        bullet.setBodySize(spec.look === 'bolt4' ? 14 : bullet.width, spec.look === 'bolt4' ? 20 : bullet.height, true);
       }
       const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color };
       bullet.setData('shot', data);
       bullet.setData('homing', null); // never inherit a pet missile's homing
-      bullet.setVelocity(0, -PLAYER_BULLET_SPEED);
+      bullet.setVelocity(0, -spec.speed);
     }
   }
 
@@ -491,7 +522,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updatePet(dt: number): void {
-    const spec = getWeaponSpec(this.run.powerLevel);
+    const spec = getWeaponSpec(this.run.powerLevel, this.run.evolution);
     if (spec.petMissiles === 0) {
       this.pet.setVisible(false);
       return;
@@ -819,7 +850,7 @@ export class GameScene extends Phaser.Scene {
 
   private onPlayerGetPowerup(_playerObj: unknown, powerupObj: unknown): void {
     const powerup = powerupObj as Sprite;
-    if (!powerup.active) return;
+    if (!powerup.active || this.evolutionPicking) return;
     powerup.disableBody(true, true);
     const kind = powerup.getData('kind') as PowerupKind;
     // safety net (normally unreachable: falling P already count toward the cap)
@@ -833,11 +864,33 @@ export class GameScene extends Phaser.Scene {
       kind,
       this.run.elapsedMs,
     );
-    this.run.powerLevel = result.powerLevel;
+    const needsChoice = result.powerLevel >= EVOLUTION_LEVEL && this.run.powerLevel < EVOLUTION_LEVEL && this.run.evolution === null;
     this.run.rapidFireUntilMs = result.rapidFireUntilMs;
     this.run.health = result.health;
     this.run.ultCharges = result.ultCharges;
+    if (needsChoice) {
+      this.openEvolutionPicker(); // Lv22 is applied when a card is chosen
+      return;
+    }
+    this.run.powerLevel = result.powerLevel;
     this.hud.flash(result.message);
+  }
+
+  private openEvolutionPicker(): void {
+    this.evolutionPicking = true;
+    this.evoLayer.setVisible(true);
+    this.physics.pause();
+  }
+
+  /** Card click: lock the branch for this run, apply Lv22 and resume. */
+  private chooseEvolution(id: Evolution): void {
+    if (!this.evolutionPicking) return;
+    this.evolutionPicking = false;
+    this.evoLayer.setVisible(false);
+    this.run.evolution = id;
+    this.run.powerLevel = EVOLUTION_LEVEL;
+    this.physics.resume();
+    this.hud.flash(EVOLUTION_CARDS.find((c) => c.id === id)!.title + '!');
   }
 
   private onPlayerHitEnemy(_playerObj: unknown, enemyObj: unknown): void {
@@ -874,6 +927,8 @@ export class GameScene extends Phaser.Scene {
     this.ultWave.clear().setVisible(false);
     this.bossIntroLeftMs = 0;
     this.bossIntroLayer.setVisible(false);
+    this.evolutionPicking = false;
+    this.evoLayer.setVisible(false);
     this.player.setTint(0xff0000).setAlpha(1);
 
     const data: GameOverData = {

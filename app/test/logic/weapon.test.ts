@@ -82,7 +82,7 @@ describe('getWeaponSpec', () => {
   it('clamps invalid levels', () => {
     expect(getWeaponSpec(0)).toBe(getWeaponSpec(1));
     expect(getWeaponSpec(NaN)).toBe(getWeaponSpec(1));
-    expect(getWeaponSpec(99)).toBe(getWeaponSpec(21));
+    expect(getWeaponSpec(99)).toBe(getWeaponSpec(24));
   });
 
   it('memoizes specs per level', () => {
@@ -91,14 +91,51 @@ describe('getWeaponSpec', () => {
 });
 
 describe('nextPowerLevel / fireIntervalMs', () => {
-  it('increments up to 21', () => {
+  it('increments up to 24', () => {
     expect(nextPowerLevel(1)).toBe(2);
-    expect(nextPowerLevel(20)).toBe(21);
-    expect(nextPowerLevel(21)).toBe(21);
+    expect(nextPowerLevel(21)).toBe(22);
+    expect(nextPowerLevel(24)).toBe(24);
   });
 
   it('speeds up while rapid fire is active', () => {
     expect(fireIntervalMs(21, false)).toBe(140);
     expect(fireIntervalMs(21, true)).toBe(84);
+  });
+});
+
+describe('Lv22-24 evolutions', () => {
+  it('beam: two fast piercing beams that thicken', () => {
+    const s = getWeaponSpec(23, 'beam');
+    expect(s.look).toBe('beam11');
+    expect(s.shots.map((x) => x.offsetX)).toEqual([-8, 8]);
+    expect(s.damage).toBe(19.25);
+    expect(s.pierce).toBe(true);
+    expect(s.speed).toBe(900);
+  });
+
+  it('pet: second pet shots 3/4/5, none for other branches', () => {
+    expect(getWeaponSpec(22, 'pet').pet2Shots).toBe(3);
+    expect(getWeaponSpec(24, 'pet').pet2Shots).toBe(5);
+    expect(getWeaponSpec(24, 'beam').pet2Shots).toBe(0);
+  });
+
+  it('ult keeps the Lv21 weapon', () => {
+    const a = getWeaponSpec(24, 'ult');
+    const b = getWeaponSpec(21);
+    expect(a.look).toBe(b.look);
+    expect(a.damage).toBe(b.damage);
+    expect(a.intervalMs).toBe(140);
+  });
+
+  it('caches each evolution separately', () => {
+    expect(getWeaponSpec(22, 'beam')).not.toBe(getWeaponSpec(22, 'pet'));
+  });
+
+  it('beam firepower is 1.2x / 1.4x / 1.6x of Lv21', () => {
+    const base = getWeaponSpec(21).shots.length * getWeaponSpec(21).damage;
+    [22, 23, 24].forEach((lv, i) => {
+      const s = getWeaponSpec(lv, 'beam');
+      expect((s.shots.length * s.damage) / base).toBeCloseTo(1.2 + 0.2 * i, 6);
+    });
   });
 });

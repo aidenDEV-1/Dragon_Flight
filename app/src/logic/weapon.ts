@@ -1,7 +1,10 @@
 // Pure rules: must not import phaser.
 
 /** Visual id of a player bullet; GameScene maps it to a texture key. */
-export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno';
+export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'beam8' | 'beam11' | 'beam14';
+
+/** Lv22-24 branch, chosen once per run when the weapon first reaches EVOLUTION_LEVEL. */
+export type Evolution = 'pet' | 'beam' | 'ult';
 
 /** All shots fly straight up; offsetX is relative to the player's x. */
 export interface ShotSpec {
@@ -18,10 +21,16 @@ export interface WeaponSpec {
   pierce: boolean;
   /** pet homing missiles per volley (0 below Lv17) */
   petMissiles: number;
+  /** bullet speed px/s (PLAYER_BULLET_SPEED unless the beam evolution) */
+  speed: number;
+  /** second pet's shots per volley (pet evolution only, 0 otherwise) */
+  pet2Shots: number;
 }
 
 export const MIN_POWER_LEVEL = 1;
-export const MAX_POWER_LEVEL = 21;
+export const MAX_POWER_LEVEL = 24;
+export const EVOLUTION_LEVEL = 22;
+export const BEAM_SPEED = 900; // px/s
 export const PLAYER_BULLET_SPEED = 600; // px/s
 export const LINE_SPACING_PX = 10;
 export const RAPID_FIRE_INTERVAL_FACTOR = 0.6;
@@ -61,7 +70,7 @@ const CRESCENT_BY_LEVEL: Record<number, { look: BulletLook; damage: number }> = 
 
 function buildSpec(lv: number): WeaponSpec {
   const intervalMs = Math.round(250 - ((lv - 1) * 110) / 20);
-  const base = { intervalMs, petMissiles: 0 };
+  const base = { intervalMs, petMissiles: 0, speed: PLAYER_BULLET_SPEED, pet2Shots: 0 };
   if (lv <= 5) return { ...base, shots: lines(lv), look: 'bolt4', damage: 1, pierce: false };
   if (lv <= 8) return { ...base, shots: lines(5), ...BOLT_BY_LEVEL[lv], pierce: false };
   if (lv <= 13) {
@@ -76,18 +85,37 @@ function buildSpec(lv: number): WeaponSpec {
     damage: round1(4.5 + (lv - 16) * 0.2),
     pierce: true,
     petMissiles: lv - (PET_START_LEVEL - 1),
+    speed: PLAYER_BULLET_SPEED,
+    pet2Shots: 0,
   };
 }
 
-const cache = new Map<number, WeaponSpec>();
+const BEAMS: Record<number, { look: BulletLook; damage: number }> = {
+  22: { look: 'beam8', damage: 16.5 },
+  23: { look: 'beam11', damage: 19.25 },
+  24: { look: 'beam14', damage: 22 },
+};
 
-/** Memoized per level so firing does not allocate. */
-export function getWeaponSpec(level: number): WeaponSpec {
+/** Lv22-24: Lv21 weapon, modified by the chosen evolution (null is treated like 'ult': plain Lv21 weapon). */
+function buildEvolvedSpec(lv: number, evolution: Evolution | null): WeaponSpec {
+  const base = buildSpec(21);
+  if (evolution === 'pet') return { ...base, pet2Shots: lv - 19 }; // 3, 4, 5
+  if (evolution === 'beam') {
+    return { ...base, shots: [{ offsetX: -8 }, { offsetX: 8 }], ...BEAMS[lv], pierce: true, speed: BEAM_SPEED };
+  }
+  return base;
+}
+
+const cache = new Map<string, WeaponSpec>();
+
+/** Memoized per level (and evolution above Lv21) so firing does not allocate. */
+export function getWeaponSpec(level: number, evolution: Evolution | null = null): WeaponSpec {
   const lv = clampLevel(level);
-  let spec = cache.get(lv);
+  const key = lv <= 21 ? String(lv) : `${lv}:${evolution ?? 'none'}`;
+  let spec = cache.get(key);
   if (!spec) {
-    spec = buildSpec(lv);
-    cache.set(lv, spec);
+    spec = lv <= 21 ? buildSpec(lv) : buildEvolvedSpec(lv, evolution);
+    cache.set(key, spec);
   }
   return spec;
 }
