@@ -41,8 +41,8 @@ export async function open() {
     start: async () => {
       await page.keyboard.press('Enter');
       await page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
-      // bonus drops are random: off by default so pickup checks stay deterministic
-      await page.evaluate(() => { window.__SKY_GAME__.scene.getScene('Game').run.nextBonusAtMs = Infinity; });
+      // bonus drops are random and the boss intro freezes time: both off by default so timing checks stay deterministic
+      await page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('Game'); s.run.nextBonusAtMs = Infinity; s.bossIntroMs = 0; });
       await page.waitForTimeout(200);
     },
     finish: async () => {

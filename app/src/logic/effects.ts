@@ -81,3 +81,34 @@ export function ultWaveRings(sinceMs: number): UltRing[] {
   });
   return rings;
 }
+
+export const BOSS_INTRO = {
+  durationMs: 900,
+  fadeInMs: 150,
+  fadeOutMs: 150,
+  overlayAlpha: 0.45,
+  stripeSlideMs: 200,
+  blinkMs: 150,
+  /** WARNING stops blinking (stays on) from here until the fade-out */
+  steadyFromMs: 600,
+  depth: 95,
+} as const;
+
+export interface BossIntroFrame {
+  /** dark overlay alpha */
+  overlayAlpha: number;
+  /** 0 → 1: red stripes slide in from the sides */
+  stripe: number;
+  /** WARNING / name text alpha (blink, then steady, then fade out) */
+  textAlpha: number;
+}
+
+/** ms since the intro started → frame values; null once it is over (or before it starts). */
+export function bossIntroFrame(sinceMs: number, durationMs: number = BOSS_INTRO.durationMs): BossIntroFrame | null {
+  const s = sinceMs;
+  if (!(s >= 0) || s >= durationMs) return null;
+  const fade = Math.min(1, s / BOSS_INTRO.fadeInMs, (durationMs - s) / BOSS_INTRO.fadeOutMs);
+  const stripe = 1 - (1 - Math.min(1, s / BOSS_INTRO.stripeSlideMs)) ** 2;
+  const blinkOn = s >= BOSS_INTRO.steadyFromMs || Math.floor(s / BOSS_INTRO.blinkMs) % 2 === 0;
+  return { overlayAlpha: BOSS_INTRO.overlayAlpha * fade, stripe, textAlpha: blinkOn ? fade : 0.25 * fade };
+}

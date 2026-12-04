@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
+import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
 import { CRESCENT_GEOM, CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
 import {
@@ -31,7 +31,7 @@ import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } f
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
-import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings } from '../logic/effects';
+import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame } from '../logic/effects';
 import {
   canUseUlt,
   chargeByTime,
@@ -122,6 +122,16 @@ export class GameScene extends Phaser.Scene {
   private ultWaveAtMs!: number;
   private ultWaveX!: number;
   private ultWaveY!: number;
+  /** boss intro length; e2e sets 0 in lib.start() to keep boss timings deterministic */
+  private bossIntroMs!: number;
+  /** > 0 while the intro freeze is running */
+  private bossIntroLeftMs!: number;
+  private bossIntroSinceMs!: number;
+  private bossIntroLayer!: Phaser.GameObjects.Container;
+  private bossIntroOverlay!: Phaser.GameObjects.Rectangle;
+  private bossIntroStripes!: [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Rectangle];
+  private bossIntroTitle!: Phaser.GameObjects.Text;
+  private bossIntroName!: Phaser.GameObjects.Text;
   private sparkEmitters!: Map<number, Phaser.GameObjects.Particles.ParticleEmitter>;
   private nextGhostAtMs!: number;
   private starfield!: Phaser.GameObjects.TileSprite;
@@ -145,7 +155,7 @@ export class GameScene extends Phaser.Scene {
   };
 
   private useUltimate = (): void => {
-    if (!this.run || this.run.isOver || !canUseUlt(this.run.ultGauge)) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || !canUseUlt(this.run.ultGauge)) return;
     const now = this.run.elapsedMs;
     this.run.ultGauge = 0;
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
@@ -167,7 +177,7 @@ export class GameScene extends Phaser.Scene {
   };
 
   private useDash = (): void => {
-    if (!this.run || this.run.isOver) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
     const now = this.run.elapsedMs;
     const a = this.readAxes();
     const next = tryStartDash(this.run.dash, a.x, a.y, now);
@@ -262,6 +272,25 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.powerups, this.onPlayerGetPowerup, undefined, this);
     this.physics.add.overlap(this.player, this.coins, this.onPlayerGetCoin, undefined, this);
 
+    this.bossIntroMs = BOSS_INTRO.durationMs;
+    this.bossIntroLeftMs = 0;
+    this.bossIntroSinceMs = 0;
+    this.bossIntroOverlay = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 1).setOrigin(0, 0);
+    this.bossIntroStripes = [
+      this.add.rectangle(0, 300, GAME_WIDTH, 6, 0xff1744).setOrigin(0, 0.5),
+      this.add.rectangle(0, 420, GAME_WIDTH, 6, 0xff1744).setOrigin(0, 0.5),
+    ];
+    this.bossIntroTitle = this.add
+      .text(GAME_WIDTH / 2, 340, 'WARNING', { fontFamily: FONT_FAMILY, fontSize: '44px', color: '#ff5252', fontStyle: 'bold' })
+      .setOrigin(0.5);
+    this.bossIntroName = this.add
+      .text(GAME_WIDTH / 2, 392, '', { fontFamily: FONT_FAMILY, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0.5);
+    this.bossIntroLayer = this.add
+      .container(0, 0, [this.bossIntroOverlay, ...this.bossIntroStripes, this.bossIntroTitle, this.bossIntroName])
+      .setDepth(BOSS_INTRO.depth)
+      .setVisible(false);
+
     this.hud = new Hud(this);
     this.bossBar = new BossBar(this);
     this.hud.update(this.run);
@@ -283,6 +312,10 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (this.run.isOver) return;
+    if (this.bossIntroLeftMs > 0) {
+      this.updateBossIntro(Math.min(delta, MAX_FRAME_DELTA_MS));
+      return; // world frozen: no game time, spawns, firing or input-driven movement
+    }
 
     const dt = Math.min(delta, MAX_FRAME_DELTA_MS);
     this.run.elapsedMs += dt;
@@ -529,7 +562,39 @@ export class GameScene extends Phaser.Scene {
     }
     this.bossBar.show(BOSS_NAMES[kind]);
     this.hud.setTopOffset(BOSS_BAR.hudOffset);
-    this.hud.flash('WARNING! BOSS');
+    this.startBossIntro(BOSS_NAMES[kind]);
+  }
+
+  /** Freeze the world briefly with a WARNING banner; update() resumes it when the time is up. */
+  private startBossIntro(name: string): void {
+    if (this.bossIntroMs <= 0) return; // disabled (e2e)
+    this.bossIntroLeftMs = this.bossIntroMs;
+    this.bossIntroSinceMs = 0;
+    this.bossIntroName.setText(`BOSS · ${name}`);
+    this.bossIntroLayer.setVisible(true);
+    this.physics.pause();
+    this.cameras.main.flash(120, 255, 40, 40);
+    this.updateBossIntro(0);
+  }
+
+  private updateBossIntro(dt: number): void {
+    this.bossIntroSinceMs += dt;
+    this.bossIntroLeftMs -= dt;
+    const f = bossIntroFrame(this.bossIntroSinceMs, this.bossIntroMs);
+    if (!f || this.bossIntroLeftMs <= 0) {
+      this.bossIntroLeftMs = 0;
+      this.bossIntroLayer.setVisible(false);
+      this.physics.resume();
+      this.cameras.main.shake(250, 0.006);
+      return;
+    }
+    this.bossIntroOverlay.setAlpha(f.overlayAlpha);
+    const [top, bottom] = this.bossIntroStripes;
+    // top stripe slides in from the left, bottom one from the right
+    top.setX(-GAME_WIDTH * (1 - f.stripe));
+    bottom.setX(GAME_WIDTH * (1 - f.stripe));
+    this.bossIntroTitle.setAlpha(f.textAlpha);
+    this.bossIntroName.setAlpha(f.textAlpha);
   }
 
   private onBulletHitBoss(bullet: Sprite): void {
@@ -771,6 +836,8 @@ export class GameScene extends Phaser.Scene {
     this.physics.pause();
     this.muzzleFlash.setVisible(false); // update() stops after game over: don't leave a frozen flash
     this.ultWave.clear().setVisible(false);
+    this.bossIntroLeftMs = 0;
+    this.bossIntroLayer.setVisible(false);
     this.player.setTint(0xff0000).setAlpha(1);
 
     const data: GameOverData = {

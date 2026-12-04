@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HIT_SPARK, muzzleFlashFrame, muzzleFlashWidthPx, ultWaveRings } from '../../src/logic/effects';
+import { HIT_SPARK, muzzleFlashFrame, muzzleFlashWidthPx, ultWaveRings, bossIntroFrame } from '../../src/logic/effects';
 
 describe('muzzleFlashWidthPx', () => {
   it('covers every line', () => {
@@ -68,5 +68,28 @@ describe('ultWaveRings', () => {
     expect(first.lineWidth).toBeCloseTo(9);
     expect(first.alpha).toBeCloseTo(0.45);
     for (let t = 0; t < 1140; t += 37) for (const r of ultWaveRings(t)) expect(r.radius).toBeLessThanOrEqual(950);
+  });
+});
+
+describe('bossIntroFrame', () => {
+  it('is null outside the intro', () => {
+    expect(bossIntroFrame(-1)).toBeNull();
+    expect(bossIntroFrame(900)).toBeNull();
+    expect(bossIntroFrame(Number.NaN)).toBeNull();
+    expect(bossIntroFrame(100, 0)).toBeNull();
+  });
+
+  it('fades in, slides the stripes and blinks the text', () => {
+    expect(bossIntroFrame(0)).toEqual({ overlayAlpha: 0, stripe: 0, textAlpha: 0 });
+    const f200 = bossIntroFrame(200)!;
+    expect(f200.stripe).toBe(1);
+    expect(f200.overlayAlpha).toBeCloseTo(0.45);
+    expect(f200.textAlpha).toBeCloseTo(0.25);
+    expect(bossIntroFrame(300)!.textAlpha).toBeCloseTo(1);
+    expect(bossIntroFrame(700)!.textAlpha).toBeCloseTo(1);
+  });
+
+  it('fades out at the end', () => {
+    expect(bossIntroFrame(825)!.overlayAlpha).toBeCloseTo(0.225);
   });
 });

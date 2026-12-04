@@ -1,5 +1,5 @@
 // Crescent look (Lv9-21 texture keys + glow-padded texture with a 14x11 hitbox); T02 muzzle flash, T03 hit sparks append below.
-import { open, OUT } from './lib.mjs';
+import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 await t.start();
 const isolate = () => t.game((s) => {
@@ -78,4 +78,19 @@ await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
 await t.sleep(300);
 const faded = await t.game((s) => [...s.sparkEmitters.values()].reduce((a, e) => a + e.getAliveParticleCount(), 0));
 t.check('sparks fade within 0.3s', faded === 0, faded);
+// boss intro: short freeze with a WARNING banner, then the fight resumes
+await isolate();
+await t.game((s) => { s.bossIntroMs = 900; s.run.nextFireAtMs = 1e12; return 1; });
+await setTime(t, 74900, 74800);
+await t.sleep(150);
+const i0 = await t.game((s) => ({ left: s.bossIntroLeftMs, paused: s.physics.world.isPaused, shown: s.bossIntroLayer.visible, name: s.bossIntroName.text, ms: s.run.elapsedMs, boss: !!s.boss }));
+await t.page.screenshot({ path: `${OUT}/effects-boss-intro.png` });
+await t.sleep(200);
+const i1 = await t.game((s) => s.run.elapsedMs);
+t.check('boss intro freezes time with a WARNING banner', i0.boss && i0.left > 0 && i0.paused && i0.shown && i0.name.startsWith('BOSS · ') && i1 === i0.ms, { ...i0, i1 });
+await t.sleep(900);
+const i2 = await t.game((s) => ({ left: s.bossIntroLeftMs, paused: s.physics.world.isPaused, shown: s.bossIntroLayer.visible, ms: s.run.elapsedMs }));
+await t.sleep(200);
+const i3 = await t.game((s) => s.run.elapsedMs);
+t.check('boss intro ends and the game resumes', i2.left === 0 && !i2.paused && !i2.shown && i3 > i2.ms, { ...i2, i3 });
 await t.finish();
