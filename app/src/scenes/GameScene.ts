@@ -634,6 +634,10 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(400, 0.01);
     this.bossColliders.forEach((c) => c.destroy());
     this.bossColliders = [];
+    // fortress drones leave with their boss (no kill credit, no coins)
+    for (const e of this.enemies.getChildren() as Sprite[]) {
+      if (e.active && getEnemyState(e).kind === 'drone') e.disableBody(true, true);
+    }
     this.boss.destroy();
     this.boss = null;
     this.bossBar.hide();
@@ -652,6 +656,9 @@ export class GameScene extends Phaser.Scene {
     } else if (spec.size === 'missile') {
       bullet.setTexture(TextureKeys.EnemyMissile).setRotation(spec.angleRad - Math.PI / 2);
       body.setCircle(5, 0, 4);
+    } else if (spec.size === 'drone') {
+      bullet.setTexture(TextureKeys.EnemyBulletDrone).setRotation(0);
+      body.setCircle(5, 1, 1);
     } else {
       bullet.setTexture(TextureKeys.EnemyBullet).setRotation(0);
       body.setCircle(4, 1, 1);

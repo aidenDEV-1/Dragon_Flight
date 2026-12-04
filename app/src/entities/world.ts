@@ -12,7 +12,7 @@ export interface EnemyBulletSpec {
   y: number;
   angleRad: number;
   speed: number;
-  size: 'small' | 'large' | 'missile';
+  size: 'small' | 'large' | 'missile' | 'drone';
   homing?: { durationMs: number; turnRadPerSec: number };
 }
 
@@ -37,6 +37,12 @@ export interface World {
   difficulty(): DifficultyParams;
   fireEnemyBullet(spec: EnemyBulletSpec): Sprite | null;
   readonly hazards: HazardLayer;
+}
+
+export interface DroneState {
+  slot: number;
+  /** the fortress sprite; inactive after the boss is destroyed */
+  anchor: { readonly x: number; readonly y: number; readonly active: boolean };
 }
 
 export interface SniperState {
@@ -64,6 +70,7 @@ export interface EnemyState {
   speed: number;
   shield: DefenderShield | null;
   sniper: SniperState | null;
+  drone: DroneState | null;
 }
 
 export function getEnemyState(enemy: Sprite): EnemyState {

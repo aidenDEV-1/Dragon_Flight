@@ -13,6 +13,8 @@ export const TextureKeys = {
   EnemyCharger: 'enemy-charger',
   EnemyDefender: 'enemy-defender',
   EnemySniper: 'enemy-sniper',
+  EnemyDrone: 'enemy-drone',
+  EnemyBulletDrone: 'bullet-enemy-drone',
   EnemyDefenderBroken: 'enemy-defender-broken',
   PlayerBullet: 'bullet-player',
   PlayerBolt5: 'bullet-player-5',

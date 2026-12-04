@@ -11,6 +11,7 @@ describe('coinsForKill', () => {
     expect(coinsForKill('charger', 0.99)).toBe(2);
     expect(coinsForKill('defender', 0.99)).toBe(2);
     expect(coinsForKill('sniper', 0)).toBe(0);
+    expect(coinsForKill('drone', 0.99)).toBe(1);
   });
 });
 

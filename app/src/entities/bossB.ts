@@ -4,6 +4,8 @@ import type { Segment } from '../logic/geometry';
 import type { Boss } from './boss';
 import { spawnShip } from './enemies';
 import { spawnMines } from './mines';
+import { spawnDrones } from './drones';
+import { DRONE } from '../logic/drones';
 import { angleTo, World } from './world';
 
 const BOSS_B = {
@@ -19,7 +21,6 @@ const BOSS_B = {
   missileSpeed: 150,
   missileHomingMs: 3000,
   missileTurnRadPerSec: 1.5,
-  summonSniperMs: 6000,
 } as const;
 
 /** Fortress: telegraphed area attacks (lasers, mine volleys, cross sweeps, homing missiles). */
@@ -33,6 +34,15 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
   if (s.x <= BOSS_B.driftMinX) boss.patrolDir = 1;
   else if (s.x >= BOSS_B.driftMaxX) boss.patrolDir = -1;
   s.setVelocity(boss.patrolDir * BOSS_B.driftSpeed, 0);
+
+  // sniper drones: 2 at the start, then +1 every 8s while the fortress lives (max 6, exact 8s — not cycle-scaled)
+  if (boss.nextDroneAtMs === null) {
+    spawnDrones(world, boss, DRONE.initialCount);
+    boss.nextDroneAtMs = now + DRONE.spawnIntervalMs;
+  } else if (now >= boss.nextDroneAtMs) {
+    spawnDrones(world, boss, 1);
+    boss.nextDroneAtMs = now + DRONE.spawnIntervalMs;
+  }
 
   // telegraph then beam; both are cancelled if the boss dies before the beam fires
   const alive = () => boss.alive;
@@ -70,7 +80,5 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
         homing: { durationMs: BOSS_B.missileHomingMs, turnRadPerSec: BOSS_B.missileTurnRadPerSec },
       });
     }
-    // snipers use their own entry positions
-    if (boss.due('summon', BOSS_B.summonSniperMs, now)) spawnShip(world, 'sniper');
   }
 }

@@ -22,6 +22,8 @@ export class Boss {
   /** remaining aimed shots in the current burst (gunship final) */
   burstLeft = 0;
   patrolDir: 1 | -1 = 1;
+  /** fortress drones: next spawn time (null until the first wave) */
+  nextDroneAtMs: number | null = null;
   /** false after destroy(): pending telegraphs/beams check this */
   alive = true;
 

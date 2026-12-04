@@ -1,14 +1,15 @@
 // Pure rules: must not import phaser.
 import type { EnemyKind } from './difficulty';
 
-/** Kinds that are physics sprites (mines are hazard zones, not ships). */
-export type ShipKind = Exclude<EnemyKind, 'mine'>;
+/** Kinds that are physics sprites (mines are hazard zones, not ships). 'drone' is boss-summoned only (never in the random spawn table). */
+export type ShipKind = Exclude<EnemyKind, 'mine'> | 'drone';
 
 export const ENEMY_STATS: Record<ShipKind, { hpMul: number; speedMul: number }> = {
   normal: { hpMul: 1, speedMul: 1 },
   charger: { hpMul: 0.6, speedMul: 1.3 },
   sniper: { hpMul: 1.5, speedMul: 0 },
   defender: { hpMul: 3, speedMul: 0.45 },
+  drone: { hpMul: 2, speedMul: 0 },
 };
 
 export function enemyHp(kind: ShipKind, baseHp: number): number {

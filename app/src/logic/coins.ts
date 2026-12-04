@@ -27,6 +27,8 @@ export function coinsForKill(kind: ShipKind, random: number): number {
       return COIN.eliteCount;
     case 'sniper':
       return 0;
+    case 'drone':
+      return 1;
   }
 }
 

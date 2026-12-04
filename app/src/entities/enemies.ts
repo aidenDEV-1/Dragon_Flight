@@ -3,6 +3,7 @@ import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
 import { CHARGER, createDefenderShield, type ShipKind, defenderHit, DEFENDER, enemyHp, ENEMY_STATS, steerHeading } from '../logic/enemyStats';
 import { initSniper, updateSniper } from './sniper';
+import { updateDrone } from './drones';
 import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
 
 /** Every ship kind (mines are hazard zones, see entities/mines.ts). */
@@ -15,6 +16,7 @@ const TEXTURES: Record<SpawnableShip, string> = {
   charger: TextureKeys.EnemyCharger,
   defender: TextureKeys.EnemyDefender,
   sniper: TextureKeys.EnemySniper,
+  drone: TextureKeys.EnemyDrone,
 };
 
 function defaultPosition(kind: SpawnableShip): { x: number; y: number } {
@@ -27,6 +29,8 @@ function defaultPosition(kind: SpawnableShip): { x: number; y: number } {
       return { x: Phaser.Math.Between(50, GAME_WIDTH - 50), y: -40 };
     case 'sniper':
       return { x: Phaser.Math.Between(60, GAME_WIDTH - 60), y: -20 }; // initSniper repositions
+    case 'drone':
+      return { x: GAME_WIDTH / 2, y: 100 }; // always spawned with an explicit position
   }
 }
 
@@ -52,6 +56,7 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     speed: 0,
     shield: null,
     sniper: null,
+    drone: null,
   };
 
   if (kind === 'normal') {
@@ -64,6 +69,8 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     enemy.setRotation(state.heading - Math.PI / 2);
   } else if (kind === 'sniper') {
     initSniper(world, enemy, state);
+  } else if (kind === 'drone') {
+    enemy.setVelocity(0, 0); // follows its fortress slot in updateDrone
   } else {
     enemy.setVelocity(0, d.enemySpeed * ENEMY_STATS.defender.speedMul);
     state.shield = createDefenderShield(d.pressure);
@@ -111,6 +118,9 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
       break;
     case 'sniper':
       updateSniper(world, enemy);
+      break;
+    case 'drone':
+      updateDrone(world, enemy, dtMs);
       break;
     default:
       break;

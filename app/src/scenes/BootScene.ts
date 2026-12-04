@@ -135,6 +135,41 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    // fortress drone: small magenta hexagon, barrel points down (rotate by aim - π/2)
+    key: TextureKeys.EnemyDrone,
+    width: 18,
+    height: 18,
+    draw: (g) => {
+      const hex = (r: number) =>
+        Array.from({ length: 6 }, (_, i) => {
+          const a = -Math.PI / 2 + (i * Math.PI) / 3;
+          return { x: 9 + Math.cos(a) * r, y: 8 + Math.sin(a) * r };
+        });
+      g.fillStyle(0x4a148c);
+      g.fillPoints(hex(7.5), true);
+      g.fillStyle(0xe040fb);
+      g.fillPoints(hex(5), true);
+      g.fillStyle(0xf3e5f5);
+      g.fillRect(7.5, 10, 3, 8);
+      g.fillStyle(0xffffff);
+      g.fillCircle(9, 8, 2);
+    },
+  },
+  {
+    // drone shot: slightly larger magenta orb so players know a drone fired it
+    key: TextureKeys.EnemyBulletDrone,
+    width: 12,
+    height: 12,
+    draw: (g) => {
+      g.fillStyle(0xe040fb, 0.35);
+      g.fillCircle(6, 6, 6);
+      g.fillStyle(0xe040fb);
+      g.fillCircle(6, 6, 4.5);
+      g.fillStyle(0xffffff);
+      g.fillCircle(6, 6, 2);
+    },
+  },
+  {
     key: TextureKeys.EnemyDefender,
     width: 40,
     height: 34,
