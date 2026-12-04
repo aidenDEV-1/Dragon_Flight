@@ -19,8 +19,8 @@ export interface WeaponSpec {
   damage: number;
   /** crescent bullets pass through enemies, hitting each target once */
   pierce: boolean;
-  /** pet homing missiles per volley (0 below Lv17) */
-  petMissiles: number;
+  /** first pet's shots per volley (0 below Lv17) */
+  petShots: number;
   /** bullet speed px/s (PLAYER_BULLET_SPEED unless the beam evolution) */
   speed: number;
   /** second pet's shots per volley (pet evolution only, 0 otherwise) */
@@ -70,7 +70,7 @@ const CRESCENT_BY_LEVEL: Record<number, { look: BulletLook; damage: number }> = 
 
 function buildSpec(lv: number): WeaponSpec {
   const intervalMs = Math.round(250 - ((lv - 1) * 110) / 20);
-  const base = { intervalMs, petMissiles: 0, speed: PLAYER_BULLET_SPEED, pet2Shots: 0 };
+  const base = { intervalMs, petShots: 0, speed: PLAYER_BULLET_SPEED, pet2Shots: 0 };
   if (lv <= 5) return { ...base, shots: lines(lv), look: 'bolt4', damage: 1, pierce: false };
   if (lv <= 8) return { ...base, shots: lines(5), ...BOLT_BY_LEVEL[lv], pierce: false };
   if (lv <= 13) {
@@ -84,7 +84,7 @@ function buildSpec(lv: number): WeaponSpec {
     look: 'crescentInferno',
     damage: round1(4.5 + (lv - 16) * 0.2),
     pierce: true,
-    petMissiles: lv - (PET_START_LEVEL - 1),
+    petShots: lv - (PET_START_LEVEL - 1),
     speed: PLAYER_BULLET_SPEED,
     pet2Shots: 0,
   };

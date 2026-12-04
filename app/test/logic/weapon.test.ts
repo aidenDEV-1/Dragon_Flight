@@ -66,9 +66,9 @@ describe('getWeaponSpec', () => {
   });
 
   it('adds pet missiles from Lv17', () => {
-    expect(getWeaponSpec(16).petMissiles).toBe(0);
-    expect(getWeaponSpec(17).petMissiles).toBe(1);
-    expect(getWeaponSpec(21).petMissiles).toBe(5);
+    expect(getWeaponSpec(16).petShots).toBe(0);
+    expect(getWeaponSpec(17).petShots).toBe(1);
+    expect(getWeaponSpec(21).petShots).toBe(5);
   });
 
   it('shortens the interval from 250ms to 140ms', () => {

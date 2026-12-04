@@ -119,37 +119,13 @@ function burstPoints(cx: number, cy: number, outer: number, inner: number, n: nu
 const TEXTURES: TextureSpec[] = [
   {
     key: TextureKeys.Player,
-    width: 64,
-    height: 64,
+    width: 32,
+    height: 32,
     draw: (g) => {
-      // Original night-dragon silhouette: broad wings, horned head, and a tapered tail.
-      g.fillStyle(0x111827, 1);
-      g.fillPoints([{ x: 30, y: 28 }, { x: 5, y: 15 }, { x: 0, y: 21 }, { x: 18, y: 36 }, { x: 25, y: 45 }, { x: 32, y: 52 }, { x: 39, y: 45 }, { x: 46, y: 36 }, { x: 64, y: 21 }, { x: 59, y: 15 }, { x: 34, y: 28 }], true);
-      g.fillStyle(0x1f2937, 1);
-      g.fillTriangle(32, 8, 20, 30, 44, 30);
-      g.fillTriangle(32, 24, 26, 56, 38, 56);
-      g.fillStyle(0x374151, 1);
-      g.fillTriangle(32, 42, 28, 63, 36, 63);
-      // wing membrane ribs
-      g.lineStyle(2, 0x4b5563, 0.9);
-      g.lineBetween(28, 30, 7, 19);
-      g.lineBetween(27, 34, 14, 34);
-      g.lineBetween(36, 30, 57, 19);
-      g.lineBetween(37, 34, 50, 34);
-      // horns, eyes, and a small violet breath core
-      g.fillStyle(0x9ca3af, 1);
-      g.fillTriangle(24, 17, 26, 5, 30, 18);
-      g.fillTriangle(40, 17, 38, 5, 34, 18);
-      g.fillStyle(0xd9f99d, 1);
-      g.fillEllipse(27, 22, 7, 10);
-      g.fillEllipse(37, 22, 7, 10);
-      g.fillStyle(0x111827, 1);
-      g.fillRect(26, 20, 2, 7);
-      g.fillRect(36, 20, 2, 7);
-      g.fillStyle(0xd946ef, 0.8);
-      g.fillCircle(32, 30, 4);
-      g.lineStyle(1, 0xffffff, 0.45);
-      g.strokeCircle(32, 30, 5);
+      g.fillStyle(COLORS.player);
+      g.fillTriangle(16, 0, 32, 32, 0, 32);
+      g.fillStyle(0xffffff);
+      g.fillRect(14, 12, 4, 10);
     },
   },
   {
@@ -267,24 +243,11 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.PlayerBullet,
-    width: 28,
-    height: 42,
+    width: 4,
+    height: 14,
     draw: (g) => {
-      // Dragon breath orb: the tail trails behind the upward-moving projectile.
-      g.lineStyle(5, COLORS.dragonAttackGlow, 0.22);
-      g.lineBetween(7, 39, 12, 17);
-      g.lineBetween(14, 41, 14, 16);
-      g.lineStyle(2, 0xd8b4fe, 0.72);
-      g.lineBetween(8, 38, 13, 17);
-      g.lineBetween(19, 38, 15, 17);
-      g.fillStyle(COLORS.dragonAttackGlow, 0.45);
-      g.fillCircle(14, 16, 12);
-      g.fillStyle(COLORS.dragonAttack, 1);
-      g.fillCircle(14, 16, 8);
-      g.fillStyle(0xf5d0fe, 0.9);
-      g.fillCircle(11, 13, 3);
-      g.fillStyle(0xffffff, 0.95);
-      g.fillCircle(10, 12, 1.5);
+      g.fillStyle(COLORS.playerBullet);
+      g.fillRect(0, 0, 4, 14);
     },
   },
   boltTexture(TextureKeys.PlayerBolt5, 5),
@@ -326,15 +289,15 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
-    // nose points up; rotate by (heading + π/2)
-    key: TextureKeys.PetMissile,
+    // pet shot: slim cyan bolt pointing up; rotate by (angle + π/2)
+    key: TextureKeys.PetShot,
     width: 6,
-    height: 12,
+    height: 14,
     draw: (g) => {
-      g.fillStyle(COLORS.pet);
-      g.fillTriangle(3, 0, 6, 8, 0, 8);
-      g.fillStyle(0xffffff);
-      g.fillRect(2, 8, 2, 4);
+      g.fillStyle(COLORS.pet, 1);
+      g.fillRect(1, 0, 4, 14);
+      g.fillStyle(0xffffff, 0.9);
+      g.fillRect(2.5, 1, 1, 12);
     },
   },
   {

@@ -7,8 +7,6 @@ export const COLORS = {
   background: 0x0b1020,
   player: 0x4dd0e1,
   playerBullet: 0xfff176,
-  dragonAttack: 0xd946ef,
-  dragonAttackGlow: 0x8b5cf6,
   pet: 0x80deea,
   beam: 0x40c4ff,
   coin: 0xffca28,

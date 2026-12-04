@@ -7,7 +7,7 @@ for (const lv of [1, 6, 9, 14, 21]) {
   await t.game((s, lv) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return 1; }, lv);
   await t.sleep(60);
   const st = await t.game((s) => {
-    const bs = s.playerBullets.getChildren().filter((b) => b.active && !b.getData('homing'));
+    const bs = s.playerBullets.getChildren().filter((b) => b.active && !b.getData('pet'));
     return { n: bs.length, straight: bs.every((b) => b.body.velocity.x === 0), keys: [...new Set(bs.map((b) => b.texture.key))] };
   });
   const expected = { 1: 1, 6: 5, 9: 3, 14: 5, 21: 5 }[lv];
@@ -19,13 +19,35 @@ for (const lv of [1, 6, 9, 14, 21]) {
 await t.game((s) => { s.run.powerLevel = 21; return 1; });
 // pet (Lv17+): visible, fires homing missiles; hidden again below Lv17
 await t.sleep(1200);
-const pet = await t.game((s) => ({ visible: s.pet.visible, dx: Math.round(s.pet.x - s.player.x), missiles: s.playerBullets.getChildren().filter((b) => b.active && b.getData('homing')).length }));
+const pet = await t.game((s) => ({ visible: s.pet.visible, dx: Math.round(s.pet.x - s.player.x), shots: s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).length, homing: s.playerBullets.getChildren().some((b) => b.active && b.getData('pet') && b.getData('homing')) }));
 await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet.png` });
 await t.game((s) => { s.run.powerLevel = 16; return 1; });
 await t.sleep(80);
 const petHidden = await t.game((s) => !s.pet.visible);
 await t.game((s) => { s.run.powerLevel = 24; return 1; }); // max level: P gives rapid fire
-t.check('pet at Lv21 fires homing missiles, hidden at Lv16', pet.visible && Math.abs(pet.dx + 24) < 8 && pet.missiles >= 5 && petHidden, { ...pet, petHidden });
+t.check('pet at Lv21 fires aimed straight shots, hidden at Lv16', pet.visible && Math.abs(pet.dx + 24) < 8 && pet.shots >= 5 && pet.homing === false && petHidden, { ...pet, petHidden });
+// pets aim at the nearest enemy: one enemy on the far left → pet shots fly left
+await t.page.evaluate(async () => {
+  const s = window.__SKY_GAME__.scene.getScene('Game');
+  s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
+  s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true));
+  s.run.spawnAccumulatorMs = -1e12;
+  const mod = await import('/src/entities/enemies.ts');
+  const e = mod.spawnShip(s.world, 'defender', { x: 40, y: 300 });
+  e.setVelocity(0, 0);
+  s.nextPetVolleyAtMs = 0;
+  return 1;
+});
+await t.sleep(150);
+const petVx = await t.game((s) => s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).map((b) => Math.round(b.body.velocity.x)));
+t.check('pet shots aim at the nearest enemy (left)', petVx.length >= 5 && petVx.every((vx) => vx < 0), petVx);
+// pet evolution: a second pet on the right with 3 shots at Lv22
+await t.game((s) => { s.run.evolution = 'pet'; s.run.powerLevel = 22; return 1; });
+await t.sleep(1200);
+const pet2 = await t.game((s) => ({ visible: s.pet2.visible, dx: Math.round(s.pet2.x - s.player.x) }));
+await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet2.png` });
+t.check('pet evolution adds a second pet on the right', pet2.visible && Math.abs(pet2.dx - 24) < 8, pet2);
+await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); s.run.powerLevel = 24; s.run.spawnAccumulatorMs = 0; return 1; }); // back to max for the pickup checks
 // item icons: 28px boxes for every kind, upright (no spin)
 const icons = await t.game((s) => {
   const out = {};

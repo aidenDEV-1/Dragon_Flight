@@ -17,7 +17,7 @@ for (const [lv, key] of [[9, 'bullet-crescent'], [10, 'bullet-crescent-amber'], 
   await fireAt(lv);
   await t.sleep(40);
   const st = await t.game((s) => {
-    const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('homing'));
+    const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('pet'));
     return { key: b.texture.key, w: b.width, h: b.height, bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y };
   });
   t.check(`Lv${lv} crescent texture + 14x11 hitbox`, st.key === key && st.w === 24 && st.h === 21 && st.bw === 14 && st.bh === 11 && st.ox === 5 && st.oy === 5, st);
@@ -26,7 +26,7 @@ for (const [lv, key] of [[9, 'bullet-crescent'], [10, 'bullet-crescent-amber'], 
 // a bolt fired after a crescent must not keep the crescent's offset (pooled sprite)
 await fireAt(5);
 await t.sleep(40);
-const bolt = await t.game((s) => { const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('homing')); return { bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y }; });
+const bolt = await t.game((s) => { const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('pet')); return { bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y }; });
 t.check('bolt hitbox reset after crescents', bolt.bw === 4 && bolt.bh === 14 && bolt.ox === 0 && bolt.oy === 0, bolt);
 // muzzle flash: none for bolts, Lv9 one-line width, Lv13 five-line width, fades within 75ms
 const flashAfterFire = async (lv) => {

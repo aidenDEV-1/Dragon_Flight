@@ -30,7 +30,7 @@ export const TextureKeys = {
   CrescentBlaze: 'bullet-crescent-blaze',
   CrescentInferno: 'bullet-crescent-inferno',
   Pet: 'pet',
-  PetMissile: 'bullet-pet-missile',
+  PetShot: 'bullet-pet-shot',
   Coin: 'coin',
   MuzzleFlash: 'fx-muzzle-flash',
   Spark: 'fx-spark',

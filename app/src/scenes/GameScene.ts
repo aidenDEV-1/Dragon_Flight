@@ -32,7 +32,7 @@ import { EVOLUTION_CARDS } from '../logic/evolution';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
-import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
+import { PET, petAimAngles, petFollow, pickPetTarget } from '../logic/pet';
 import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame } from '../logic/effects';
 import {
   pickUltSource,
@@ -95,7 +95,7 @@ interface ShotData {
 }
 
 /** one particle emitter per spark color (bolts, pet missiles, each crescent level) */
-const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.dragonAttack, COLORS.pet, COLORS.beam, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
+const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.pet, COLORS.beam, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
 
 export class GameScene extends Phaser.Scene {
   // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
@@ -120,6 +120,9 @@ export class GameScene extends Phaser.Scene {
   /** plain image without a body: the pet cannot be hit */
   private pet!: Phaser.GameObjects.Image;
   private nextPetVolleyAtMs!: number;
+  /** second pet (pet evolution, Lv22+) on the right */
+  private pet2!: Phaser.GameObjects.Image;
+  private nextPet2VolleyAtMs!: number;
   /** P level caps on (e2e turns them off in lib.start for deterministic pickups) */
   private powerCapOn!: boolean;
   /** true while the Lv22 evolution cards are shown (world frozen like the boss intro) */
@@ -231,6 +234,8 @@ export class GameScene extends Phaser.Scene {
     (this.player.body as Phaser.Physics.Arcade.Body).setSize(PLAYER_HITBOX, PLAYER_HITBOX, true);
     this.pet = this.add.image(this.player.x + PET.offsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setVisible(false);
     this.nextPetVolleyAtMs = 0;
+    this.pet2 = this.add.image(this.player.x + PET.pet2OffsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setVisible(false);
+    this.nextPet2VolleyAtMs = 0;
     this.muzzleFlash = this.add.image(0, 0, TextureKeys.MuzzleFlash).setBlendMode(Phaser.BlendModes.ADD).setDepth(11).setVisible(false);
     this.muzzleFlashAtMs = -Infinity;
     this.ultWave = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setDepth(ULT_WAVE.depth).setVisible(false);
@@ -399,7 +404,6 @@ export class GameScene extends Phaser.Scene {
       if (this.boss) this.bossBar.update(this.boss.health, dt);
     }
     this.updateHomingBullets(dt);
-    this.updatePlayerHoming(dt);
     this.hazards.update(now, this.player, PLAYER_HITBOX / 2, () => this.damagePlayer());
 
     this.recycleOffscreen(this.playerBullets);
@@ -465,7 +469,7 @@ export class GameScene extends Phaser.Scene {
   private fireWeapon(): void {
     const spec = getWeaponSpec(this.run.powerLevel, this.run.evolution);
     const texture = BULLET_TEXTURES[spec.look];
-    const color = isCrescentLook(spec.look) ? CRESCENT_STYLES[spec.look].color : spec.look.startsWith('beam') ? COLORS.beam : spec.look === 'bolt4' ? COLORS.dragonAttack : COLORS.playerBullet;
+    const color = isCrescentLook(spec.look) ? CRESCENT_STYLES[spec.look].color : spec.look.startsWith('beam') ? COLORS.beam : COLORS.playerBullet;
     // before the loop: it returns early when the pool runs dry
     if (isCrescentLook(spec.look)) {
       this.muzzleFlashAtMs = this.run.elapsedMs;
@@ -485,12 +489,12 @@ export class GameScene extends Phaser.Scene {
         body.setSize(CRESCENT_GEOM.bodyWidth, CRESCENT_GEOM.bodyHeight, false);
         body.setOffset(CRESCENT_GEOM.pad, CRESCENT_GEOM.pad);
       } else {
-        // The breath orb is intentionally larger visually than its gameplay hitbox.
-        bullet.setBodySize(spec.look === 'bolt4' ? 14 : bullet.width, spec.look === 'bolt4' ? 20 : bullet.height, true);
+        bullet.setBodySize(bullet.width, bullet.height, true);
       }
       const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color };
       bullet.setData('shot', data);
-      bullet.setData('homing', null); // never inherit a pet missile's homing
+      bullet.setData('homing', null); // never inherit homing data from a pooled sprite
+      bullet.setData('pet', false);
       bullet.setVelocity(0, -spec.speed);
     }
   }
@@ -523,57 +527,50 @@ export class GameScene extends Phaser.Scene {
 
   private updatePet(dt: number): void {
     const spec = getWeaponSpec(this.run.powerLevel, this.run.evolution);
-    if (spec.petMissiles === 0) {
-      this.pet.setVisible(false);
-      return;
-    }
-    if (!this.pet.visible) {
-      // appear right at the slot instead of flying in from a stale position
-      this.pet.setPosition(this.player.x + PET.offsetX, this.player.y + PET.offsetY).setVisible(true);
-    }
-    const p = petFollow(this.pet, this.player, dt);
-    this.pet.setPosition(p.x, p.y);
     const now = this.run.elapsedMs;
-    if (now >= this.nextPetVolleyAtMs) {
-      this.firePetVolley(spec.petMissiles);
-      this.nextPetVolleyAtMs = now + PET.volleyIntervalMs;
-    }
+    this.nextPetVolleyAtMs = this.updateOnePet(this.pet, PET.offsetX, spec.petShots, this.nextPetVolleyAtMs, 0, dt, now);
+    this.nextPet2VolleyAtMs = this.updateOnePet(this.pet2, PET.pet2OffsetX, spec.pet2Shots, this.nextPet2VolleyAtMs, PET.pet2DelayMs, dt, now);
   }
 
-  private firePetVolley(n: number): void {
-    for (const angle of petVolleyAngles(n)) {
+  /** Shows/moves one pet and fires its aimed volley; returns its next volley time. */
+  private updateOnePet(pet: Phaser.GameObjects.Image, offsetX: number, shots: number, nextAt: number, delayMs: number, dt: number, now: number): number {
+    if (shots === 0) {
+      pet.setVisible(false);
+      return nextAt;
+    }
+    if (!pet.visible) {
+      // appear right at the slot instead of flying in from a stale position
+      pet.setPosition(this.player.x + offsetX, this.player.y + PET.offsetY).setVisible(true);
+      nextAt = Math.max(nextAt, now + delayMs);
+    }
+    const p = petFollow(pet, this.player, dt, offsetX);
+    pet.setPosition(p.x, p.y);
+    if (now < nextAt) return nextAt;
+    this.firePetVolley(pet, shots, now);
+    return now + PET.volleyIntervalMs;
+  }
+
+  /** Aimed straight shots at the nearest damageable enemy (else the boss, else straight up). */
+  private firePetVolley(pet: Phaser.GameObjects.Image, n: number, now: number): void {
+    const target = pickPetTarget(pet, this.petTargets(now));
+    const aim = target ? angleTo(pet, target) : -Math.PI / 2;
+    for (const angle of petAimAngles(n, aim)) {
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
-      bullet.enableBody(true, this.pet.x, this.pet.y - 6, true, true);
-      bullet.setTexture(TextureKeys.PetMissile).setRotation(angle + Math.PI / 2);
-      bullet.setBodySize(bullet.width, bullet.height, true);
-      const shot: ShotData = { damage: PET.missileDamage, pierce: false, hitIds: null, hitBoss: false, color: COLORS.pet };
-      const homing: HomingData = { untilMs: Infinity, turnRadPerSec: PET.missileTurnRadPerSec, heading: angle, speed: PET.missileSpeed };
+      bullet.enableBody(true, pet.x, pet.y - 6, true, true);
+      bullet.setTexture(TextureKeys.PetShot).setRotation(angle + Math.PI / 2);
+      // round hitbox: arcade bodies do not rotate (fireWeapon's setSize clears isCircle on reuse)
+      (bullet.body as Phaser.Physics.Arcade.Body).setCircle(3, 0, 4);
+      const shot: ShotData = { damage: PET.shotDamage, pierce: false, hitIds: null, hitBoss: false, color: COLORS.pet };
       bullet.setData('shot', shot);
-      bullet.setData('homing', homing);
-      bullet.setVelocity(Math.cos(angle) * PET.missileSpeed, Math.sin(angle) * PET.missileSpeed);
+      bullet.setData('homing', null);
+      bullet.setData('pet', true);
+      bullet.setVelocity(Math.cos(angle) * PET.shotSpeed, Math.sin(angle) * PET.shotSpeed);
     }
   }
 
-  /** Pet missiles steer to the nearest non-sniper enemy, else the boss, else fly straight. */
-  private updatePlayerHoming(dt: number): void {
-    const now = this.run.elapsedMs;
-    let targets: Array<{ x: number; y: number }> | null = null;
-    for (const bullet of this.playerBullets.getChildren() as Sprite[]) {
-      if (!bullet.active) continue;
-      const h = bullet.getData('homing') as HomingData | null;
-      if (!h) continue;
-      // built lazily once per frame, only when a missile is in flight
-      targets ??= this.homingTargets(now);
-      const target = pickHomingTarget(bullet, targets);
-      if (!target) continue;
-      h.heading = steerHeading(h.heading, angleTo(bullet, target), (h.turnRadPerSec * dt) / 1000);
-      bullet.setVelocity(Math.cos(h.heading) * h.speed, Math.sin(h.heading) * h.speed);
-      bullet.setRotation(h.heading + Math.PI / 2);
-    }
-  }
-
-  private homingTargets(now: number): Array<{ x: number; y: number }> {
+  /** Pet targets: damageable enemies on screen (laser snipers are immune), else the boss. */
+  private petTargets(now: number): Array<{ x: number; y: number }> {
     const enemies = (this.enemies.getChildren() as Sprite[]).filter((e) => e.active && e.y > 0 && !isInvulnerableKind(getEnemyState(e).kind));
     if (enemies.length) return enemies;
     return this.boss && !this.boss.isEntering(now) ? [this.boss.sprite] : [];

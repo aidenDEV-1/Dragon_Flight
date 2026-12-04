@@ -81,7 +81,7 @@ t.check('6 defeat: +5000 kills, bar hidden', d.boss === null && d.kills >= k0 + 
 // 8. weapon Lv21 + rapid fire
 await t.game((s) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = 21; s.run.nextFireAtMs = 0; return 1; });
 await t.sleep(40);
-const shots = await t.game((s) => s.playerBullets.getChildren().filter((b) => b.active && !b.getData('homing')).length);
+const shots = await t.game((s) => s.playerBullets.getChildren().filter((b) => b.active && !b.getData('pet')).length);
 await t.game((s) => { s.run.powerLevel = 24; const o = Math.random; Math.random = () => 0.1; s.dropPowerup(s.player.x, s.player.y - 20); Math.random = o; return 1; });
 await t.sleep(400);
 const rapid = await t.game((s) => s.run.rapidFireUntilMs - s.run.elapsedMs);
@@ -108,7 +108,7 @@ for (let i = 0; i < 30; i++) {
 }
 await t.page.screenshot({ path: `${OUT}/combat-stress.png` });
 const avg = fps.reduce((a, b) => a + b, 0) / fps.length;
-const stress = await t.game((s) => ({ boss: s.boss?.kind, pet: s.pet.visible, missiles: s.playerBullets.getChildren().filter((b) => b.active && b.getData('homing')).length }));
+const stress = await t.game((s) => ({ boss: s.boss?.kind, pet: s.pet.visible, missiles: s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).length }));
 t.check('10 FPS under Lv21 + pet + FINAL + dashes (avg ≥ 55, min ≥ 50)', avg >= 55 && Math.min(...fps) >= 50 && stress.pet, { avg: avg.toFixed(1), min: Math.min(...fps), ...stress });
 
 // 11. regression: pause freezes boss timers; restart clears everything
