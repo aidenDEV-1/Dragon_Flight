@@ -40,6 +40,22 @@ await t.sleep(300);
 await t.page.screenshot({ path: `${OUT}/items-icons.png` });
 await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); return 1; });
 t.check('item icons are upright 28px boxes', Object.values(icons).every((i) => i.w === 28 && i.h === 28 && i.bw === 28 && i.bh === 28 && i.spin === 0 && i.rot === 0), icons);
+// items follow the ship like coins once within 60px; far items keep falling straight
+await t.game((s) => {
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  const orig = Math.random; Math.random = () => 0.9; // heal
+  s.dropPowerup(s.player.x + 45, s.player.y - 30); // ~54px away: inside the magnet
+  s.dropPowerup(60, 100); // far away
+  Math.random = orig;
+  return 1;
+});
+await t.sleep(400);
+const mag = await t.game((s) => {
+  const left = s.powerups.getChildren().filter((p) => p.active);
+  return { n: left.length, rest: left.map((p) => ({ x: Math.round(p.x), vx: p.body.velocity.x, magnet: p.getData('magnet') })) };
+});
+t.check('near items are pulled in, far items keep falling', mag.n === 1 && mag.rest[0].x === 60 && mag.rest[0].vx === 0 && mag.rest[0].magnet === false, mag);
+await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); return 1; });
 // powerups: drop each kind on the player
 for (const [kind, check] of [['shield', (s) => s.run.health.shield === true], ['heal', (s) => s.run.health.hp === 3], ['power', (s) => s.run.rapidFireUntilMs > s.run.elapsedMs]]) {
   await t.game((s, kind) => { const orig = Math.random; Math.random = () => ({ power: 0.1, shield: 0.7, heal: 0.9 })[kind]; s.dropPowerup(s.player.x, s.player.y - 30); Math.random = orig; return 1; }, kind);

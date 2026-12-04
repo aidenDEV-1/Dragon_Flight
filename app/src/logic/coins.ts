@@ -29,6 +29,7 @@ export function coinsForKill(kind: ShipKind, random: number): number {
 }
 
 /** Velocity toward the player when inside the magnet radius (or `force`d), else null. */
+/** Shared by coins and powerups. */
 export function coinMagnetVelocity(
   coin: { x: number; y: number },
   player: { x: number; y: number },

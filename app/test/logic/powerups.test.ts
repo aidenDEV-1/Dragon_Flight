@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHealth } from '../../src/logic/playerHealth';
-import { applyPowerup, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../../src/logic/powerups';
+import { applyPowerup, nextBonusDelayMs, pickPowerupKind, POWERUP_WEIGHTS, PowerupKind, shouldDropPowerup } from '../../src/logic/powerups';
 
 const target = (powerLevel = 1, hp = 3) => ({
   powerLevel,
@@ -13,11 +13,15 @@ describe('drops', () => {
     [0, 'power'],
     [0.5999, 'power'],
     [0.6, 'shield'],
-    [0.8499, 'shield'],
-    [0.85, 'heal'],
+    [0.7499, 'shield'],
+    [0.75, 'heal'],
     [0.999, 'heal'],
   ])('pickPowerupKind(%d) = %s', (r, kind) => {
     expect(pickPowerupKind(r)).toBe(kind);
+  });
+
+  it('drops heal more often than shield', () => {
+    expect(POWERUP_WEIGHTS.heal).toBeGreaterThan(POWERUP_WEIGHTS.shield);
   });
 
   it('drops below 12%', () => {

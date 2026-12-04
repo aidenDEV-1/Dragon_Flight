@@ -319,7 +319,8 @@ export class GameScene extends Phaser.Scene {
     this.recycleOffscreen(this.playerBullets);
     this.recycleOffscreen(this.enemies);
     this.recycleOffscreen(this.enemyBullets);
-    this.updateCoins();
+    this.updateMagnet(this.coins);
+    this.updateMagnet(this.powerups);
     this.recycleOffscreen(this.powerups);
     this.recycleOffscreen(this.coins);
 
@@ -652,18 +653,18 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Coins within the magnet radius home in on the ship; once caught they keep following (e.g. after a dash). */
-  private updateCoins(): void {
-    for (const coin of this.coins.getChildren() as Sprite[]) {
-      if (!coin.active) continue;
-      const caught = coin.getData('magnet') === true;
-      const v = coinMagnetVelocity(coin, this.player, caught);
+  /** Pickups (coins, powerups) within the magnet radius home in on the ship; once caught they keep following (e.g. after a dash). */
+  private updateMagnet(group: Phaser.Physics.Arcade.Group): void {
+    for (const item of group.getChildren() as Sprite[]) {
+      if (!item.active) continue;
+      const caught = item.getData('magnet') === true;
+      const v = coinMagnetVelocity(item, this.player, caught);
       if (!v) continue;
       if (!caught) {
-        coin.setData('magnet', true);
-        (coin.body as Phaser.Physics.Arcade.Body).setGravityY(0);
+        item.setData('magnet', true);
+        (item.body as Phaser.Physics.Arcade.Body).setGravityY(0);
       }
-      coin.setVelocity(v.vx, v.vy);
+      item.setVelocity(v.vx, v.vy);
     }
   }
 
@@ -682,6 +683,7 @@ export class GameScene extends Phaser.Scene {
     // pooled sprites keep their previous texture/data: always reset both
     powerup.setTexture(POWERUP_TEXTURES[kind]);
     powerup.setData('kind', kind);
+    powerup.setData('magnet', false); // pooled: a previously caught item must not chase the ship from the top
     powerup.setVelocity(0, POWERUP_FALL_SPEED);
     powerup.setAngularVelocity(0).setRotation(0); // icons fall upright; pooled sprites may keep an old angle
   }

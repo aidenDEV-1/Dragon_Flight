@@ -5,7 +5,7 @@ import { MAX_POWER_LEVEL, nextPowerLevel } from './weapon';
 export type PowerupKind = 'power' | 'shield' | 'heal';
 
 export const POWERUP_DROP_CHANCE = 0.12;
-export const POWERUP_WEIGHTS = { power: 60, shield: 25, heal: 15 } as const;
+export const POWERUP_WEIGHTS = { power: 60, shield: 15, heal: 25 } as const;
 export const RAPID_FIRE_MS = 5000;
 
 /** Bonus powerups drop on a game-time timer, independent of kills. */
@@ -22,7 +22,7 @@ export function shouldDropPowerup(random: number): boolean {
   return random < POWERUP_DROP_CHANCE;
 }
 
-/** random ∈ [0, 1): [0,0.6) power, [0.6,0.85) shield, [0.85,1) heal */
+/** random ∈ [0, 1): [0,0.6) power, [0.6,0.75) shield, [0.75,1) heal */
 export function pickPowerupKind(random: number): PowerupKind {
   const total = POWERUP_WEIGHTS.power + POWERUP_WEIGHTS.shield + POWERUP_WEIGHTS.heal;
   const t = random * total;
