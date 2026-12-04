@@ -28,7 +28,7 @@ import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
 import { type BulletLook, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL } from '../logic/weapon';
-import { EVOLUTION_CARDS } from '../logic/evolution';
+import { EVOLUTION_CARDS, evolutionBanner, isUltFinal, ULT_FINAL_BOSS_RATIO, ultChargeMultiplier, ultClearsBullets } from '../logic/evolution';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
@@ -136,6 +136,8 @@ export class GameScene extends Phaser.Scene {
   private ultWaveAtMs!: number;
   private ultWaveX!: number;
   private ultWaveY!: number;
+  /** last ultimate was the Lv24 ult-evolution version (golden 5-ring wave) */
+  private ultWaveFinal!: boolean;
   /** boss intro length; e2e sets 0 in lib.start() to keep boss timings deterministic */
   private bossIntroMs!: number;
   /** > 0 while the intro freeze is running */
@@ -182,14 +184,22 @@ export class GameScene extends Phaser.Scene {
       if (enemy.x < -20 || enemy.x > GAME_WIDTH + 20 || enemy.y < -20 || enemy.y > GAME_HEIGHT + 20) continue;
       this.killEnemy(enemy, { chargeUlt: false });
     }
+    const evo = this.run.evolution;
+    const lv = this.run.powerLevel;
+    const final = isUltFinal(evo, lv);
+    if (ultClearsBullets(evo, lv)) {
+      for (const b of this.enemyBullets.getChildren() as Sprite[]) if (b.active) b.disableBody(true, true);
+    }
     if (this.boss && !this.boss.isEntering(now)) {
-      this.onBossDamaged(this.boss.hit(this.boss.health.maxHp * ULT_BOSS_DAMAGE_RATIO, now, true));
+      this.onBossDamaged(this.boss.hit(this.boss.health.maxHp * (final ? ULT_FINAL_BOSS_RATIO : ULT_BOSS_DAMAGE_RATIO), now, true));
     }
     this.run.health = { ...this.run.health, invincibleUntilMs: ultInvincibleUntil(this.run.health.invincibleUntilMs, now) };
     this.ultWaveAtMs = now;
     this.ultWaveX = this.player.x;
     this.ultWaveY = this.player.y;
-    this.cameras.main.flash(150, 255, 255, 255);
+    this.ultWaveFinal = final;
+    if (final) this.cameras.main.flash(250, 255, 215, 64);
+    else this.cameras.main.flash(150, 255, 255, 255);
     this.cameras.main.shake(200, 0.004);
     this.hud.flash('ULTIMATE!');
   };
@@ -242,6 +252,7 @@ export class GameScene extends Phaser.Scene {
     this.ultWaveAtMs = -Infinity;
     this.ultWaveX = 0;
     this.ultWaveY = 0;
+    this.ultWaveFinal = false;
     // display objects die on shutdown, so emitters are rebuilt on every create()
     this.sparkEmitters = new Map();
     for (const color of SPARK_COLORS) {
@@ -373,7 +384,7 @@ export class GameScene extends Phaser.Scene {
     const diff = this.diff;
 
     this.starfield.tilePositionY -= (STARFIELD_SPEED * dt) / 1000;
-    this.run.ultGauge = chargeByTime(this.run.ultGauge, dt);
+    this.run.ultGauge = chargeByTime(this.run.ultGauge, dt * ultChargeMultiplier(this.run.evolution, this.run.powerLevel));
 
     this.updateMovement();
 
@@ -500,7 +511,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawUltWave(): void {
-    const rings = ultWaveRings(this.run.elapsedMs - this.ultWaveAtMs);
+    const rings = ultWaveRings(this.run.elapsedMs - this.ultWaveAtMs, this.ultWaveFinal);
     if (rings.length === 0) {
       if (this.ultWave.visible) this.ultWave.clear().setVisible(false);
       return;
@@ -646,7 +657,7 @@ export class GameScene extends Phaser.Scene {
     const now = this.run.elapsedMs;
     if (this.boss.isEntering(now)) return;
     this.hitSpark(bullet.x, bullet.y, shot.color); // after isEntering: no sparks on an invulnerable boss
-    this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT);
+    this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT * ultChargeMultiplier(this.run.evolution, this.run.powerLevel));
     this.onBossDamaged(this.boss.hit(shot.damage, now));
   }
 
@@ -763,7 +774,7 @@ export class GameScene extends Phaser.Scene {
     const { kind } = getEnemyState(enemy);
     this.run.kills += 1;
     // ultimate kills do not refill the gauge (prevents chaining ultimates)
-    if (opts.chargeUlt !== false) this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_KILL);
+    if (opts.chargeUlt !== false) this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_KILL * ultChargeMultiplier(this.run.evolution, this.run.powerLevel));
     enemy.disableBody(true, true);
     if (shouldDropPowerup(Math.random())) this.dropPowerup(x, y);
     // after the powerup roll: e2e stubs Math.random in this order
@@ -869,8 +880,11 @@ export class GameScene extends Phaser.Scene {
       this.openEvolutionPicker(); // Lv22 is applied when a card is chosen
       return;
     }
+    const prevLevel = this.run.powerLevel;
     this.run.powerLevel = result.powerLevel;
     this.hud.flash(result.message);
+    const banner = result.powerLevel > prevLevel ? evolutionBanner(this.run.evolution, result.powerLevel) : null;
+    if (banner) this.hud.banner(banner, this.run.elapsedMs);
   }
 
   private openEvolutionPicker(): void {
@@ -886,6 +900,7 @@ export class GameScene extends Phaser.Scene {
     this.evoLayer.setVisible(false);
     this.run.evolution = id;
     this.run.powerLevel = EVOLUTION_LEVEL;
+    if (id === 'ult') this.run.ultCharges += 1; // ult evolution: one stored use right away
     this.physics.resume();
     this.hud.flash(EVOLUTION_CARDS.find((c) => c.id === id)!.title + '!');
   }

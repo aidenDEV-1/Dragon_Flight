@@ -65,10 +65,18 @@ export interface UltRing {
 }
 
 /** ms since the ultimate → rings visible this frame (empty array when none). */
-export function ultWaveRings(sinceMs: number): UltRing[] {
+/** Lv24 ult evolution: five golden rings (same timing/size rules as ULT_WAVE). */
+export const ULT_WAVE_FINAL = {
+  ringDelaysMs: [0, 80, 160, 240, 320],
+  ringColors: [0xffffff, 0xffe082, 0xffd54f, 0xffca28, 0xffb300],
+} as const;
+
+export function ultWaveRings(sinceMs: number, final = false): UltRing[] {
   const rings: UltRing[] = [];
   if (!(sinceMs >= 0)) return rings; // NaN / negative
-  ULT_WAVE.ringDelaysMs.forEach((delay, i) => {
+  const delays: readonly number[] = final ? ULT_WAVE_FINAL.ringDelaysMs : ULT_WAVE.ringDelaysMs;
+  const colors: readonly number[] = final ? ULT_WAVE_FINAL.ringColors : ULT_WAVE.ringColors;
+  delays.forEach((delay, i) => {
     const s = (sinceMs - delay) / ULT_WAVE.ringDurationMs;
     if (s < 0 || s >= 1) return;
     const eased = 1 - (1 - s) * (1 - s);
@@ -76,7 +84,7 @@ export function ultWaveRings(sinceMs: number): UltRing[] {
       radius: eased * ULT_WAVE.maxRadiusPx,
       lineWidth: ULT_WAVE.startWidthPx + (ULT_WAVE.endWidthPx - ULT_WAVE.startWidthPx) * s,
       alpha: ULT_WAVE.startAlpha * (1 - s),
-      color: ULT_WAVE.ringColors[i],
+      color: colors[i],
     });
   });
   return rings;

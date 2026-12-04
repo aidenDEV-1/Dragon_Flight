@@ -93,3 +93,12 @@ describe('bossIntroFrame', () => {
     expect(bossIntroFrame(825)!.overlayAlpha).toBeCloseTo(0.225);
   });
 });
+
+describe('ultWaveRings (final)', () => {
+  it('uses five golden rings', () => {
+    const rings = ultWaveRings(400, true);
+    expect(rings).toHaveLength(5);
+    expect(rings[4].color).toBe(0xffb300);
+    expect(ultWaveRings(0, true)[0].color).toBe(0xffffff);
+  });
+});

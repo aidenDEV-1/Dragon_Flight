@@ -28,6 +28,8 @@ export class Hud {
   private readonly ultBar: Phaser.GameObjects.Graphics;
   private readonly ultReady: Phaser.GameObjects.Text;
   private readonly ultChargeText: Phaser.GameObjects.Text;
+  private readonly bannerText: Phaser.GameObjects.Text;
+  private bannerUntilMs = -Infinity;
   private lastUltPct = -1;
   private readonly dashBar: Phaser.GameObjects.Graphics;
   /** cooldown ratio quantized to 1/20 steps; -1 forces the first draw */
@@ -58,6 +60,8 @@ export class Hud {
     this.ultReady = make(ULT_BAR_X + ULT_BAR_W + 8, ULT_BAR_Y - 5, '14px', COLORS.accent, true).setText('R!').setVisible(false);
     // stored ULT charges: right above the end of the ultimate bar (the dash bar only spans x 90..170)
     this.ultChargeText = make(ULT_BAR_X + ULT_BAR_W, ULT_BAR_Y - 18, '13px', COLORS.ultCharge, true).setOrigin(1, 0).setVisible(false);
+    // evolution notice: top of the play field, faint and short so it never hides threats
+    this.bannerText = make(GAME_WIDTH / 2, 110, '15px', COLORS.ultCharge, true).setOrigin(0.5, 0).setVisible(false);
   }
 
   update(run: RunState): void {
@@ -71,6 +75,15 @@ export class Hud {
     setIfChanged(this.powerText, run.elapsedMs < run.rapidFireUntilMs ? `${lv} ⚡` : lv);
     this.updateUlt(run);
     this.updateDash(run);
+    const showBanner = run.elapsedMs < this.bannerUntilMs;
+    this.bannerText.setVisible(showBanner);
+    if (showBanner) this.bannerText.setAlpha(Math.floor(run.elapsedMs / 250) % 2 ? 0.35 : 0.75);
+  }
+
+  /** Blinks a short notice for 1.5s of game time. */
+  banner(message: string, nowMs: number): void {
+    this.bannerText.setText(message).setVisible(true);
+    this.bannerUntilMs = nowMs + 1500;
   }
 
   setTopOffset(offsetPx: number): void {
