@@ -43,7 +43,7 @@ for (let i = 0; i < 8; i++) { await t.sleep(1000); fps.push(await t.page.evaluat
 t.check('FINAL fps', Math.min(...fps) >= 55, fps.join(','));
 // ultimate on boss: -10%
 const u = await t.game((s) => { s.boss.health = { ...s.boss.health, invulnUntilMs: 0 }; const before = s.boss.health.hp; s.run.ultGauge = 100; return { before, max: s.boss.health.maxHp }; });
-await t.page.keyboard.press('Space');
+await t.page.keyboard.press('r');
 await t.sleep(30);
 const u2 = await t.game((s) => s.boss ? s.boss.health.hp : -1);
 t.check('ultimate deals 10% max HP', u2 > 0 && u.before - u2 >= u.max * 0.1 - 0.001 && u.before - u2 < u.max * 0.1 + 5, { ...u, after: u2 });

@@ -39,7 +39,7 @@ t.check('pause freezes mines', paused === 1 && (await t.game((s) => s.run.health
 await iso();
 await addMine(100, 300);
 await t.game((s) => { s.run.ultGauge = 100; return 1; });
-await t.page.keyboard.press('Space');
+await t.page.keyboard.press('r');
 await t.sleep(50);
 t.check('ultimate keeps mine warnings', (await t.game((s) => s.hazards.mines.length)) === 1);
 // natural spawning: all ship kinds and mine zones within 25s at 125s

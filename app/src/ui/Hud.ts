@@ -54,7 +54,7 @@ export class Hud {
     this.ultBar = scene.add.graphics().setDepth(HUD_DEPTH).setScrollFactor(0);
     make(DASH_BAR_X - 8, DASH_BAR_Y - 4, '12px', COLORS.muted).setOrigin(1, 0).setText('DASH');
     this.dashBar = scene.add.graphics().setDepth(HUD_DEPTH).setScrollFactor(0);
-    this.ultReady = make(ULT_BAR_X + ULT_BAR_W + 8, ULT_BAR_Y - 5, '14px', COLORS.accent, true).setText('SPACE!').setVisible(false);
+    this.ultReady = make(ULT_BAR_X + ULT_BAR_W + 8, ULT_BAR_Y - 5, '14px', COLORS.accent, true).setText('R!').setVisible(false);
   }
 
   update(run: RunState): void {

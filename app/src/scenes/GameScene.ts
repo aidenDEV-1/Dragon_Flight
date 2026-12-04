@@ -255,8 +255,8 @@ export class GameScene extends Phaser.Scene {
 
     kb.on('keydown-ESC', this.pauseGame);
     // keyboard listeners are removed by Phaser on scene shutdown (unlike game.events below)
-    kb.on('keydown-SPACE', this.useUltimate);
-    kb.on('keydown-SHIFT', this.useDash);
+    kb.on('keydown-R', this.useUltimate);
+    kb.on('keydown-SPACE', this.useDash); // Shift is intentionally unbound
     // game.events outlives this scene: listeners MUST be removed on shutdown or they pile up per restart
     this.game.events.on(Phaser.Core.Events.BLUR, this.pauseGame);
     this.game.events.on(Phaser.Core.Events.HIDDEN, this.pauseGame);
