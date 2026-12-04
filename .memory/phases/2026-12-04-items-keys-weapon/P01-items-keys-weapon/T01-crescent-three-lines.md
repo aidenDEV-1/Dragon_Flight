@@ -118,4 +118,4 @@ Task: T01-crescent-three-lines
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: a43e160
