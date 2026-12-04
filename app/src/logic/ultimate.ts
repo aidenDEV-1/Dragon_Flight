@@ -20,6 +20,15 @@ export function canUseUlt(gauge: number): boolean {
   return gauge >= ULT_MAX;
 }
 
+export type UltSource = 'gauge' | 'charge';
+
+/** Gauge first (keeps stored charges); a stored charge works at any gauge level. null = nothing to spend. */
+export function pickUltSource(gauge: number, charges: number): UltSource | null {
+  if (canUseUlt(gauge)) return 'gauge';
+  if (Number.isFinite(charges) && charges >= 1) return 'charge';
+  return null;
+}
+
 export function ultInvincibleUntil(currentUntilMs: number, nowMs: number): number {
   return Math.max(currentUntilMs, nowMs + ULT_INVINCIBLE_MS);
 }

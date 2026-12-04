@@ -27,6 +27,7 @@ export class Hud {
   private flashTween?: Phaser.Tweens.Tween;
   private readonly ultBar: Phaser.GameObjects.Graphics;
   private readonly ultReady: Phaser.GameObjects.Text;
+  private readonly ultChargeText: Phaser.GameObjects.Text;
   private lastUltPct = -1;
   private readonly dashBar: Phaser.GameObjects.Graphics;
   /** cooldown ratio quantized to 1/20 steps; -1 forces the first draw */
@@ -55,6 +56,8 @@ export class Hud {
     make(DASH_BAR_X - 8, DASH_BAR_Y - 4, '12px', COLORS.muted).setOrigin(1, 0).setText('DASH');
     this.dashBar = scene.add.graphics().setDepth(HUD_DEPTH).setScrollFactor(0);
     this.ultReady = make(ULT_BAR_X + ULT_BAR_W + 8, ULT_BAR_Y - 5, '14px', COLORS.accent, true).setText('R!').setVisible(false);
+    // stored ULT charges: right above the end of the ultimate bar (the dash bar only spans x 90..170)
+    this.ultChargeText = make(ULT_BAR_X + ULT_BAR_W, ULT_BAR_Y - 18, '13px', COLORS.ultCharge, true).setOrigin(1, 0).setVisible(false);
   }
 
   update(run: RunState): void {
@@ -84,7 +87,10 @@ export class Hud {
       this.ultBar.fillStyle(pct >= 100 ? 0xffd54f : 0xffb300).fillRect(ULT_BAR_X, ULT_BAR_Y, (ULT_BAR_W * pct) / 100, ULT_BAR_H);
       this.ultBar.lineStyle(1, 0xffffff, 0.4).strokeRect(ULT_BAR_X, ULT_BAR_Y, ULT_BAR_W, ULT_BAR_H);
     }
-    const ready = pct >= 100;
+    const charges = run.ultCharges;
+    this.ultChargeText.setVisible(charges > 0);
+    if (charges > 0) setIfChanged(this.ultChargeText, `ULT ×${charges}`);
+    const ready = pct >= 100 || charges > 0;
     this.ultReady.setVisible(ready);
     if (ready) this.ultReady.setAlpha(Math.floor(run.elapsedMs / 250) % 2 ? 0.4 : 1);
   }

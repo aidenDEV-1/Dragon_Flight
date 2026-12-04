@@ -16,6 +16,8 @@ export interface RunState {
   rapidFireUntilMs: number;
   /** ultimate gauge, 0..100 */
   ultGauge: number;
+  /** stored ultimate uses from ULT items; spent when the gauge is not full */
+  ultCharges: number;
   dash: DashState;
   nextFireAtMs: number;
   spawnAccumulatorMs: number;
@@ -33,6 +35,7 @@ export function createRunState(): RunState {
     powerLevel: MIN_POWER_LEVEL,
     rapidFireUntilMs: 0,
     ultGauge: 0,
+    ultCharges: 0,
     dash: createDash(),
     nextFireAtMs: 0,
     spawnAccumulatorMs: 0,

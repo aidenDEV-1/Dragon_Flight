@@ -33,7 +33,7 @@ import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
 import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame } from '../logic/effects';
 import {
-  canUseUlt,
+  pickUltSource,
   chargeByTime,
   chargeUlt,
   ULT_BOSS_DAMAGE_RATIO,
@@ -155,9 +155,13 @@ export class GameScene extends Phaser.Scene {
   };
 
   private useUltimate = (): void => {
-    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || !canUseUlt(this.run.ultGauge)) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
+    const source = pickUltSource(this.run.ultGauge, this.run.ultCharges);
+    if (!source) return;
     const now = this.run.elapsedMs;
-    this.run.ultGauge = 0;
+    // a full gauge is spent first; a stored charge leaves the gauge untouched (it keeps filling)
+    if (source === 'gauge') this.run.ultGauge = 0;
+    else this.run.ultCharges -= 1;
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
       if (!enemy.active || isInvulnerableKind(getEnemyState(enemy).kind)) continue;
       // on-screen enemies only (ones still waiting above the screen survive)

@@ -19,6 +19,7 @@ export const COLORS = {
   heal: 0xf06292,
   text: '#ffffff',
   accent: '#ffd54f',
+  ultCharge: '#b388ff',
   danger: '#ff5252',
   muted: '#90a4ae',
 } as const;
