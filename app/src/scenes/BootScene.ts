@@ -67,6 +67,27 @@ function crescentTexture(key: string, style: CrescentStyle): TextureSpec {
   };
 }
 
+const ITEM_SIZE = 28;
+
+/** Rounded dark box with a gloss band and a colored rim; item icons draw on top. */
+function itemBox(g: Phaser.GameObjects.Graphics, rim: number): void {
+  g.fillStyle(0x1a2340, 1);
+  g.fillRoundedRect(1, 1, 26, 26, 6);
+  g.fillStyle(0xffffff, 0.12);
+  g.fillRoundedRect(3, 3, 22, 9, 4);
+  g.lineStyle(2, rim, 1);
+  g.strokeRoundedRect(1, 1, 26, 26, 6);
+}
+
+/** 5-point star polygon (10 points, starting at the top). */
+function starPoints(cx: number, cy: number, outer: number, inner: number): Phaser.Types.Math.Vector2Like[] {
+  return Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 ? inner : outer;
+    return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+  });
+}
+
 const TEXTURES: TextureSpec[] = [
   {
     key: TextureKeys.Player,
@@ -188,13 +209,17 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.Coin,
-    width: 12,
-    height: 12,
+    width: 18,
+    height: 18,
     draw: (g) => {
+      g.fillStyle(0xffa000);
+      g.fillCircle(9, 9, 9); // darker rim
       g.fillStyle(COLORS.coin);
-      g.fillCircle(6, 6, 6);
+      g.fillCircle(9, 9, 7); // face
       g.fillStyle(0xfff8e1);
-      g.fillRect(5, 3, 2, 6);
+      g.fillRect(8, 5, 2, 8); // mark
+      g.fillStyle(0xffffff, 0.8);
+      g.fillCircle(6, 6, 1.5); // shine
     },
   },
   {
@@ -243,37 +268,50 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.Powerup,
-    width: 20,
-    height: 20,
+    width: ITEM_SIZE,
+    height: ITEM_SIZE,
     draw: (g) => {
-      g.fillStyle(COLORS.powerup);
-      g.fillCircle(10, 10, 10);
-      g.fillStyle(0xffffff);
-      g.fillTriangle(10, 3, 16, 10, 10, 17);
-      g.fillTriangle(10, 3, 4, 10, 10, 17);
+      itemBox(g, COLORS.powerup);
+      // bullet: round tip + body + highlight + brass base
+      g.fillStyle(0xffc107);
+      g.fillCircle(10, 10, 4);
+      g.fillRect(6, 10, 8, 10);
+      g.fillStyle(0xfff59d);
+      g.fillRect(7, 8, 2, 10);
+      g.fillStyle(0xb8860b);
+      g.fillRect(6, 19, 8, 3);
+      // red up arrow
+      g.fillStyle(0xff3d00);
+      g.fillTriangle(15, 15, 25, 15, 20, 8);
+      g.fillRect(18, 15, 4, 8);
     },
   },
   {
     key: TextureKeys.PowerupShield,
-    width: 20,
-    height: 20,
+    width: ITEM_SIZE,
+    height: ITEM_SIZE,
     draw: (g) => {
-      g.fillStyle(COLORS.shield);
-      g.fillCircle(10, 10, 10);
-      g.lineStyle(2, 0xffffff);
-      g.strokeCircle(10, 10, 6);
+      itemBox(g, COLORS.shield);
+      g.fillStyle(0x1e88e5);
+      g.fillPoints([{ x: 14, y: 4 }, { x: 23, y: 7 }, { x: 22, y: 15 }, { x: 14, y: 23 }, { x: 6, y: 15 }, { x: 5, y: 7 }], true);
+      g.fillStyle(0x64b5f6);
+      g.fillPoints([{ x: 14, y: 6 }, { x: 21, y: 8.5 }, { x: 20, y: 14.5 }, { x: 14, y: 21 }, { x: 8, y: 14.5 }, { x: 7, y: 8.5 }], true);
+      g.fillStyle(0xffffff);
+      g.fillPoints(starPoints(14, 13, 5, 2.2), true);
     },
   },
   {
     key: TextureKeys.PowerupHeal,
-    width: 20,
-    height: 20,
+    width: ITEM_SIZE,
+    height: ITEM_SIZE,
     draw: (g) => {
-      g.fillStyle(COLORS.heal);
-      g.fillCircle(10, 10, 10);
+      itemBox(g, COLORS.heal);
       g.fillStyle(0xffffff);
-      g.fillRect(8, 4, 4, 12);
-      g.fillRect(4, 8, 12, 4);
+      g.fillRect(11, 6, 6, 16);
+      g.fillRect(6, 11, 16, 6);
+      g.fillStyle(COLORS.heal);
+      g.fillRect(12.5, 7.5, 3, 13);
+      g.fillRect(7.5, 12.5, 13, 3);
     },
   },
   {

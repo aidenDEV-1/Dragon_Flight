@@ -683,7 +683,7 @@ export class GameScene extends Phaser.Scene {
     powerup.setTexture(POWERUP_TEXTURES[kind]);
     powerup.setData('kind', kind);
     powerup.setVelocity(0, POWERUP_FALL_SPEED);
-    powerup.setAngularVelocity(90);
+    powerup.setAngularVelocity(0).setRotation(0); // icons fall upright; pooled sprites may keep an old angle
   }
 
   /** Kill-independent bonus: falls from a random x at the top (y=-20 is inside the recycle margin). */

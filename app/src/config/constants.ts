@@ -14,7 +14,7 @@ export const COLORS = {
   enemyBullet: 0xff7043,
   charger: 0xffa726,
   defender: 0xab47bc,
-  powerup: 0x66bb6a,
+  powerup: 0xffc107,
   shield: 0x4fc3f7,
   heal: 0xf06292,
   text: '#ffffff',

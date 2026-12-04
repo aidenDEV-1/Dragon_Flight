@@ -35,6 +35,11 @@ await t.game((s) => { const c = s.coins.getChildren().find((x) => x.active); s.p
 await t.sleep(600);
 const got = await t.game((s) => ({ coins: s.run.coins, active: s.coins.countActive(true), hud: s.hud.coinText.text }));
 t.check('magnet pickup updates run and HUD', got.coins === 1 && got.active === 0 && got.hud === '● 1', got);
+// bigger coin: 18px texture and body
+await isolate();
+await killNormalWith([0.99, 0.1]);
+const coinSize = await t.game((s) => { const c = s.coins.getChildren().find((x) => x.active); return { w: c.width, h: c.height, bw: c.body.width, bh: c.body.height }; });
+t.check('coin is 18px', coinSize.w === 18 && coinSize.h === 18 && coinSize.bw === 18 && coinSize.bh === 18, coinSize);
 
 // 3. elites drop two
 await isolate();

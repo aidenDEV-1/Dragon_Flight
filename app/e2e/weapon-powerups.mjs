@@ -26,6 +26,20 @@ await t.sleep(80);
 const petHidden = await t.game((s) => !s.pet.visible);
 await t.game((s) => { s.run.powerLevel = 21; return 1; });
 t.check('pet at Lv21 fires homing missiles, hidden at Lv16', pet.visible && Math.abs(pet.dx + 24) < 8 && pet.missiles >= 5 && petHidden, { ...pet, petHidden });
+// item icons: 28px boxes for every kind, upright (no spin)
+const icons = await t.game((s) => {
+  const out = {};
+  for (const [kind, r, x] of [['power', 0.1, 60], ['shield', 0.7, 100], ['heal', 0.9, 140]]) {
+    const orig = Math.random; Math.random = () => r; s.dropPowerup(x, 100); Math.random = orig;
+    const p = s.powerups.getChildren().filter((q) => q.active).pop();
+    out[kind] = { key: p.texture.key, w: p.width, h: p.height, bw: p.body.width, bh: p.body.height, spin: p.body.angularVelocity, rot: p.rotation };
+  }
+  return out;
+});
+await t.sleep(300);
+await t.page.screenshot({ path: `${OUT}/items-icons.png` });
+await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); return 1; });
+t.check('item icons are upright 28px boxes', Object.values(icons).every((i) => i.w === 28 && i.h === 28 && i.bw === 28 && i.bh === 28 && i.spin === 0 && i.rot === 0), icons);
 // powerups: drop each kind on the player
 for (const [kind, check] of [['shield', (s) => s.run.health.shield === true], ['heal', (s) => s.run.health.hp === 3], ['power', (s) => s.run.rapidFireUntilMs > s.run.elapsedMs]]) {
   await t.game((s, kind) => { const orig = Math.random; Math.random = () => ({ power: 0.1, shield: 0.7, heal: 0.9 })[kind]; s.dropPowerup(s.player.x, s.player.y - 30); Math.random = orig; return 1; }, kind);
