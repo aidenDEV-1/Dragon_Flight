@@ -19,4 +19,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 초승달 텍스처·look 정리 → 발사 섬광 → 히트 스파크·통합 검증 (3 Tasks) | [P01](../phases/2026-12-04-crescent-visual/P01-crescent-visual/phase.md) |
+| P01 | `done` ✅ | 초승달 텍스처·look 정리 → 발사 섬광 → 히트 스파크·통합 검증 (3 Tasks) | [P01](../phases/2026-12-04-crescent-visual/P01-crescent-visual/phase.md) |
