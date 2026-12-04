@@ -276,4 +276,4 @@ Task: T02-evolution-picker
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 5843b6b

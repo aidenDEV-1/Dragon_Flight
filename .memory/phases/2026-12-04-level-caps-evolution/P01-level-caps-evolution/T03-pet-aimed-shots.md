@@ -217,4 +217,4 @@ Task: T03-pet-aimed-shots
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 91b44be
