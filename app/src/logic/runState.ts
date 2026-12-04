@@ -8,6 +8,8 @@ export interface RunState {
   /** accumulated game time; stops while the scene is paused */
   elapsedMs: number;
   kills: number;
+  /** bosses killed this run (drives the P level caps) */
+  bossesDefeated: number;
   /** coins picked up this run (not part of the score) */
   coins: number;
   health: HealthState;
@@ -30,6 +32,7 @@ export function createRunState(): RunState {
   return {
     elapsedMs: 0,
     kills: 0,
+    bossesDefeated: 0,
     coins: 0,
     health: createHealth(),
     powerLevel: MIN_POWER_LEVEL,

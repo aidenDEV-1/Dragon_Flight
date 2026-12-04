@@ -75,6 +75,27 @@ const after = await t.game((s) => ({ hp: s.run.health.hp, shield: s.run.health.s
 await t.sleep(50);
 const ring = await t.game((s) => s.shieldRing.visible);
 t.check('shield absorbs hit', after.hp === 3 && !after.shield && !ring, after);
+// P level caps: Lv8 before the first boss; falling P count toward the cap; the extra P becomes one coin
+const capped = await t.game((s) => {
+  s.powerCapOn = true;
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  s.coins.getChildren().forEach((c) => c.active && c.disableBody(true, true));
+  s.run.bossesDefeated = 0;
+  s.run.powerLevel = 7;
+  const orig = Math.random; Math.random = () => 0.1; // power
+  s.dropPowerup(240, 100);
+  s.dropPowerup(280, 100);
+  Math.random = orig;
+  const r = { boss: !!s.boss, power: s.powerups.getChildren().filter((p) => p.active && p.getData('kind') === 'power').length, coins: s.coins.countActive(true) };
+  s.run.bossesDefeated = 1; // stage cap 19: Lv7 + 1 falling is fine
+  Math.random = () => 0.1; s.dropPowerup(320, 100); Math.random = orig;
+  r.after = s.powerups.getChildren().filter((p) => p.active && p.getData('kind') === 'power').length;
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  s.run.bossesDefeated = 0;
+  s.powerCapOn = false;
+  return r;
+});
+t.check('P level cap: second P before boss 1 becomes a coin', !capped.boss && capped.power === 1 && capped.coins === 1 && capped.after === 2, capped);
 // FPS at Lv21
 await t.game((s) => { s.run.powerLevel = 21; s.run.health.invincibleUntilMs = 1e12; return 1; });
 const fps = [];

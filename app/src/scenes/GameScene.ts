@@ -27,7 +27,8 @@ import { isInvulnerableKind, steerHeading } from '../logic/enemyStats';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
-import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } from '../logic/weapon';
+import { type BulletLook, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL, PLAYER_BULLET_SPEED } from '../logic/weapon';
+import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
@@ -115,6 +116,8 @@ export class GameScene extends Phaser.Scene {
   /** plain image without a body: the pet cannot be hit */
   private pet!: Phaser.GameObjects.Image;
   private nextPetVolleyAtMs!: number;
+  /** P level caps on (e2e turns them off in lib.start for deterministic pickups) */
+  private powerCapOn!: boolean;
   /** reused for every Lv9+ shot; driven by game time in updateMuzzleFlash */
   private muzzleFlash!: Phaser.GameObjects.Image;
   private muzzleFlashAtMs!: number;
@@ -199,6 +202,7 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.run = createRunState();
+    this.powerCapOn = true;
     this.run.nextBonusAtMs = nextBonusDelayMs(Math.random(), false);
     this.boss = null;
     this.bossColliders = [];
@@ -632,6 +636,7 @@ export class GameScene extends Phaser.Scene {
   private onBossDefeated(): void {
     if (!this.boss) return;
     this.run.kills += BOSS.killCredit;
+    this.run.bossesDefeated += 1;
     this.dropCoins(this.boss.sprite.x, this.boss.sprite.y, COIN.bossCount, true);
     // a boss that outlived its cycle held the clock; the next cycle starts now
     this.cycleClock = restartCycleIfLate(this.cycleClock, this.run.elapsedMs);
@@ -783,10 +788,21 @@ export class GameScene extends Phaser.Scene {
     this.run.coins += 1;
   }
 
+  /** P level cap for the current boss stage; falling P items count toward it. */
+  private canDropPower(): boolean {
+    const falling = (this.powerups.getChildren() as Sprite[]).filter((p) => p.active && p.getData('kind') === 'power').length;
+    const cap = powerLevelCap(this.run.bossesDefeated, this.boss !== null);
+    return allowPowerDrop(this.run.powerLevel, falling, cap, MAX_POWER_LEVEL);
+  }
+
   private dropPowerup(x: number, y: number): void {
+    const kind = pickPowerupKind(Math.random());
+    if (kind === 'power' && this.powerCapOn && !this.canDropPower()) {
+      this.dropCoins(x, y, 1, false); // capped P becomes one coin
+      return;
+    }
     const powerup = this.powerups.get() as Sprite | null;
     if (!powerup) return;
-    const kind = pickPowerupKind(Math.random());
     powerup.enableBody(true, x, y, true, true);
     // pooled sprites keep their previous texture/data: always reset both
     powerup.setTexture(POWERUP_TEXTURES[kind]);
@@ -805,9 +821,16 @@ export class GameScene extends Phaser.Scene {
     const powerup = powerupObj as Sprite;
     if (!powerup.active) return;
     powerup.disableBody(true, true);
+    const kind = powerup.getData('kind') as PowerupKind;
+    // safety net (normally unreachable: falling P already count toward the cap)
+    if (kind === 'power' && this.powerCapOn && this.run.powerLevel < MAX_POWER_LEVEL
+        && this.run.powerLevel >= powerLevelCap(this.run.bossesDefeated, this.boss !== null)) {
+      this.run.coins += 1;
+      return;
+    }
     const result = applyPowerup(
       { powerLevel: this.run.powerLevel, rapidFireUntilMs: this.run.rapidFireUntilMs, health: this.run.health, ultCharges: this.run.ultCharges },
-      powerup.getData('kind') as PowerupKind,
+      kind,
       this.run.elapsedMs,
     );
     this.run.powerLevel = result.powerLevel;
