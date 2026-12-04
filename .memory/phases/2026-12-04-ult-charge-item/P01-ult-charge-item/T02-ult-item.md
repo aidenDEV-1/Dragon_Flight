@@ -168,4 +168,4 @@ Task: T02-ult-item
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 63dfdca
