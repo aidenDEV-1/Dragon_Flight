@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { muzzleFlashFrame, muzzleFlashWidthPx } from '../../src/logic/effects';
+import { HIT_SPARK, muzzleFlashFrame, muzzleFlashWidthPx } from '../../src/logic/effects';
 
 describe('muzzleFlashWidthPx', () => {
   it('covers every line', () => {
@@ -29,5 +29,16 @@ describe('muzzleFlashFrame', () => {
     expect(muzzleFlashFrame(75)).toBeNull();
     expect(muzzleFlashFrame(-1)).toBeNull();
     expect(muzzleFlashFrame(Infinity)).toBeNull();
+  });
+});
+
+describe('HIT_SPARK', () => {
+  it('stays faint and points upward', () => {
+    expect(HIT_SPARK.count).toBe(3);
+    expect(HIT_SPARK.angleMin).toBeGreaterThan(180);
+    expect(HIT_SPARK.angleMax).toBeGreaterThan(HIT_SPARK.angleMin);
+    expect(HIT_SPARK.angleMax).toBeLessThan(360);
+    expect(HIT_SPARK.lifespanMaxMs).toBeLessThanOrEqual(200);
+    expect(HIT_SPARK.maxAlive).toBeGreaterThanOrEqual(HIT_SPARK.count);
   });
 });

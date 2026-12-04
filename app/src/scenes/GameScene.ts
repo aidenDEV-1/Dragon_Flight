@@ -31,7 +31,7 @@ import { type BulletLook, fireIntervalMs, getWeaponSpec, PLAYER_BULLET_SPEED } f
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { PET, petFollow, petVolleyAngles, pickHomingTarget } from '../logic/pet';
-import { MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx } from '../logic/effects';
+import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx } from '../logic/effects';
 import {
   canUseUlt,
   chargeByTime,
@@ -82,7 +82,12 @@ interface ShotData {
   /** spawnIds already hit by this piercing bullet */
   hitIds: Set<number> | null;
   hitBoss: boolean;
+  /** hit-spark tint: the bullet's color */
+  color: number;
 }
+
+/** one particle emitter per spark color (bolts, pet missiles, each crescent level) */
+const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.pet, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
 
 export class GameScene extends Phaser.Scene {
   // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
@@ -110,6 +115,7 @@ export class GameScene extends Phaser.Scene {
   /** reused for every Lv9+ shot; driven by game time in updateMuzzleFlash */
   private muzzleFlash!: Phaser.GameObjects.Image;
   private muzzleFlashAtMs!: number;
+  private sparkEmitters!: Map<number, Phaser.GameObjects.Particles.ParticleEmitter>;
   private nextGhostAtMs!: number;
   private starfield!: Phaser.GameObjects.TileSprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -190,6 +196,24 @@ export class GameScene extends Phaser.Scene {
     this.nextPetVolleyAtMs = 0;
     this.muzzleFlash = this.add.image(0, 0, TextureKeys.MuzzleFlash).setBlendMode(Phaser.BlendModes.ADD).setDepth(11).setVisible(false);
     this.muzzleFlashAtMs = -Infinity;
+    // display objects die on shutdown, so emitters are rebuilt on every create()
+    this.sparkEmitters = new Map();
+    for (const color of SPARK_COLORS) {
+      const emitter = this.add
+        .particles(0, 0, TextureKeys.Spark, {
+          speed: { min: HIT_SPARK.speedMin, max: HIT_SPARK.speedMax },
+          angle: { min: HIT_SPARK.angleMin, max: HIT_SPARK.angleMax },
+          lifespan: { min: HIT_SPARK.lifespanMinMs, max: HIT_SPARK.lifespanMaxMs },
+          scale: { start: 1, end: 0 },
+          alpha: { start: HIT_SPARK.startAlpha, end: 0 },
+          tint: color,
+          blendMode: Phaser.BlendModes.ADD,
+          emitting: false,
+          maxAliveParticles: HIT_SPARK.maxAlive,
+        })
+        .setDepth(HIT_SPARK.depth);
+      this.sparkEmitters.set(color, emitter);
+    }
     this.nextGhostAtMs = 0;
     this.shieldRing = this.add.circle(0, 0, 20).setStrokeStyle(2, COLORS.shield, 0.9).setDepth(11).setVisible(false);
 
@@ -352,6 +376,7 @@ export class GameScene extends Phaser.Scene {
   private fireWeapon(): void {
     const spec = getWeaponSpec(this.run.powerLevel);
     const texture = BULLET_TEXTURES[spec.look];
+    const color = isCrescentLook(spec.look) ? CRESCENT_STYLES[spec.look].color : COLORS.playerBullet;
     // before the loop: it returns early when the pool runs dry
     if (isCrescentLook(spec.look)) {
       this.muzzleFlashAtMs = this.run.elapsedMs;
@@ -373,7 +398,7 @@ export class GameScene extends Phaser.Scene {
       } else {
         bullet.setBodySize(bullet.width, bullet.height, true);
       }
-      const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false };
+      const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color };
       bullet.setData('shot', data);
       bullet.setData('homing', null); // never inherit a pet missile's homing
       bullet.setVelocity(0, -PLAYER_BULLET_SPEED);
@@ -419,7 +444,7 @@ export class GameScene extends Phaser.Scene {
       bullet.enableBody(true, this.pet.x, this.pet.y - 6, true, true);
       bullet.setTexture(TextureKeys.PetMissile).setRotation(angle + Math.PI / 2);
       bullet.setBodySize(bullet.width, bullet.height, true);
-      const shot: ShotData = { damage: PET.missileDamage, pierce: false, hitIds: null, hitBoss: false };
+      const shot: ShotData = { damage: PET.missileDamage, pierce: false, hitIds: null, hitBoss: false, color: COLORS.pet };
       const homing: HomingData = { untilMs: Infinity, turnRadPerSec: PET.missileTurnRadPerSec, heading: angle, speed: PET.missileSpeed };
       bullet.setData('shot', shot);
       bullet.setData('homing', homing);
@@ -488,6 +513,7 @@ export class GameScene extends Phaser.Scene {
     }
     const now = this.run.elapsedMs;
     if (this.boss.isEntering(now)) return;
+    this.hitSpark(bullet.x, bullet.y, shot.color); // after isEntering: no sparks on an invulnerable boss
     this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT);
     this.onBossDamaged(this.boss.hit(shot.damage, now));
   }
@@ -583,7 +609,13 @@ export class GameScene extends Phaser.Scene {
     } else {
       bullet.disableBody(true, true);
     }
+    this.hitSpark(bullet.x, bullet.y, shot.color);
     if (onEnemyBulletHit(this.world, enemy, shot.damage)) this.killEnemy(enemy);
+  }
+
+  /** faint hit feedback; silently skipped for an unknown color */
+  private hitSpark(x: number, y: number, color: number): void {
+    this.sparkEmitters.get(color)?.explode(HIT_SPARK.count, x, y);
   }
 
   private killEnemy(enemy: Sprite, opts: { chargeUlt?: boolean } = {}): void {

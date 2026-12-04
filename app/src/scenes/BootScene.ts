@@ -217,6 +217,15 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    key: TextureKeys.Spark,
+    width: 3,
+    height: 3,
+    draw: (g) => {
+      g.fillStyle(0xffffff);
+      g.fillRect(0, 0, 3, 3);
+    },
+  },
+  {
     // white so GameScene can tint it with the level's crescent color
     key: TextureKeys.MuzzleFlash,
     width: 32,

@@ -29,3 +29,18 @@ export function muzzleFlashFrame(sinceMs: number): { alpha: number; scaleY: numb
     scaleY: MUZZLE_FLASH.startScaleY + (MUZZLE_FLASH.endScaleY - MUZZLE_FLASH.startScaleY) * t,
   };
 }
+
+export const HIT_SPARK = {
+  count: 3,
+  speedMin: 60,
+  speedMax: 140,
+  /** Phaser angles in degrees: 270 is up. A 120° fan pointing up */
+  angleMin: 210,
+  angleMax: 330,
+  lifespanMinMs: 120,
+  lifespanMaxMs: 180,
+  startAlpha: 0.9,
+  /** alive cap per color emitter: keeps piercing barrages cheap */
+  maxAlive: 90,
+  depth: 12,
+} as const;

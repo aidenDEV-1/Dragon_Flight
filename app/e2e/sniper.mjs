@@ -71,9 +71,9 @@ for (const lv of [5, 9]) {
   await setup();
   await spawn('edge', 'top');
   await t.sleep(700); // entered
-  const st0 = await t.game((s, lv) => { const e = s.enemies.getChildren().find((x) => x.active); s.player.setPosition(e.x, e.y + 200); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return { hp: e.getData('state').hp, kills: s.run.kills }; }, lv);
+  const st0 = await t.game((s, lv) => { const e = s.enemies.getChildren().find((x) => x.active); const proto = Object.getPrototypeOf(s); s.__sparkCount = 0; s.hitSpark = (x, y, c) => { s.__sparkCount++; return proto.hitSpark.call(s, x, y, c); }; s.player.setPosition(e.x, e.y + 200); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return { hp: e.getData('state').hp, kills: s.run.kills }; }, lv);
   await t.sleep(1500);
-  const st1 = await t.game((s) => { const e = s.enemies.getChildren().find((x) => x.active && x.getData('state').kind === 'sniper'); s.run.nextFireAtMs = 1e12; return { alive: !!e, hp: e?.getData('state').hp, kills: s.run.kills }; });
-  t.check(`sniper ignores player bullets (Lv${lv})`, st1.alive && st1.hp === st0.hp && st1.kills === st0.kills, { st0, st1 });
+  const st1 = await t.game((s) => { const e = s.enemies.getChildren().find((x) => x.active && x.getData('state').kind === 'sniper'); s.run.nextFireAtMs = 1e12; return { alive: !!e, hp: e?.getData('state').hp, kills: s.run.kills, sparks: s.__sparkCount }; });
+  t.check(`sniper ignores player bullets, no sparks (Lv${lv})`, st1.alive && st1.hp === st0.hp && st1.kills === st0.kills && st1.sparks === 0, { st0, st1 });
 }
 await t.finish();

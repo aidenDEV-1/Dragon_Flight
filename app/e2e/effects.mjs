@@ -45,4 +45,37 @@ await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
 await t.sleep(150);
 const gone = await t.game((s) => s.muzzleFlash.visible);
 t.check('muzzle flash fades when firing stops', gone === false, gone);
+// hit sparks: record hitSpark calls, check color and that particles are alive right after the hit
+const watchSparks = () => t.game((s) => {
+  const proto = Object.getPrototypeOf(s);
+  s.__sparks = [];
+  s.hitSpark = (x, y, c) => { s.__sparks.push(c); return proto.hitSpark.call(s, x, y, c); };
+  return 1;
+});
+const sparkState = (color) => t.game((s, color) => ({ n: s.__sparks.length, ok: s.__sparks.every((c) => c === color), alive: s.sparkEmitters.get(color).getAliveParticleCount() }), color);
+const sparkOnHit = async (lv, color) => {
+  await isolate();
+  await watchSparks();
+  await t.page.evaluate(async (lv) => {
+    const s = window.__SKY_GAME__.scene.getScene('Game');
+    const mod = await import('/src/entities/enemies.ts');
+    mod.spawnShip(s.world, 'normal', { x: 240, y: 450 });
+    s.run.powerLevel = lv; s.run.nextFireAtMs = 0;
+  }, lv);
+  for (let i = 0; i < 25; i++) {
+    const st = await sparkState(color);
+    if (st.n >= 1 && st.alive > 0) return st;
+    await t.sleep(40);
+  }
+  return sparkState(color);
+};
+const sBolt = await sparkOnHit(1, 0xfff176);
+t.check('bolt hit makes yellow sparks', sBolt.n >= 1 && sBolt.ok && sBolt.alive > 0 && sBolt.alive <= 90, sBolt);
+const sCres = await sparkOnHit(9, 0xff9800);
+await t.page.screenshot({ path: `${OUT}/effects-spark-lv9.png` });
+t.check('crescent hit makes orange sparks', sCres.n >= 1 && sCres.ok && sCres.alive > 0, sCres);
+await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
+await t.sleep(300);
+const faded = await t.game((s) => [...s.sparkEmitters.values()].reduce((a, e) => a + e.getAliveParticleCount(), 0));
+t.check('sparks fade within 0.3s', faded === 0, faded);
 await t.finish();
