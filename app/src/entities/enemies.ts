@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
-import { CHARGER, createDefenderShield, type ShipKind, defenderHit, DEFENDER, enemyHp, ENEMY_STATS, steerHeading } from '../logic/enemyStats';
+import { CHARGER, createDefenderShield, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, steerHeading } from '../logic/enemyStats';
 import { initSniper, updateSniper } from './sniper';
 import { updateDrone } from './drones';
 import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
@@ -10,6 +10,12 @@ import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
 export type SpawnableShip = ShipKind;
 
 let spawnCounter = 0;
+
+/** index = shield blocks left (0 = broken) */
+const DEFENDER_TEXTURES = [
+  TextureKeys.EnemyDefenderBroken, TextureKeys.EnemyDefenderS1, TextureKeys.EnemyDefenderS2,
+  TextureKeys.EnemyDefenderS3, TextureKeys.EnemyDefenderS4, TextureKeys.EnemyDefenderS5, TextureKeys.EnemyDefender,
+] as const;
 
 const TEXTURES: Record<SpawnableShip, string> = {
   normal: TextureKeys.Enemy,
@@ -73,8 +79,8 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     enemy.setVelocity(0, 0); // follows its fortress slot in updateDrone
   } else {
     enemy.setVelocity(0, d.enemySpeed * ENEMY_STATS.defender.speedMul);
-    state.shield = createDefenderShield(d.pressure);
-    state.nextFireAtMs = now + Phaser.Math.Between(600, Math.round(d.enemyFireIntervalMs * DEFENDER.fireIntervalMul));
+    state.shield = createDefenderShield();
+    state.nextFireAtMs = now + DEFENDER.chargeMs;
   }
 
   enemy.setData('state', state);
@@ -113,7 +119,7 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
           speed: d.enemyBulletSpeed * DEFENDER.bulletSpeedMul,
           size: 'large',
         });
-        st.nextFireAtMs = now + Math.round(d.enemyFireIntervalMs * DEFENDER.fireIntervalMul);
+        st.nextFireAtMs = now + DEFENDER.chargeMs;
       }
       break;
     case 'sniper':
@@ -128,18 +134,23 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
 }
 
 /** Applies a player bullet hit. Returns true when the enemy died (GameScene handles the kill). */
-export function onEnemyBulletHit(world: World, enemy: Sprite, baseDamage = 1): boolean {
+export function onEnemyBulletHit(world: World, enemy: Sprite, baseDamage = 1, volleyId?: number): boolean {
   const st = getEnemyState(enemy);
-  let damage = baseDamage;
   if (st.shield) {
-    const wasUp = st.shield.up;
-    const r = defenderHit(st.shield, baseDamage);
+    // defender: volley-counted blocks, then body hits; hp is not used
+    const r = defenderVolleyHit(st.shield, volleyId);
+    if (!r.counted) return false;
     st.shield = r.shield;
-    damage = r.damage;
-    // same size texture, so the body does not need resizing
-    if (wasUp && !r.shield.up) enemy.setTexture(TextureKeys.EnemyDefenderBroken);
+    enemy.setTexture(DEFENDER_TEXTURES[st.shield.hitsLeft]); // ring fades per block; same size keeps the body
+    if (r.shieldBroke) st.nextFireAtMs = Math.min(st.nextFireAtMs, world.now() + DEFENDER.rageChargeMs); // enrage sooner
+    if (r.dead) return true;
+    enemy.setTintFill(0xffffff);
+    world.scene.time.delayedCall(50, () => {
+      if (enemy.active) enemy.clearTint();
+    });
+    return false;
   }
-  st.hp -= damage;
+  st.hp -= baseDamage;
   if (st.hp <= 1e-6) return true;
 
   enemy.setTintFill(0xffffff);

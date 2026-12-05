@@ -92,6 +92,8 @@ interface ShotData {
   hitBoss: boolean;
   /** hit-spark tint: the bullet's color */
   color: number;
+  /** one id per volley (all bullets of one trigger share it): defenders count a volley once */
+  volleyId: number;
 }
 
 /** one particle emitter per spark color (bolts, pet missiles, each crescent level) */
@@ -125,6 +127,7 @@ export class GameScene extends Phaser.Scene {
   private nextPet2VolleyAtMs!: number;
   /** P level caps on (e2e turns them off in lib.start for deterministic pickups) */
   private powerCapOn!: boolean;
+  private volleyCounter!: number;
   /** true while the Lv22 evolution cards are shown (world frozen like the boss intro) */
   private evolutionPicking!: boolean;
   private evoLayer!: Phaser.GameObjects.Container;
@@ -223,6 +226,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.run = createRunState();
     this.powerCapOn = true;
+    this.volleyCounter = 0;
     this.run.nextBonusAtMs = nextBonusDelayMs(Math.random(), false);
     this.boss = null;
     this.bossColliders = [];
@@ -481,6 +485,7 @@ export class GameScene extends Phaser.Scene {
     const spec = getWeaponSpec(this.run.powerLevel, this.run.evolution);
     const texture = BULLET_TEXTURES[spec.look];
     const color = isCrescentLook(spec.look) ? CRESCENT_STYLES[spec.look].color : spec.look.startsWith('beam') ? COLORS.beam : COLORS.playerBullet;
+    const volleyId = ++this.volleyCounter;
     // before the loop: it returns early when the pool runs dry
     if (isCrescentLook(spec.look)) {
       this.muzzleFlashAtMs = this.run.elapsedMs;
@@ -502,7 +507,7 @@ export class GameScene extends Phaser.Scene {
       } else {
         bullet.setBodySize(bullet.width, bullet.height, true);
       }
-      const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color };
+      const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color, volleyId };
       bullet.setData('shot', data);
       bullet.setData('homing', null); // never inherit homing data from a pooled sprite
       bullet.setData('pet', false);
@@ -565,6 +570,7 @@ export class GameScene extends Phaser.Scene {
   private firePetVolley(pet: Phaser.GameObjects.Image, n: number, now: number): void {
     const target = pickPetTarget(pet, this.petTargets(now));
     const aim = target ? angleTo(pet, target) : -Math.PI / 2;
+    const volleyId = ++this.volleyCounter;
     for (const angle of petAimAngles(n, aim)) {
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
@@ -572,7 +578,7 @@ export class GameScene extends Phaser.Scene {
       bullet.setTexture(TextureKeys.PetShot).setRotation(angle + Math.PI / 2);
       // round hitbox: arcade bodies do not rotate (fireWeapon's setSize clears isCircle on reuse)
       (bullet.body as Phaser.Physics.Arcade.Body).setCircle(3, 0, 4);
-      const shot: ShotData = { damage: PET.shotDamage, pierce: false, hitIds: null, hitBoss: false, color: COLORS.pet };
+      const shot: ShotData = { damage: PET.shotDamage, pierce: false, hitIds: null, hitBoss: false, color: COLORS.pet, volleyId };
       bullet.setData('shot', shot);
       bullet.setData('homing', null);
       bullet.setData('pet', true);
@@ -761,7 +767,7 @@ export class GameScene extends Phaser.Scene {
       bullet.disableBody(true, true);
     }
     this.hitSpark(bullet.x, bullet.y, shot.color);
-    if (onEnemyBulletHit(this.world, enemy, shot.damage)) this.killEnemy(enemy);
+    if (onEnemyBulletHit(this.world, enemy, shot.damage, shot.volleyId)) this.killEnemy(enemy);
   }
 
   /** faint hit feedback; silently skipped for an unknown color */

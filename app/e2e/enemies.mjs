@@ -20,7 +20,7 @@ t.check('40s has charger', mid.includes('charger') && !mid.includes('defender'),
 const late = await kindsAt(100000, 12000);
 t.check('100s has defender', late.includes('defender'), late);
 await t.page.screenshot({ path: `${OUT}/enemies-mix.png` });
-// defender shield
+// defender: the shield blocks 6 volleys (ring fades), then the body dies on its 2nd hit; one volley counts once
 const def = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
   const mod = await import('/src/entities/enemies.ts');
@@ -28,13 +28,38 @@ const def = await t.page.evaluate(async () => {
   const e = mod.spawnShip(s.world, 'defender', { x: 240, y: 200 });
   e.setVelocity(0, 0);
   const st = e.getData('state');
-  const hp0 = st.hp, hits0 = st.shield.hitsLeft;
-  for (let i = 0; i < hits0; i++) mod.onEnemyBulletHit(s.world, e);
-  const afterShield = { hp: st.hp, up: st.shield.up, tex: e.texture.key };
-  mod.onEnemyBulletHit(s.world, e);
-  return { hp0, hits0, afterShield, afterExposed: st.hp };
+  const texes = [e.texture.key];
+  const same = [mod.onEnemyBulletHit(s.world, e, 99, 1), mod.onEnemyBulletHit(s.world, e, 99, 1)]; // same volley twice
+  const afterSame = st.shield.hitsLeft;
+  for (let v = 2; v <= 6; v++) { mod.onEnemyBulletHit(s.world, e, 99, v); texes.push(e.texture.key); }
+  const broken = { up: st.shield.up, tex: e.texture.key };
+  const body1 = mod.onEnemyBulletHit(s.world, e, 1, 7);
+  const body2 = mod.onEnemyBulletHit(s.world, e, 1, 8);
+  e.disableBody(true, true);
+  return { texes, same, afterSame, broken, body1, body2 };
 });
-t.check('defender shield halves then breaks', def.afterShield.hp === def.hp0 - def.hits0 * 0.5 && !def.afterShield.up && def.afterShield.tex === 'enemy-defender-broken' && Math.abs(def.afterShield.hp - 1.25 - def.afterExposed) < 1e-9, def);
+t.check('defender: 6 volleys on the shield (ring fades), then dies on the 2nd body hit', def.afterSame === 5 && def.same.every((x) => x === false)
+  && def.texes.join() === 'enemy-defender,enemy-defender-s4,enemy-defender-s3,enemy-defender-s2,enemy-defender-s1,enemy-defender-broken'
+  && !def.broken.up && def.body1 === false && def.body2 === true, def);
+// real weapon: Lv13 five piercing crescents per volley still need 6 + 2 volleys
+await t.page.evaluate(async () => {
+  const s = window.__SKY_GAME__.scene.getScene('Game');
+  s.enemies.getChildren().forEach((x) => x.active && x.disableBody(true, true));
+  s.run.spawnAccumulatorMs = -1e12;
+  const mod = await import('/src/entities/enemies.ts');
+  const e = mod.spawnShip(s.world, 'defender', { x: 240, y: 300 });
+  e.setVelocity(0, 0);
+  s.player.setPosition(240, 700);
+  s.run.powerLevel = 13; s.run.nextFireAtMs = 0;
+  window.__def = e;
+  return 1;
+});
+await t.sleep(700);
+const midDef = await t.game(() => ({ alive: window.__def.active, left: window.__def.getData('state').shield.hitsLeft }));
+await t.sleep(1500);
+const endDef = await t.game(() => ({ alive: window.__def.active }));
+t.check('Lv13 needs several volleys (alive at 0.7s, dead by 2.2s)', midDef.alive && midDef.left > 0 && endDef.alive === false, { midDef, endDef });
+await t.game((s) => { s.run.nextFireAtMs = 1e12; s.run.spawnAccumulatorMs = 0; return 1; });
 // charger ram / shoot-down in isolation (no spawns, no stray bullets)
 await t.game((s) => { s.run.elapsedMs = 40000; return 1; });
 await t.sleep(300);

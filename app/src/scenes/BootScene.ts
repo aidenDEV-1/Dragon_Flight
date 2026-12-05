@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
+import { defenderRingAlpha } from '../logic/enemyStats';
 import { CRESCENT_GEOM, CRESCENT_STYLES, CRESCENT_TEXTURE, type CrescentStyle } from '../config/crescent';
 
 type Draw = (g: Phaser.GameObjects.Graphics) => void;
@@ -29,6 +30,25 @@ function beamTexture(key: string, w: number): TextureSpec {
       g.fillRect((w - band) / 2, 0, band, h);
       g.fillStyle(0xffffff, 1);
       g.fillRect(w / 2 - 1, 0, 2, h);
+    },
+  };
+}
+
+/** Defender: steel body with a red core; the grey shield ring fades as blocks are used (ringAlpha 0 = broken). */
+function defenderTexture(key: string, ringAlpha: number): TextureSpec {
+  return {
+    key,
+    width: 40,
+    height: 34,
+    draw: (g) => {
+      g.fillStyle(COLORS.defender);
+      g.fillRect(8, 8, 24, 18);
+      g.fillStyle(COLORS.defenderCore);
+      g.fillRect(16, 12, 8, 10);
+      if (ringAlpha > 0) {
+        g.lineStyle(3, COLORS.defenderShield, ringAlpha);
+        g.strokeEllipse(20, 17, 36, 30);
+      }
     },
   };
 }
@@ -197,27 +217,13 @@ const TEXTURES: TextureSpec[] = [
       g.fillCircle(6, 6, 2);
     },
   },
-  {
-    key: TextureKeys.EnemyDefender,
-    width: 40,
-    height: 34,
-    draw: (g) => {
-      g.fillStyle(COLORS.defender);
-      g.fillRect(8, 8, 24, 18);
-      g.lineStyle(3, COLORS.shield, 0.9);
-      g.strokeEllipse(20, 17, 36, 30);
-    },
-  },
-  {
-    // same size as EnemyDefender so swapping textures keeps the body size
-    key: TextureKeys.EnemyDefenderBroken,
-    width: 40,
-    height: 34,
-    draw: (g) => {
-      g.fillStyle(COLORS.defender);
-      g.fillRect(8, 8, 24, 18);
-    },
-  },
+  defenderTexture(TextureKeys.EnemyDefender, defenderRingAlpha(6)),
+  defenderTexture(TextureKeys.EnemyDefenderS5, defenderRingAlpha(5)),
+  defenderTexture(TextureKeys.EnemyDefenderS4, defenderRingAlpha(4)),
+  defenderTexture(TextureKeys.EnemyDefenderS3, defenderRingAlpha(3)),
+  defenderTexture(TextureKeys.EnemyDefenderS2, defenderRingAlpha(2)),
+  defenderTexture(TextureKeys.EnemyDefenderS1, defenderRingAlpha(1)),
+  defenderTexture(TextureKeys.EnemyDefenderBroken, 0), // same size: swapping keeps the body
   {
     key: TextureKeys.EnemyBulletLarge,
     width: 20,
