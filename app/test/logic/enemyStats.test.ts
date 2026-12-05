@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefenderShield, defenderRingAlpha, defenderVolleyHit, enemyHp, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
+import { createDefenderShield, defenderChargeProgress, defenderRingAlpha, defenderVolleyHit, enemyHp, fanAngles, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
 
 describe('enemyHp', () => {
   it('scales base HP per kind with a minimum of 1', () => {
@@ -77,5 +77,27 @@ describe('isInvulnerableKind', () => {
     expect(isInvulnerableKind('normal')).toBe(false);
     expect(isInvulnerableKind('charger')).toBe(false);
     expect(isInvulnerableKind('defender')).toBe(false);
+  });
+});
+
+describe('defender attack', () => {
+  it('fans shots around the aim', () => {
+    const d = Math.PI / 180;
+    const a = fanAngles(3, 0, 20);
+    expect(a[0]).toBeCloseTo(-10 * d);
+    expect(a[1]).toBeCloseTo(0);
+    expect(a[2]).toBeCloseTo(10 * d);
+    expect(fanAngles(1, 0.5, 20)).toEqual([0.5]);
+    expect(fanAngles(0, 0, 20)).toEqual([]);
+    const five = fanAngles(5, 1, 20);
+    expect(five[4] - five[0]).toBeCloseTo(20 * d);
+  });
+
+  it('reports charge progress 0 → 1', () => {
+    expect(defenderChargeProgress(0, 1800, 1800)).toBe(0);
+    expect(defenderChargeProgress(900, 1800, 1800)).toBeCloseTo(0.5);
+    expect(defenderChargeProgress(1800, 1800, 1800)).toBe(1);
+    expect(defenderChargeProgress(5000, 1800, 1800)).toBe(1);
+    expect(defenderChargeProgress(0, Infinity, 1800)).toBe(0);
   });
 });

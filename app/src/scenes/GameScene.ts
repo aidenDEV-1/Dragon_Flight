@@ -23,7 +23,7 @@ import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
 import { spawnMines } from '../entities/mines';
 import { HazardLayer } from '../entities/hazards';
 import { angleTo, type EnemyBulletSpec, getEnemyState, type HomingData, type World } from '../entities/world';
-import { isInvulnerableKind, steerHeading } from '../logic/enemyStats';
+import { DEFENDER, defenderChargeProgress, isInvulnerableKind, steerHeading } from '../logic/enemyStats';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
@@ -128,6 +128,8 @@ export class GameScene extends Phaser.Scene {
   /** P level caps on (e2e turns them off in lib.start for deterministic pickups) */
   private powerCapOn!: boolean;
   private volleyCounter!: number;
+  /** defender charge orbs, redrawn each frame */
+  private defenderCharge!: Phaser.GameObjects.Graphics;
   /** true while the Lv22 evolution cards are shown (world frozen like the boss intro) */
   private evolutionPicking!: boolean;
   private evoLayer!: Phaser.GameObjects.Container;
@@ -252,6 +254,7 @@ export class GameScene extends Phaser.Scene {
     this.nextPet2VolleyAtMs = 0;
     this.muzzleFlash = this.add.image(0, 0, TextureKeys.MuzzleFlash).setBlendMode(Phaser.BlendModes.ADD).setDepth(11).setVisible(false);
     this.muzzleFlashAtMs = -Infinity;
+    this.defenderCharge = this.add.graphics().setDepth(9);
     this.ultWave = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setDepth(ULT_WAVE.depth).setVisible(false);
     this.ultWaveAtMs = -Infinity;
     this.ultWaveX = 0;
@@ -414,6 +417,7 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
       if (enemy.active) updateEnemy(this.world, enemy, dt);
     }
+    this.drawDefenderCharges();
     if (this.boss) {
       this.boss.update(this.world, dt);
       if (this.boss) this.bossBar.update(this.boss.health, dt);
@@ -512,6 +516,24 @@ export class GameScene extends Phaser.Scene {
       bullet.setData('homing', null); // never inherit homing data from a pooled sprite
       bullet.setData('pet', false);
       bullet.setVelocity(0, -spec.speed);
+    }
+  }
+
+  /** Red orb under each on-screen defender, growing until it fires. */
+  private drawDefenderCharges(): void {
+    const g = this.defenderCharge.clear();
+    const now = this.run.elapsedMs;
+    for (const e of this.enemies.getChildren() as Sprite[]) {
+      if (!e.active || e.y < 0) continue;
+      const st = getEnemyState(e);
+      if (st.kind !== 'defender') continue;
+      const enraged = !!st.shield && !st.shield.up;
+      const p = defenderChargeProgress(now, st.nextFireAtMs, enraged ? DEFENDER.rageChargeMs : DEFENDER.chargeMs);
+      if (p <= 0) continue;
+      g.fillStyle(COLORS.defenderCore, 0.5 + 0.5 * p);
+      g.fillCircle(e.x, e.y + 20, 3 + 4 * p);
+      g.fillStyle(0xffffff, 0.9);
+      g.fillCircle(e.x, e.y + 20, 1.5 + 1.5 * p);
     }
   }
 
@@ -707,7 +729,7 @@ export class GameScene extends Phaser.Scene {
     const body = bullet.body as Phaser.Physics.Arcade.Body;
     if (spec.size === 'large') {
       bullet.setTexture(TextureKeys.EnemyBulletLarge).setRotation(0);
-      body.setCircle(8, 2, 2);
+      body.setCircle(6, 1, 1);
     } else if (spec.size === 'missile') {
       bullet.setTexture(TextureKeys.EnemyMissile).setRotation(spec.angleRad - Math.PI / 2);
       body.setCircle(5, 0, 4);
@@ -943,6 +965,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.pause();
     this.muzzleFlash.setVisible(false); // update() stops after game over: don't leave a frozen flash
     this.ultWave.clear().setVisible(false);
+    this.defenderCharge.clear();
     this.bossIntroLeftMs = 0;
     this.bossIntroLayer.setVisible(false);
     this.evolutionPicking = false;

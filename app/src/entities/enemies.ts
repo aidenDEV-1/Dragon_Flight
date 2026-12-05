@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
-import { CHARGER, createDefenderShield, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, steerHeading } from '../logic/enemyStats';
+import { CHARGER, createDefenderShield, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, steerHeading } from '../logic/enemyStats';
 import { initSniper, updateSniper } from './sniper';
 import { updateDrone } from './drones';
 import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
@@ -110,18 +110,22 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
       enemy.setRotation(st.heading - Math.PI / 2); // texture points down
       break;
     }
-    case 'defender':
-      if (enemy.y >= 0 && now >= st.nextFireAtMs) {
-        world.fireEnemyBullet({
-          x: enemy.x,
-          y: enemy.y + 16,
-          angleRad: angleTo(enemy, world.player),
-          speed: d.enemyBulletSpeed * DEFENDER.bulletSpeedMul,
-          size: 'large',
-        });
-        st.nextFireAtMs = now + DEFENDER.chargeMs;
+    case 'defender': {
+      const enraged = !!st.shield && !st.shield.up;
+      const chargeMs = enraged ? DEFENDER.rageChargeMs : DEFENDER.chargeMs;
+      if (enemy.y < 0) {
+        st.nextFireAtMs = now + chargeMs; // the charge only starts once it is on screen
+        break;
+      }
+      if (now >= st.nextFireAtMs) {
+        const aim = angleTo(enemy, world.player);
+        for (const a of fanAngles(enraged ? DEFENDER.rageShots : DEFENDER.shots, aim, DEFENDER.spreadDeg)) {
+          world.fireEnemyBullet({ x: enemy.x, y: enemy.y + 20, angleRad: a, speed: d.enemyBulletSpeed * DEFENDER.bulletSpeedMul, size: 'large' });
+        }
+        st.nextFireAtMs = now + chargeMs;
       }
       break;
+    }
     case 'sniper':
       updateSniper(world, enemy);
       break;

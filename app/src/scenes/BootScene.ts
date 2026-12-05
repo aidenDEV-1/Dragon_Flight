@@ -225,14 +225,15 @@ const TEXTURES: TextureSpec[] = [
   defenderTexture(TextureKeys.EnemyDefenderS1, defenderRingAlpha(1)),
   defenderTexture(TextureKeys.EnemyDefenderBroken, 0), // same size: swapping keeps the body
   {
+    // defender shot: red, a bit thicker than other enemy bullets (14px vs 8px)
     key: TextureKeys.EnemyBulletLarge,
-    width: 20,
-    height: 20,
+    width: 14,
+    height: 14,
     draw: (g) => {
-      g.fillStyle(0xce93d8);
-      g.fillCircle(10, 10, 9);
-      g.fillStyle(0xffffff, 0.7);
-      g.fillCircle(10, 10, 4);
+      g.fillStyle(COLORS.defenderCore);
+      g.fillCircle(7, 7, 7);
+      g.fillStyle(0xffcdd2, 1);
+      g.fillCircle(7, 7, 3);
     },
   },
   {

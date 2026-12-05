@@ -81,6 +81,20 @@ export function defenderRingAlpha(hitsLeft: number): number {
   return 0.25 + (0.65 * Math.min(hitsLeft, DEFENDER.shieldHits)) / DEFENDER.shieldHits;
 }
 
+/** n angles fanned around `aim` over spreadDeg (n = 1 → [aim]). */
+export function fanAngles(n: number, aim: number, spreadDeg: number): number[] {
+  if (n <= 0) return [];
+  if (n === 1) return [aim];
+  const spread = (spreadDeg * Math.PI) / 180;
+  return Array.from({ length: n }, (_, i) => aim - spread / 2 + (i * spread) / (n - 1));
+}
+
+/** 0 → 1 while a defender charges toward nextFireAtMs (chargeMs long). */
+export function defenderChargeProgress(nowMs: number, nextFireAtMs: number, chargeMs: number): number {
+  if (!Number.isFinite(nextFireAtMs) || chargeMs <= 0) return 0;
+  return Math.min(1, Math.max(0, 1 - (nextFireAtMs - nowMs) / chargeMs));
+}
+
 /** Kinds the player can never damage (snipers are dodge-only). */
 export function isInvulnerableKind(kind: ShipKind): boolean {
   return kind === 'sniper';
