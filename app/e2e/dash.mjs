@@ -1,4 +1,4 @@
-// Space dash: 120px over 0.1s, 0.1s invincibility, 3s cooldown, no-input = no dash, edge bump, HUD bar.
+// Space dash: 144px sideways (120px vertical) over 0.1s, 0.1s invincibility, 3s cooldown, no-input = no dash, edge bump, HUD bar.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -24,7 +24,7 @@ await t.sleep(150);
 await t.page.keyboard.up('ArrowRight');
 const x1 = await t.game((s) => s.player.x);
 await t.page.screenshot({ path: `${OUT}/dash-trail.png` });
-t.check('dash slides ~120px with ~0.1s invincibility', x1 - x0 >= 100 && x1 - x0 <= 180 && inv.inv > 0 && inv.inv <= 100.001 && inv.dashing, { moved: Math.round(x1 - x0), ...inv });
+t.check('dash slides ~144px sideways with ~0.1s invincibility', x1 - x0 >= 130 && x1 - x0 <= 220 && inv.inv > 0 && inv.inv <= 100.001 && inv.dashing, { moved: Math.round(x1 - x0), ...inv });
 
 // 2. HUD bar empties right after the dash
 const bar0 = await t.game((s) => s.hud.lastDashStep);

@@ -32,7 +32,7 @@ import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKin
 import { type BulletLook, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL } from '../logic/weapon';
 import { EVOLUTION_CARDS, evolutionBanner, isUltFinal, ULT_FINAL_BOSS_RATIO, ultChargeMultiplier, ultClearsBullets } from '../logic/evolution';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
-import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
+import { DASH, DASH_SPEED, DASH_SPEED_X, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { PET, petFollow, petLineOffsets } from '../logic/pet';
 import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame, ULT_FLAME, ultFlameFrame } from '../logic/effects';
@@ -50,7 +50,9 @@ import type { GameOverData } from './GameOverScene';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
 
-const PLAYER_SPEED = 300; // px/s
+/** px/s; horizontal is 1.2x so crossing the 576px field takes as long as the old 480px one */
+const PLAYER_SPEED_X = 360;
+const PLAYER_SPEED_Y = 300;
 const PLAYER_START_Y = GAME_HEIGHT - 100;
 const OFFSCREEN_MARGIN = 40;
 const STARFIELD_SPEED = 60; // px/s
@@ -489,7 +491,7 @@ export class GameScene extends Phaser.Scene {
     const now = this.run.elapsedMs;
     const dash = this.run.dash;
     if (isDashing(dash, now)) {
-      this.player.setVelocity(dash.dirX * DASH_SPEED, dash.dirY * DASH_SPEED);
+      this.player.setVelocity(dash.dirX * DASH_SPEED_X, dash.dirY * DASH_SPEED);
       if (now >= this.nextGhostAtMs) {
         this.spawnDashGhost();
         this.nextGhostAtMs = now + DASH_GHOST_INTERVAL_MS;
@@ -503,7 +505,7 @@ export class GameScene extends Phaser.Scene {
       x /= Math.SQRT2;
       y /= Math.SQRT2;
     }
-    this.player.setVelocity(x * PLAYER_SPEED, y * PLAYER_SPEED);
+    this.player.setVelocity(x * PLAYER_SPEED_X, y * PLAYER_SPEED_Y);
   }
 
   /** Stops the dash against a screen edge with a small camera shake (ship size never changes). */

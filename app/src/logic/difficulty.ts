@@ -1,4 +1,5 @@
 // Pure rules: must not import phaser (Vitest runs in node without a canvas).
+import { GAME_WIDTH } from '../config/constants';
 
 export const CYCLE_MS = 180_000;
 
@@ -153,7 +154,7 @@ export function getPressure(ct: CycleTime, ctx: DifficultyContext): number {
 
 export interface DifficultyParams {
   pressure: number;
-  /** ms between spawn events */
+  /** ms between spawn events (already scaled to the field width) */
   spawnIntervalMs: number;
   /** normal-type HP; other kinds multiply it */
   baseEnemyHp: number;
@@ -164,6 +165,11 @@ export interface DifficultyParams {
   /** ms between shots per enemy */
   enemyFireIntervalMs: number;
 }
+
+/** field width the spawn pacing was tuned for */
+export const REFERENCE_FIELD_WIDTH = 480;
+/** wider field → proportionally more frequent spawns, so enemies per pixel of width stay the same (576px: ×0.833) */
+export const SPAWN_WIDTH_SCALE = REFERENCE_FIELD_WIDTH / GAME_WIDTH;
 
 export const PARAM_LIMITS = {
   minSpawnIntervalMs: 220,
@@ -177,7 +183,7 @@ export function paramsFromPressure(pressure: number): DifficultyParams {
   const p = Number.isFinite(pressure) && pressure > 0 ? pressure : 0;
   return {
     pressure: p,
-    spawnIntervalMs: Math.max(PARAM_LIMITS.minSpawnIntervalMs, Math.round(1300 - 230 * p)),
+    spawnIntervalMs: Math.round(Math.max(PARAM_LIMITS.minSpawnIntervalMs, 1300 - 230 * p) * SPAWN_WIDTH_SCALE),
     baseEnemyHp: Math.min(PARAM_LIMITS.maxEnemyHp, 1 + Math.floor(p)),
     enemySpeed: Math.min(PARAM_LIMITS.maxEnemySpeed, 110 + 35 * p),
     enemyBulletSpeed: Math.min(PARAM_LIMITS.maxEnemyBulletSpeed, 170 + 45 * p),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDash, DASH, dashCooldownRatio, dashDirection, isDashing, tryStartDash } from '../../src/logic/dash';
+import { createDash, DASH, DASH_SPEED, DASH_SPEED_X, dashCooldownRatio, dashDirection, isDashing, tryStartDash } from '../../src/logic/dash';
 
 describe('dashDirection', () => {
   it('is null without input', () => {
@@ -44,5 +44,12 @@ describe('isDashing / dashCooldownRatio', () => {
     expect(dashCooldownRatio(s, 2500)).toBeCloseTo(0.5);
     expect(dashCooldownRatio(s, 4000)).toBe(1);
     expect(dashCooldownRatio(createDash(), 0)).toBe(1);
+  });
+});
+
+describe('dash speed', () => {
+  it('goes 1.2x farther sideways (144px vs 120px in 0.1s)', () => {
+    expect(DASH_SPEED_X).toBe(1440);
+    expect(DASH_SPEED).toBe(1200);
   });
 });

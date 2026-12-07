@@ -15,6 +15,7 @@ import {
   kindWeights,
   paramsFromPressure,
   PARAM_LIMITS,
+  SPAWN_WIDTH_SCALE,
   pickKind,
   toCycleTime,
   unlockedKinds,
@@ -84,10 +85,14 @@ describe('getPressure', () => {
 });
 
 describe('paramsFromPressure', () => {
+  it('scales spawn pacing to the field width', () => {
+    expect(SPAWN_WIDTH_SCALE).toBeCloseTo(480 / 576, 6);
+  });
+
   it('maps the starting pressure', () => {
     expect(paramsFromPressure(0.4)).toEqual({
       pressure: 0.4,
-      spawnIntervalMs: 1208,
+      spawnIntervalMs: 1007, // 1208 x 480/576
       baseEnemyHp: 1,
       enemySpeed: 124,
       enemyBulletSpeed: 188,
@@ -97,7 +102,7 @@ describe('paramsFromPressure', () => {
 
   it('caps every value', () => {
     const p = paramsFromPressure(100);
-    expect(p.spawnIntervalMs).toBe(PARAM_LIMITS.minSpawnIntervalMs);
+    expect(p.spawnIntervalMs).toBe(Math.round(PARAM_LIMITS.minSpawnIntervalMs * SPAWN_WIDTH_SCALE)); // 183
     expect(p.baseEnemyHp).toBe(PARAM_LIMITS.maxEnemyHp);
     expect(p.enemySpeed).toBe(PARAM_LIMITS.maxEnemySpeed);
     expect(p.enemyBulletSpeed).toBe(PARAM_LIMITS.maxEnemyBulletSpeed);
