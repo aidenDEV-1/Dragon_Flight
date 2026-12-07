@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
 import { defenderRingAlpha } from '../logic/enemyStats';
-import { CRESCENT_GEOM, CRESCENT_STYLES, CRESCENT_TEXTURE, type CrescentStyle } from '../config/crescent';
 
 type Draw = (g: Phaser.GameObjects.Graphics) => void;
 
@@ -49,59 +48,6 @@ function defenderTexture(key: string, ringAlpha: number): TextureSpec {
         g.lineStyle(3, COLORS.defenderShield, ringAlpha);
         g.strokeEllipse(20, 17, 36, 30);
       }
-    },
-  };
-}
-
-/** Thicker straight bolt (Lv6-8). */
-function boltTexture(key: string, w: number): TextureSpec {
-  return {
-    key,
-    width: w,
-    height: 14,
-    draw: (g) => {
-      g.fillStyle(COLORS.playerBullet);
-      g.fillRect(0, 0, w, 14);
-      g.fillStyle(0xffffff, 0.8);
-      g.fillRect(Math.floor(w / 2), 2, 1, 10); // bright core line
-    },
-  };
-}
-
-/**
- * Pointed lune path: outer circle from the left tip (150°) clockwise over the top to the right tip (390° = 30°),
- * then the inner circle (centre d lower) from the right tip (330°) anticlockwise over its top to the left tip (210°).
- * These angles only meet at the tips when r === d (CRESCENT_GEOM); recompute them if the geometry changes.
- */
-function lunePath(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number, d: number): void {
-  g.beginPath();
-  g.arc(cx, cy, r, (5 * Math.PI) / 6, (13 * Math.PI) / 6, false);
-  g.arc(cx, cy + d, r, (11 * Math.PI) / 6, (7 * Math.PI) / 6, true);
-  g.closePath();
-}
-
-/** Thick crescent (Lv9+) with a baked glow; the glow lives in the pad, outside the 14x11 hitbox. */
-function crescentTexture(key: string, style: CrescentStyle): TextureSpec {
-  const { radius: r, offset: d, pad } = CRESCENT_GEOM;
-  const cx = CRESCENT_TEXTURE.width / 2;
-  const cy = pad + r;
-  return {
-    key,
-    width: CRESCENT_TEXTURE.width,
-    height: CRESCENT_TEXTURE.height,
-    draw: (g) => {
-      for (const [w, a] of style.glow) {
-        g.lineStyle(w, style.color, a);
-        lunePath(g, cx, cy, r, d);
-        g.strokePath();
-      }
-      g.fillStyle(style.color, 1);
-      lunePath(g, cx, cy, r, d);
-      g.fillPath();
-      g.lineStyle(style.rim.width, 0xffffff, style.rim.alpha);
-      g.beginPath();
-      g.arc(cx, cy, r - 0.8, Math.PI * 1.2, Math.PI * 1.8, false);
-      g.strokePath();
     },
   };
 }
@@ -172,7 +118,7 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
-    // fortress drone: small magenta hexagon, barrel points down (rotate by aim - π/2)
+    // fortress drone: small lime hexagon, barrel points down (rotate by aim - π/2)
     key: TextureKeys.EnemyDrone,
     width: 18,
     height: 18,
@@ -182,25 +128,25 @@ const TEXTURES: TextureSpec[] = [
           const a = -Math.PI / 2 + (i * Math.PI) / 3;
           return { x: 9 + Math.cos(a) * r, y: 8 + Math.sin(a) * r };
         });
-      g.fillStyle(0x4a148c);
+      g.fillStyle(0x33691e);
       g.fillPoints(hex(7.5), true);
-      g.fillStyle(0xe040fb);
+      g.fillStyle(0x76ff03);
       g.fillPoints(hex(5), true);
-      g.fillStyle(0xf3e5f5);
+      g.fillStyle(0xf1f8e9);
       g.fillRect(7.5, 10, 3, 8);
       g.fillStyle(0xffffff);
       g.fillCircle(9, 8, 2);
     },
   },
   {
-    // drone shot: slightly larger magenta orb so players know a drone fired it
+    // drone shot: slightly larger lime orb so players know a drone fired it (violet is the player's breath)
     key: TextureKeys.EnemyBulletDrone,
     width: 12,
     height: 12,
     draw: (g) => {
-      g.fillStyle(0xe040fb, 0.35);
+      g.fillStyle(0x76ff03, 0.35);
       g.fillCircle(6, 6, 6);
-      g.fillStyle(0xe040fb);
+      g.fillStyle(0x76ff03);
       g.fillCircle(6, 6, 4.5);
       g.fillStyle(0xffffff);
       g.fillCircle(6, 6, 2);
@@ -237,27 +183,9 @@ const TEXTURES: TextureSpec[] = [
       g.fillRect(3, 0, 4, 5);
     },
   },
-  {
-    key: TextureKeys.PlayerBullet,
-    width: 4,
-    height: 14,
-    draw: (g) => {
-      g.fillStyle(COLORS.playerBullet);
-      g.fillRect(0, 0, 4, 14);
-    },
-  },
-  boltTexture(TextureKeys.PlayerBolt5, 5),
-  boltTexture(TextureKeys.PlayerBolt6, 6),
-  boltTexture(TextureKeys.PlayerBolt7, 7),
   beamTexture(TextureKeys.Beam8, 8),
   beamTexture(TextureKeys.Beam11, 11),
   beamTexture(TextureKeys.Beam14, 14),
-  crescentTexture(TextureKeys.Crescent, CRESCENT_STYLES.crescent),
-  crescentTexture(TextureKeys.CrescentAmber, CRESCENT_STYLES.crescentAmber),
-  crescentTexture(TextureKeys.CrescentOrange, CRESCENT_STYLES.crescentOrange),
-  crescentTexture(TextureKeys.CrescentEmber, CRESCENT_STYLES.crescentEmber),
-  crescentTexture(TextureKeys.CrescentBlaze, CRESCENT_STYLES.crescentBlaze),
-  crescentTexture(TextureKeys.CrescentInferno, CRESCENT_STYLES.crescentInferno),
   {
     key: TextureKeys.Pet,
     width: 14,
@@ -463,6 +391,17 @@ export class BootScene extends Phaser.Scene {
     this.load.image(TextureKeys.PlayerF1, `${base}player-dragon-1.png`);
     this.load.image(TextureKeys.PlayerF2, `${base}player-dragon-2.png`);
     this.load.image(TextureKeys.PlayerF3, `${base}player-dragon-3.png`);
+    // player shots: breath sprites under the old bolt / crescent keys (weapon look ids unchanged)
+    this.load.image(TextureKeys.PlayerBullet, `${base}breath-early-1.png`);
+    this.load.image(TextureKeys.PlayerBolt5, `${base}breath-early-6.png`);
+    this.load.image(TextureKeys.PlayerBolt6, `${base}breath-early-7.png`);
+    this.load.image(TextureKeys.PlayerBolt7, `${base}breath-early-8.png`);
+    this.load.image(TextureKeys.Crescent, `${base}breath-evo-9.png`);
+    this.load.image(TextureKeys.CrescentAmber, `${base}breath-evo-9.png`);
+    this.load.image(TextureKeys.CrescentOrange, `${base}breath-evo-9.png`);
+    this.load.image(TextureKeys.CrescentEmber, `${base}breath-evo-14.png`);
+    this.load.image(TextureKeys.CrescentBlaze, `${base}breath-evo-15.png`);
+    this.load.image(TextureKeys.CrescentInferno, `${base}breath-evo-16.png`);
   }
 
   create(): void {

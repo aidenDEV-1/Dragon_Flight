@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
 import { DRAGON_HITBOX_BOUNDS, hitboxAt, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, type Vec } from '../logic/playerHitbox';
-import { CRESCENT_GEOM, CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
+import { CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
 import {
   advanceCycleClock,
   createCycleClock,
@@ -81,6 +81,20 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
   beam8: TextureKeys.Beam8,
   beam11: TextureKeys.Beam11,
   beam14: TextureKeys.Beam14,
+};
+
+/** player bullet hitbox (w×h) on the front of each breath sprite; same sizes as the old bolts/crescents */
+const BULLET_BODIES: Partial<Record<BulletLook, { w: number; h: number }>> = {
+  bolt4: { w: 4, h: 14 },
+  bolt5: { w: 5, h: 14 },
+  bolt6: { w: 6, h: 14 },
+  bolt7: { w: 7, h: 14 },
+  crescent: { w: 14, h: 11 },
+  crescentAmber: { w: 14, h: 11 },
+  crescentOrange: { w: 14, h: 11 },
+  crescentEmber: { w: 14, h: 11 },
+  crescentBlaze: { w: 14, h: 11 },
+  crescentInferno: { w: 14, h: 11 },
 };
 
 /** Stored on each player bullet via setData('shot', ...). */
@@ -522,14 +536,15 @@ export class GameScene extends Phaser.Scene {
       bullet.enableBody(true, this.player.x + shot.offsetX, this.player.y - 18, true, true);
       // pooled: reset texture, body, rotation and per-shot data every time
       bullet.setTexture(texture).setRotation(0);
-      if (isCrescentLook(spec.look)) {
-        // the texture has a glow pad: keep the hitbox on the crescent itself.
-        // setSize(..., false) keeps the old offset, so a pooled sprite needs setOffset every time.
-        const body = bullet.body as Phaser.Physics.Arcade.Body;
-        body.setSize(CRESCENT_GEOM.bodyWidth, CRESCENT_GEOM.bodyHeight, false);
-        body.setOffset(CRESCENT_GEOM.pad, CRESCENT_GEOM.pad);
+      const body = bullet.body as Phaser.Physics.Arcade.Body;
+      const hb = BULLET_BODIES[spec.look];
+      if (hb) {
+        // breath sprites are larger than their hitbox: keep the old bolt/crescent hitbox on the front of the breath.
+        // setSize(..., false) keeps the old offset (and clears isCircle from pooled pet shots), so always setOffset.
+        body.setSize(hb.w, hb.h, false);
+        body.setOffset((bullet.width - hb.w) / 2, 2);
       } else {
-        bullet.setBodySize(bullet.width, bullet.height, true);
+        bullet.setBodySize(bullet.width, bullet.height, true); // beams
       }
       const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color, volleyId };
       bullet.setData('shot', data);

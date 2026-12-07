@@ -13,21 +13,21 @@ const isolate = () => t.game((s) => {
 });
 const fireAt = (lv) => t.game((s, lv) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return 1; }, lv);
 await isolate();
-for (const [lv, key] of [[9, 'bullet-crescent'], [10, 'bullet-crescent-amber'], [12, 'bullet-crescent-orange'], [14, 'bullet-crescent-ember'], [15, 'bullet-crescent-blaze'], [16, 'bullet-crescent-inferno'], [21, 'bullet-crescent-inferno']]) {
+for (const [lv, key, tw, th] of [[9, 'bullet-crescent', 16, 40], [10, 'bullet-crescent-amber', 16, 40], [12, 'bullet-crescent-orange', 16, 40], [14, 'bullet-crescent-ember', 17, 42], [15, 'bullet-crescent-blaze', 18, 44], [16, 'bullet-crescent-inferno', 20, 46], [21, 'bullet-crescent-inferno', 20, 46]]) {
   await fireAt(lv);
   await t.sleep(40);
   const st = await t.game((s) => {
     const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('pet'));
     return { key: b.texture.key, w: b.width, h: b.height, bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y };
   });
-  t.check(`Lv${lv} crescent texture + 14x11 hitbox`, st.key === key && st.w === 24 && st.h === 21 && st.bw === 14 && st.bh === 11 && st.ox === 5 && st.oy === 5, st);
+  t.check(`Lv${lv} crescent texture + 14x11 hitbox`, st.key === key && st.w === tw && st.h === th && st.bw === 14 && st.bh === 11 && st.ox === (tw - 14) / 2 && st.oy === 2, st);
   if (lv === 9 || lv === 16) { await t.sleep(200); await t.page.screenshot({ path: `${OUT}/effects-crescent-lv${lv}.png` }); }
 }
 // a bolt fired after a crescent must not keep the crescent's offset (pooled sprite)
 await fireAt(5);
 await t.sleep(40);
 const bolt = await t.game((s) => { const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('pet')); return { bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y }; });
-t.check('bolt hitbox reset after crescents', bolt.bw === 4 && bolt.bh === 14 && bolt.ox === 0 && bolt.oy === 0, bolt);
+t.check('bolt hitbox reset after crescents', bolt.bw === 4 && bolt.bh === 14 && bolt.ox === 2 && bolt.oy === 2, bolt);
 // muzzle flash: none for bolts, Lv9 one-line width, Lv13 five-line width, fades within 75ms
 const flashAfterFire = async (lv) => {
   await t.game((s, lv) => { s.run.powerLevel = lv; s.muzzleFlashAtMs = -Infinity; s.run.nextFireAtMs = 0; return 1; }, lv);
@@ -37,7 +37,7 @@ const flashAfterFire = async (lv) => {
 const f5 = await flashAfterFire(5);
 t.check('no muzzle flash for bolts (Lv5)', !f5.visible, f5);
 const f9 = await flashAfterFire(9);
-t.check('Lv9 muzzle flash: light orange, 3 lines (42px), in front of the ship', f9.visible && f9.w === 42 && f9.alpha > 0 && f9.tint === 0xffb74d && f9.dy === -20, f9);
+t.check('Lv9 muzzle flash: light orange, 3 lines (42px), in front of the ship', f9.visible && f9.w === 42 && f9.alpha > 0 && f9.tint === 0xe9d5ff && f9.dy === -20, f9);
 const f13 = await flashAfterFire(13);
 await t.page.screenshot({ path: `${OUT}/effects-muzzle-lv13.png` });
 t.check('Lv13 muzzle flash spans 5 lines (62px)', f13.visible && f13.w === 62, f13);
@@ -69,11 +69,11 @@ const sparkOnHit = async (lv, color) => {
   }
   return sparkState(color);
 };
-const sBolt = await sparkOnHit(1, 0xfff176);
-t.check('bolt hit makes yellow sparks', sBolt.n >= 1 && sBolt.ok && sBolt.alive > 0 && sBolt.alive <= 90, sBolt);
-const sCres = await sparkOnHit(9, 0xffb74d);
+const sBolt = await sparkOnHit(1, 0x80d8ff);
+t.check('bolt hit makes blue sparks', sBolt.n >= 1 && sBolt.ok && sBolt.alive > 0 && sBolt.alive <= 90, sBolt);
+const sCres = await sparkOnHit(9, 0xe9d5ff);
 await t.page.screenshot({ path: `${OUT}/effects-spark-lv9.png` });
-t.check('crescent hit makes orange sparks', sCres.n >= 1 && sCres.ok && sCres.alive > 0, sCres);
+t.check('breath hit makes violet sparks', sCres.n >= 1 && sCres.ok && sCres.alive > 0, sCres);
 await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
 await t.sleep(300);
 const faded = await t.game((s) => [...s.sparkEmitters.values()].reduce((a, e) => a + e.getAliveParticleCount(), 0));
