@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
-import { CHARGER, createDefenderShield, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, steerHeading } from '../logic/enemyStats';
+import { CHARGER, createDefenderShield, defenderFireAtOnBreak, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, steerHeading } from '../logic/enemyStats';
 import { initSniper, updateSniper } from './sniper';
 import { updateDrone } from './drones';
 import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
@@ -13,8 +13,7 @@ let spawnCounter = 0;
 
 /** index = shield blocks left (0 = broken) */
 const DEFENDER_TEXTURES = [
-  TextureKeys.EnemyDefenderBroken, TextureKeys.EnemyDefenderS1, TextureKeys.EnemyDefenderS2,
-  TextureKeys.EnemyDefenderS3, TextureKeys.EnemyDefenderS4, TextureKeys.EnemyDefenderS5, TextureKeys.EnemyDefender,
+  TextureKeys.EnemyDefenderBroken, TextureKeys.EnemyDefenderS1, TextureKeys.EnemyDefenderS2, TextureKeys.EnemyDefender,
 ] as const;
 
 const TEXTURES: Record<SpawnableShip, string> = {
@@ -79,7 +78,7 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     enemy.setVelocity(0, 0); // follows its fortress slot in updateDrone
   } else {
     enemy.setVelocity(0, d.enemySpeed * ENEMY_STATS.defender.speedMul);
-    state.shield = createDefenderShield();
+    state.shield = createDefenderShield(d.pressure); // spawn pressure >= 4.0: 2 body hits + instant 5-way on break
     state.nextFireAtMs = now + DEFENDER.chargeMs;
   }
 
@@ -146,7 +145,7 @@ export function onEnemyBulletHit(world: World, enemy: Sprite, baseDamage = 1, vo
     if (!r.counted) return false;
     st.shield = r.shield;
     enemy.setTexture(DEFENDER_TEXTURES[st.shield.hitsLeft]); // ring fades per block; same size keeps the body
-    if (r.shieldBroke) st.nextFireAtMs = Math.min(st.nextFireAtMs, world.now() + DEFENDER.rageChargeMs); // enrage sooner
+    if (r.shieldBroke) st.nextFireAtMs = defenderFireAtOnBreak(world.now(), st.nextFireAtMs, st.shield.bodyHitsLeft); // tough: 5-way right away
     if (r.dead) return true;
     enemy.setTintFill(0xffffff);
     world.scene.time.delayedCall(50, () => {

@@ -26,8 +26,11 @@ export function steerHeading(heading: number, target: number, maxTurn: number): 
 }
 
 export const DEFENDER = {
-  shieldHits: 6,
-  bodyHits: 2,
+  shieldHits: 3,
+  bodyHits: 1,
+  /** from this spawn pressure on, the body takes 2 hits and fires 5 at once when the shield breaks */
+  toughPressure: 4.0,
+  toughBodyHits: 2,
   /** attack (T02): charge time before each volley; shorter once the shield is gone */
   chargeMs: 1800,
   rageChargeMs: 1100,
@@ -39,16 +42,23 @@ export const DEFENDER = {
 
 export interface DefenderShield {
   up: boolean;
-  /** shield blocks left (6 → 0) */
+  /** shield blocks left (3 → 0) */
   hitsLeft: number;
-  /** body hits left once the shield is gone (2 → 0) */
+  /** body hits left once the shield is gone (1 → 0; 2 → 0 for tough defenders) */
   bodyHitsLeft: number;
   /** last counted volley; hits from the same volley count once */
   lastVolleyId: number | null;
 }
 
-export function createDefenderShield(): DefenderShield {
-  return { up: true, hitsLeft: DEFENDER.shieldHits, bodyHitsLeft: DEFENDER.bodyHits, lastVolleyId: null };
+/** pressure = difficulty at spawn: from DEFENDER.toughPressure on the body takes 2 hits. */
+export function createDefenderShield(pressure = 0): DefenderShield {
+  const bodyHits = pressure >= DEFENDER.toughPressure ? DEFENDER.toughBodyHits : DEFENDER.bodyHits;
+  return { up: true, hitsLeft: DEFENDER.shieldHits, bodyHitsLeft: bodyHits, lastVolleyId: null };
+}
+
+/** Shield just broke: tough defenders (2 body hits left) fire their 5-way volley right away; others charge 1.1s as before. */
+export function defenderFireAtOnBreak(nowMs: number, nextFireAtMs: number, bodyHitsLeft: number): number {
+  return bodyHitsLeft >= DEFENDER.toughBodyHits ? nowMs : Math.min(nextFireAtMs, nowMs + DEFENDER.rageChargeMs);
 }
 
 export interface DefenderHitResult {
@@ -61,7 +71,7 @@ export interface DefenderHitResult {
 
 /**
  * One volley = one hit, whatever the weapon (lines, piercing, beams). volleyId undefined = always a new volley
- * (direct calls in tests). The shield blocks fully; afterwards the body dies on its 2nd hit.
+ * (direct calls in tests). The shield blocks 3 volleys; afterwards the body dies after bodyHitsLeft hits (1, or 2 when tough).
  */
 export function defenderVolleyHit(shield: DefenderShield, volleyId?: number): DefenderHitResult {
   if (volleyId !== undefined && shield.lastVolleyId === volleyId) return { shield, counted: false, shieldBroke: false, dead: false };
@@ -75,7 +85,7 @@ export function defenderVolleyHit(shield: DefenderShield, volleyId?: number): De
   return { shield: { ...shield, bodyHitsLeft, lastVolleyId }, counted: true, shieldBroke: false, dead: bodyHitsLeft <= 0 };
 }
 
-/** Ring opacity for the remaining shield blocks: 6 → 0.9 … 1 → ~0.36; 0 = no ring. */
+/** Ring opacity for the remaining shield blocks: 3 → 0.9, 2 → ~0.68, 1 → ~0.47; 0 = no ring. */
 export function defenderRingAlpha(hitsLeft: number): number {
   if (hitsLeft <= 0) return 0;
   return 0.25 + (0.65 * Math.min(hitsLeft, DEFENDER.shieldHits)) / DEFENDER.shieldHits;

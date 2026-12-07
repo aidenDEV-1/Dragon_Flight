@@ -152,10 +152,7 @@ const TEXTURES: TextureSpec[] = [
       g.fillCircle(6, 6, 2);
     },
   },
-  defenderTexture(TextureKeys.EnemyDefender, defenderRingAlpha(6)),
-  defenderTexture(TextureKeys.EnemyDefenderS5, defenderRingAlpha(5)),
-  defenderTexture(TextureKeys.EnemyDefenderS4, defenderRingAlpha(4)),
-  defenderTexture(TextureKeys.EnemyDefenderS3, defenderRingAlpha(3)),
+  defenderTexture(TextureKeys.EnemyDefender, defenderRingAlpha(3)),
   defenderTexture(TextureKeys.EnemyDefenderS2, defenderRingAlpha(2)),
   defenderTexture(TextureKeys.EnemyDefenderS1, defenderRingAlpha(1)),
   defenderTexture(TextureKeys.EnemyDefenderBroken, 0), // same size: swapping keeps the body

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefenderShield, defenderChargeProgress, defenderRingAlpha, defenderVolleyHit, enemyHp, fanAngles, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
+import { createDefenderShield, defenderChargeProgress, defenderFireAtOnBreak, defenderRingAlpha, defenderVolleyHit, enemyHp, fanAngles, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
 
 describe('enemyHp', () => {
   it('scales base HP per kind with a minimum of 1', () => {
@@ -26,17 +26,17 @@ describe('steerHeading', () => {
 });
 
 describe('defender shield', () => {
-  it('starts with 6 blocks and 2 body hits', () => {
-    expect(createDefenderShield()).toEqual({ up: true, hitsLeft: 6, bodyHitsLeft: 2, lastVolleyId: null });
+  it('starts with 3 blocks and 1 body hit', () => {
+    expect(createDefenderShield()).toEqual({ up: true, hitsLeft: 3, bodyHitsLeft: 1, lastVolleyId: null });
   });
 
-  it('blocks 6 different volleys, breaking on the 6th', () => {
+  it('blocks 3 different volleys, breaking on the 3rd', () => {
     let shield = createDefenderShield();
-    for (let v = 1; v <= 6; v += 1) {
+    for (let v = 1; v <= 3; v += 1) {
       const r = defenderVolleyHit(shield, v);
       expect(r.counted).toBe(true);
       expect(r.dead).toBe(false);
-      expect(r.shieldBroke).toBe(v === 6);
+      expect(r.shieldBroke).toBe(v === 3);
       shield = r.shield;
     }
     expect(shield.up).toBe(false);
@@ -47,27 +47,42 @@ describe('defender shield', () => {
     const first = defenderVolleyHit(createDefenderShield(), 7);
     const again = defenderVolleyHit(first.shield, 7);
     expect(again.counted).toBe(false);
-    expect(again.shield.hitsLeft).toBe(5);
+    expect(again.shield.hitsLeft).toBe(2);
   });
 
   it('counts every call without a volley id', () => {
     const a = defenderVolleyHit(createDefenderShield());
-    expect(defenderVolleyHit(a.shield).shield.hitsLeft).toBe(4);
+    expect(defenderVolleyHit(a.shield).shield.hitsLeft).toBe(1);
   });
 
-  it('dies on the 2nd body hit after the shield', () => {
+  it('dies on the 1st body hit after the shield', () => {
     let shield = createDefenderShield();
-    for (let v = 1; v <= 6; v += 1) shield = defenderVolleyHit(shield, v).shield;
-    const b1 = defenderVolleyHit(shield, 7);
+    for (let v = 1; v <= 3; v += 1) shield = defenderVolleyHit(shield, v).shield;
+    expect(defenderVolleyHit(shield, 4).dead).toBe(true);
+  });
+
+  it('tough defenders (pressure >= 4.0) take 2 body hits', () => {
+    expect(createDefenderShield(4.0).bodyHitsLeft).toBe(2);
+    expect(createDefenderShield(3.99).bodyHitsLeft).toBe(1);
+    expect(createDefenderShield().bodyHitsLeft).toBe(1);
+    let shield = createDefenderShield(4.7);
+    for (let v = 1; v <= 3; v += 1) shield = defenderVolleyHit(shield, v).shield;
+    const b1 = defenderVolleyHit(shield, 4);
     expect(b1.dead).toBe(false);
-    expect(defenderVolleyHit(b1.shield, 8).dead).toBe(true);
+    expect(defenderVolleyHit(b1.shield, 5).dead).toBe(true);
+  });
+
+  it('fires at once on break only when tough', () => {
+    expect(defenderFireAtOnBreak(1000, 5000, 2)).toBe(1000);
+    expect(defenderFireAtOnBreak(1000, 5000, 1)).toBe(2100);
+    expect(defenderFireAtOnBreak(1000, 1500, 1)).toBe(1500);
   });
 
   it('fades the ring as blocks are used', () => {
-    expect(defenderRingAlpha(6)).toBeCloseTo(0.9);
-    expect(defenderRingAlpha(1)).toBeCloseTo(0.358, 3);
+    expect(defenderRingAlpha(3)).toBeCloseTo(0.9);
+    expect(defenderRingAlpha(1)).toBeCloseTo(0.467, 3);
     expect(defenderRingAlpha(0)).toBe(0);
-    for (let h = 6; h > 1; h -= 1) expect(defenderRingAlpha(h)).toBeGreaterThan(defenderRingAlpha(h - 1));
+    for (let h = 3; h > 1; h -= 1) expect(defenderRingAlpha(h)).toBeGreaterThan(defenderRingAlpha(h - 1));
   });
 });
 
