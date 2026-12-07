@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
-import { beforeSecondBoss } from '../logic/difficulty';
-import { CHARGER, clampToDownCone, createDefenderShield, earlyChargerStep, defenderFireAtOnBreak, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, normalEnemyHp, steerHeading } from '../logic/enemyStats';
+import { CHARGER, createDefenderShield, defenderFireAtOnBreak, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, normalEnemyHp, steerHeading } from '../logic/enemyStats';
 import { initSniper, updateSniper } from './sniper';
 import { updateDrone } from './drones';
 import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
@@ -61,7 +60,6 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     nextFireAtMs: Infinity,
     heading: 0,
     speed: 0,
-    chargerLock: null,
     shield: null,
     sniper: null,
     drone: null,
@@ -71,10 +69,7 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     enemy.setVelocity(0, d.enemySpeed * ENEMY_STATS.normal.speedMul);
     state.nextFireAtMs = now + Phaser.Math.Between(400, d.enemyFireIntervalMs);
   } else if (kind === 'charger') {
-    const early = beforeSecondBoss(world.bossesDefeated(), world.bossAlive());
-    state.chargerLock = early ? 'homing' : null;
-    const aim = angleTo(enemy, world.player);
-    state.heading = early ? clampToDownCone(aim) : aim;
+    state.heading = angleTo(enemy, world.player);
     state.speed = d.enemySpeed * ENEMY_STATS.charger.speedMul;
     enemy.setVelocity(Math.cos(state.heading) * state.speed, Math.sin(state.heading) * state.speed);
     enemy.setRotation(state.heading - Math.PI / 2);
@@ -105,13 +100,8 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
       }
       break;
     case 'charger': {
-      if (st.chargerLock) {
-        // before the 2nd boss: down-cone homing; a dodge (player outside the cone) releases it to fall straight down
-        const r = earlyChargerStep(st.heading, st.chargerLock, enemy, world.player, dtMs);
-        st.heading = r.heading;
-        st.chargerLock = r.lock;
-      } else if (enemy.y < world.player.y - CHARGER.stopSteerAboveMarginPx) {
-        // from the 2nd boss on: weak homing until it reaches the player's height, then fly straight past
+      // weak homing: steer only until it reaches the player's height, then fly straight past
+      if (enemy.y < world.player.y - CHARGER.stopSteerAboveMarginPx) {
         st.heading = steerHeading(st.heading, angleTo(enemy, world.player), (CHARGER.turnRadPerSec * dtMs) / 1000);
       }
       const maxSpeed = d.enemySpeed * ENEMY_STATS.charger.speedMul * CHARGER.maxSpeedMul;

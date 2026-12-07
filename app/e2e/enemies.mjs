@@ -152,35 +152,6 @@ const r2 = await t.page.evaluate(async () => {
 await t.sleep(1500); // bullets need ~0.5s to reach the charger
 const after2 = await t.game((s) => s.run.kills);
 t.check('charger shot down: kill +1', after2 === r2.k0 + 1, { after2, ...r2 });
-// before boss 2: a charger that has committed keeps its line when the player sidesteps
-const r3 = await t.page.evaluate(async () => {
-  const s = window.__SKY_GAME__.scene.getScene('Game');
-  const mod = await import('/src/entities/enemies.ts');
-  s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
-  s.run.nextFireAtMs = 1e12;
-  s.run.health = { ...s.run.health, hp: 3, invincibleUntilMs: 1e12, shield: false };
-  s.player.setPosition(288, 650);
-  window.__ch = mod.spawnShip(s.world, 'charger', { x: 288, y: 300 });
-  return { lock: window.__ch.getData('state').chargerLock };
-});
-await t.sleep(900); // reaches 160px above the player → committed
-const c1 = await t.game((s) => { const st = window.__ch.getData('state'); s.player.setPosition(120, 650); return { lock: st.chargerLock, x: window.__ch.x, y: window.__ch.y }; });
-await t.sleep(500);
-const c2 = await t.game(() => ({ lock: window.__ch.getData('state').chargerLock, x: window.__ch.x }));
-t.check('early charger: down-cone homing, keeps its line after a dodge',
-  r3.lock === 'homing' && c1.lock === 'committed' && c2.lock === 'committed' && Math.abs(c2.x - c1.x) < 4, { r3, c1, c2 });
-// from boss 2 on: regular homing (no lock)
-const lateLock = await t.page.evaluate(async () => {
-  const s = window.__SKY_GAME__.scene.getScene('Game');
-  const mod = await import('/src/entities/enemies.ts');
-  s.run.bossesDefeated = 2;
-  const e = mod.spawnShip(s.world, 'charger', { x: 288, y: 100 });
-  s.run.bossesDefeated = 0;
-  const lock = e.getData('state').chargerLock;
-  e.disableBody(true, true);
-  return lock;
-});
-t.check('late charger uses the regular homing', lateLock === null, lateLock);
 // normal HP by boss stage (no boss on screen here): 1 → 2 → 3 → 4
 const hps = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');

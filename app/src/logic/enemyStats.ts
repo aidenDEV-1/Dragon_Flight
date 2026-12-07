@@ -39,57 +39,13 @@ export function normalEnemyHp(bossesDefeated: number, bossAlive: boolean, sinceB
   return NORMAL_HP.late;
 }
 
-export const CHARGER = {
-  turnRadPerSec: 1.2,
-  accel: 120,
-  maxSpeedMul: 2.5,
-  stopSteerAboveMarginPx: 30,
-  /** until the 2nd boss: the heading stays within ±45° of straight down */
-  earlyConeRad: Math.PI / 4,
-  /** until the 2nd boss: stop steering this far above the player and keep the current line */
-  earlyCommitAbovePx: 160,
-  /** a released (dodged) charger turns back to straight down this fast */
-  releaseTurnRadPerSec: 4,
-} as const;
+export const CHARGER = { turnRadPerSec: 1.2, accel: 120, maxSpeedMul: 2.5, stopSteerAboveMarginPx: 30 } as const;
 
 /** Turn `heading` toward `target` by at most `maxTurn` radians along the shortest direction. */
 export function steerHeading(heading: number, target: number, maxTurn: number): number {
   const diff = Math.atan2(Math.sin(target - heading), Math.cos(target - heading));
   if (Math.abs(diff) <= maxTurn) return heading + diff;
   return heading + Math.sign(diff) * maxTurn;
-}
-
-/** early charger lock: homing (steering), committed (straight line, close to the player), released (dodged: falls straight down) */
-export type ChargerLock = 'homing' | 'committed' | 'released';
-
-const DOWN = Math.PI / 2;
-
-/** Clamp a heading to within ±earlyConeRad of straight down. */
-export function clampToDownCone(heading: number): number {
-  const off = Math.atan2(Math.sin(heading - DOWN), Math.cos(heading - DOWN));
-  const c = CHARGER.earlyConeRad;
-  return DOWN + Math.min(c, Math.max(-c, off));
-}
-
-/**
- * One frame of an early (before the 2nd boss) charger.
- * homing: the player outside the down cone → released; within earlyCommitAbovePx above the player → committed;
- * otherwise steer toward the player, clamped to the cone. committed: heading kept. released: turn back to straight down.
- */
-export function earlyChargerStep(
-  heading: number,
-  lock: ChargerLock,
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-  dtMs: number,
-): { heading: number; lock: ChargerLock } {
-  if (lock === 'released') return { heading: steerHeading(heading, DOWN, (CHARGER.releaseTurnRadPerSec * dtMs) / 1000), lock };
-  if (lock === 'committed') return { heading, lock };
-  const target = Math.atan2(to.y - from.y, to.x - from.x);
-  const off = Math.atan2(Math.sin(target - DOWN), Math.cos(target - DOWN));
-  if (Math.abs(off) > CHARGER.earlyConeRad) return earlyChargerStep(heading, 'released', from, to, dtMs);
-  if (from.y >= to.y - CHARGER.earlyCommitAbovePx) return { heading, lock: 'committed' };
-  return { heading: clampToDownCone(steerHeading(heading, target, (CHARGER.turnRadPerSec * dtMs) / 1000)), lock };
 }
 
 export const DEFENDER = {

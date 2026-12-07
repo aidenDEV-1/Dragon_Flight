@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { DifficultyParams } from '../logic/difficulty';
-import type { ChargerLock, DefenderShield, ShipKind } from '../logic/enemyStats';
+import type { DefenderShield, ShipKind } from '../logic/enemyStats';
 import type { Segment } from '../logic/geometry';
 import type { EdgeSide, SniperMode, SniperPhase } from '../logic/sniper';
 import type { HazardLayer } from './hazards';
@@ -74,8 +74,6 @@ export interface EnemyState {
   heading: number;
   /** px/s, current charger speed */
   speed: number;
-  /** charger spawned before the 2nd boss: gentle down-cone homing state; null = the regular (late) homing */
-  chargerLock: ChargerLock | null;
   shield: DefenderShield | null;
   sniper: SniperState | null;
   drone: DroneState | null;

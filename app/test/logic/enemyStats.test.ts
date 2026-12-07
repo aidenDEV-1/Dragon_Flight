@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NORMAL_HP, normalEnemyHp, CHARGER, clampToDownCone, createDefenderShield, earlyChargerStep, defenderChargeProgress, defenderFireAtOnBreak, defenderRingAlpha, defenderVolleyHit, enemyHp, fanAngles, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
+import { NORMAL_HP, normalEnemyHp, createDefenderShield, defenderChargeProgress, defenderFireAtOnBreak, defenderRingAlpha, defenderVolleyHit, enemyHp, fanAngles, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
 
 describe('enemyHp', () => {
   it('scales base HP per kind with a minimum of 1 (charger capped at 2)', () => {
@@ -117,49 +117,6 @@ describe('defender attack', () => {
     expect(defenderChargeProgress(1800, 1800, 1800)).toBe(1);
     expect(defenderChargeProgress(5000, 1800, 1800)).toBe(1);
     expect(defenderChargeProgress(0, Infinity, 1800)).toBe(0);
-  });
-});
-
-describe('early charger', () => {
-  const DOWN = Math.PI / 2;
-  it('clamps headings to ±45° of straight down', () => {
-    expect(clampToDownCone(DOWN)).toBeCloseTo(DOWN);
-    expect(clampToDownCone(0)).toBeCloseTo(Math.PI / 4);
-    expect(clampToDownCone(Math.PI)).toBeCloseTo((3 * Math.PI) / 4);
-    expect(Math.abs(clampToDownCone(-Math.PI / 2) - DOWN)).toBeCloseTo(Math.PI / 4);
-  });
-
-  it('homes toward the player inside the cone', () => {
-    const r = earlyChargerStep(DOWN, 'homing', { x: 288, y: 100 }, { x: 388, y: 600 }, 100);
-    expect(r.lock).toBe('homing');
-    expect(r.heading).toBeLessThan(DOWN);
-    expect(DOWN - r.heading).toBeLessThanOrEqual(0.12 + 1e-9);
-  });
-
-  it('releases on a sideways dodge and turns back to straight down', () => {
-    const r = earlyChargerStep(2.0, 'homing', { x: 288, y: 400 }, { x: 20, y: 500 }, 100);
-    expect(r.lock).toBe('released');
-    expect(r.heading).toBeCloseTo(1.6);
-  });
-
-  it('releases when the player goes above it', () => {
-    expect(earlyChargerStep(DOWN, 'homing', { x: 288, y: 400 }, { x: 288, y: 200 }, 100).lock).toBe('released');
-  });
-
-  it('commits to its line 160px above the player', () => {
-    expect(earlyChargerStep(1.5, 'homing', { x: 288, y: 450 }, { x: 300, y: 600 }, 100)).toEqual({ heading: 1.5, lock: 'committed' });
-    expect(earlyChargerStep(1.3, 'committed', { x: 0, y: 0 }, { x: 500, y: -100 }, 100)).toEqual({ heading: 1.3, lock: 'committed' });
-  });
-
-  it('stays released, falling straight down', () => {
-    const r = earlyChargerStep(DOWN, 'released', { x: 0, y: 0 }, { x: 0, y: 500 }, 100);
-    expect(r.heading).toBeCloseTo(DOWN);
-    expect(r.lock).toBe('released');
-  });
-
-  it('uses a 45° cone and commits at 160px', () => {
-    expect(CHARGER.earlyConeRad).toBeCloseTo(Math.PI / 4);
-    expect(CHARGER.earlyCommitAbovePx).toBe(160);
   });
 });
 
