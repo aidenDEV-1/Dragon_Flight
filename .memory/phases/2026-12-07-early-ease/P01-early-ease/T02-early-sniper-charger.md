@@ -286,4 +286,4 @@ Task: T02-early-sniper-charger
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 2c9a5ec

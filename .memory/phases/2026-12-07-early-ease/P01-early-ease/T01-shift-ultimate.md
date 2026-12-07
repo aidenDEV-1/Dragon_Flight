@@ -105,4 +105,4 @@ Task: T01-shift-ultimate
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: e8c3b14

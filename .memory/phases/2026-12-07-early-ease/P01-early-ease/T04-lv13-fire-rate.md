@@ -82,4 +82,4 @@ Task: T04-lv13-fire-rate
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: fc1c15f
