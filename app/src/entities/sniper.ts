@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH } from '../config/constants';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { extendRay } from '../logic/geometry';
-import { fireAgeMs, pickEdgeSide, pickSniperMode, SNIPER, sniperTimeline } from '../logic/sniper';
+import { type EdgeSide, fireAgeMs, pickEdgeSide, pickLaserSide, pickSniperMode, SNIPER, sniperTimeline } from '../logic/sniper';
 import { angleTo, EnemyState, getEnemyState, SniperState, Sprite, World } from './world';
 
 /** Sets the sniper's start position, entry velocity and state. Called from spawnShip. */
 export function initSniper(world: World, enemy: Sprite, state: EnemyState): void {
   const mode = pickSniperMode(Math.random());
-  const side = mode === 'edge' ? pickEdgeSide(Math.random()) : 'top';
+  let side: EdgeSide = mode === 'edge' ? pickEdgeSide(Math.random()) : 'top';
+  // after the first boss, laser snipers may come from any edge (one extra random only then: stubbed sequences stay valid)
+  if (mode === 'laser' && world.bossesDefeated() >= 1) side = pickLaserSide(Math.random());
 
   let start: { x: number; y: number };
   let target: { x: number; y: number };
@@ -23,10 +25,18 @@ export function initSniper(world: World, enemy: Sprite, state: EnemyState): void
     const x = Phaser.Math.Between(40, GAME_WIDTH - 40);
     start = { x, y: -20 };
     target = { x, y: 50 };
+  } else if (side === 'left' || side === 'right') {
+    const y = Phaser.Math.Between(120, 680);
+    start = { x: side === 'left' ? -20 : GAME_WIDTH + 20, y };
+    target = { x: side === 'left' ? SNIPER.edgeInset : GAME_WIDTH - SNIPER.edgeInset, y };
+  } else if (side === 'bottom') {
+    const x = Phaser.Math.Between(60, GAME_WIDTH - 60);
+    start = { x, y: GAME_HEIGHT + 20 };
+    target = { x, y: GAME_HEIGHT - SNIPER.edgeInset };
   } else {
     const x = Phaser.Math.Between(60, GAME_WIDTH - 60);
     start = { x, y: -20 };
-    target = { x, y: Phaser.Math.Between(60, 140) };
+    target = { x, y: SNIPER.edgeInset }; // was 60..140: stay at the edge instead of entering the field
   }
 
   enemy.setPosition(start.x, start.y);
@@ -56,7 +66,8 @@ export function updateSniper(world: World, enemy: Sprite): void {
   const player = world.player;
 
   if (phase !== sn.lastPhase) {
-    if (sn.lastPhase === 'enter') enemy.setPosition(sn.target.x, sn.target.y);
+    // body.reset snaps sprite and body together (setPosition alone lets the body drift a pixel)
+    if (sn.lastPhase === 'enter') (enemy.body as Phaser.Physics.Arcade.Body).reset(sn.target.x, sn.target.y);
 
     if (phase === 'align') {
       enemy.setVelocity(0, 0);
@@ -79,8 +90,9 @@ export function updateSniper(world: World, enemy: Sprite): void {
       enemy.setRotation(angle - Math.PI / 2);
     } else if (phase === 'leave') {
       const v = SNIPER.exitSpeed;
-      if (sn.mode === 'edge' && sn.side === 'left') enemy.setVelocity(-v, 0);
-      else if (sn.mode === 'edge' && sn.side === 'right') enemy.setVelocity(v, 0);
+      if (sn.side === 'left') enemy.setVelocity(-v, 0);
+      else if (sn.side === 'right') enemy.setVelocity(v, 0);
+      else if (sn.side === 'bottom') enemy.setVelocity(0, v);
       else enemy.setVelocity(0, -v);
     } else if (phase === 'cooldown') {
       enemy.setVelocity(0, 0);

@@ -74,4 +74,30 @@ for (const lv of [5, 9]) {
   const st1 = await t.game((s) => { const e = s.enemies.getChildren().find((x) => x.active && x.getData('state').kind === 'sniper'); s.run.nextFireAtMs = 1e12; return { alive: !!e, hp: e?.getData('state').hp, kills: s.run.kills, sparks: s.__sparkCount }; });
   t.check(`sniper ignores player bullets, no sparks (Lv${lv})`, st1.alive && st1.hp === st0.hp && st1.kills === st0.kills && st1.sparks === 0, { st0, st1 });
 }
+// after the first boss: laser snipers enter from any edge and aim at the ship
+const edges = {};
+for (const [side, r] of [['top', 0.1], ['left', 0.3], ['right', 0.6], ['bottom', 0.9]]) {
+  await setup();
+  await t.page.evaluate(async (r) => {
+    const s = window.__SKY_GAME__.scene.getScene('Game');
+    s.run.bossesDefeated = 1;
+    const orig = Math.random; const seq = [0.5, 0.9, r]; let i = 0;
+    Math.random = () => (i < seq.length ? seq[i++] : orig());
+    const mod = await import('/src/entities/enemies.ts');
+    const e = mod.spawnShip(s.world, 'sniper');
+    Math.random = orig;
+    window.__sn = e;
+    return 1;
+  }, r);
+  await t.sleep(1000);
+  edges[side] = await t.game((s) => ({ mode: window.__sn.getData('state').sniper.mode, side: window.__sn.getData('state').sniper.side, x: Math.round(window.__sn.x), y: Math.round(window.__sn.y), tel: s.hazards.telegraphs.length }));
+  if (side === 'bottom') await t.page.screenshot({ path: `${OUT}/sniper-bottom.png` });
+}
+await t.game((s) => { s.run.bossesDefeated = 0; return 1; });
+t.check('after boss 1, laser snipers come from all four edges and telegraph at the ship',
+  edges.top.side === 'top' && edges.top.y === 24
+  && edges.left.side === 'left' && edges.left.x === 24
+  && edges.right.side === 'right' && edges.right.x === 456
+  && edges.bottom.side === 'bottom' && edges.bottom.y === 776
+  && Object.values(edges).every((e) => e.mode === 'laser' && e.tel >= 1), edges);
 await t.finish();

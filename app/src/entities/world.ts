@@ -37,6 +37,8 @@ export interface World {
   difficulty(): DifficultyParams;
   fireEnemyBullet(spec: EnemyBulletSpec): Sprite | null;
   readonly hazards: HazardLayer;
+  /** bosses killed this run (stage-dependent enemy behaviour) */
+  bossesDefeated(): number;
 }
 
 export interface DroneState {

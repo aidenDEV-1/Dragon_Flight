@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EdgeSide, fireAgeMs, pickEdgeSide, pickSniperMode, SniperMode, sniperTimeline } from '../../src/logic/sniper';
+import { EdgeSide, fireAgeMs, pickEdgeSide, pickLaserSide, pickSniperMode, SniperMode, sniperTimeline } from '../../src/logic/sniper';
 
 describe('sniperTimeline', () => {
   it.each([
@@ -37,5 +37,18 @@ describe('random picks', () => {
 
   it('only ever picks the laser', () => {
     for (const r of [0, 0.2, 0.5, 0.8, 0.999]) expect(pickSniperMode(r)).toBe('laser');
+  });
+});
+
+describe('pickLaserSide', () => {
+  it.each<[number, EdgeSide]>([
+    [0, 'top'],
+    [0.2499, 'top'],
+    [0.3, 'left'],
+    [0.6, 'right'],
+    [0.75, 'bottom'],
+    [0.9, 'bottom'],
+  ])('%d → %s', (r, side) => {
+    expect(pickLaserSide(r)).toBe(side);
   });
 });

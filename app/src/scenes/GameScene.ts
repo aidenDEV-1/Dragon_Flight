@@ -328,6 +328,7 @@ export class GameScene extends Phaser.Scene {
       difficulty: () => this.diff,
       fireEnemyBullet: (spec) => this.fireEnemyBullet(spec),
       hazards: this.hazards,
+      bossesDefeated: () => this.run.bossesDefeated,
     };
 
     const kb = this.input.keyboard!;

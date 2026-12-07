@@ -1,7 +1,7 @@
 // Pure: must not import phaser.
 
 export type SniperMode = 'edge' | 'diagonal' | 'laser';
-export type EdgeSide = 'top' | 'left' | 'right';
+export type EdgeSide = 'top' | 'left' | 'right' | 'bottom';
 
 export const SNIPER = {
   enterMs: 600,
@@ -13,6 +13,8 @@ export const SNIPER = {
   laserHalfWidth: 6,
   bulletSpeed: 900,
   exitSpeed: 200,
+  /** laser snipers stop this far inside the screen edge (body center) */
+  edgeInset: 24,
 } as const;
 
 export type SniperPhase = 'enter' | 'align' | 'telegraph' | 'cooldown' | 'leave';
@@ -46,4 +48,12 @@ export function pickEdgeSide(random: number): EdgeSide {
   if (random < 1 / 3) return 'top';
   if (random < 2 / 3) return 'left';
   return 'right';
+}
+
+/** After the first boss: laser snipers enter from any edge (quarters: top, left, right, bottom). */
+export function pickLaserSide(random: number): EdgeSide {
+  if (random < 0.25) return 'top';
+  if (random < 0.5) return 'left';
+  if (random < 0.75) return 'right';
+  return 'bottom';
 }
