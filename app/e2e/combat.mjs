@@ -67,7 +67,7 @@ t.check('5 P2/FINAL transitions with 1s invulnerability', ph.phase === 'P2' && p
 await t.sleep(1200);
 const u0 = await t.game((s) => ({ hp: s.boss.health.hp, max: s.boss.health.maxHp, kills: s.run.kills }));
 await t.game((s) => { s.run.ultGauge = 100; s.run.health.invincibleUntilMs = 0; return 1; });
-await t.page.keyboard.press('Shift'); await t.sleep(30);
+await t.page.keyboard.press('Space'); await t.sleep(30);
 const u1 = await t.game((s) => ({ hp: s.boss?.health.hp ?? 0, gauge: s.run.ultGauge, inv: s.run.health.invincibleUntilMs - s.run.elapsedMs,
   onScreen: s.enemies.getChildren().filter((e) => e.active && e.y > -20 && e.y < 820 && e.getData('state').kind !== 'sniper').length }));
 t.check('7 ultimate: enemies cleared, boss -10%, invincible', u1.onScreen === 0 && u1.gauge < 1 && u1.inv > 1300 && near(u0.hp - u1.hp, u0.max * 0.1, 0.01), { u0, u1 });
@@ -102,7 +102,7 @@ const fps = [];
 for (let i = 0; i < 30; i++) {
   await t.game((s) => { if (s.boss) s.boss.health = { ...s.boss.health, hp: s.boss.health.maxHp * 0.2, phase: 'FINAL', invulnUntilMs: 0 }; return 1; });
   // dash every ~4s during the stress run (afterimages + edge bumps under load)
-  if (i % 4 === 0) { await t.page.keyboard.down(i % 8 ? 'ArrowLeft' : 'ArrowRight'); await t.page.keyboard.press('Space'); await t.sleep(120); await t.page.keyboard.up(i % 8 ? 'ArrowLeft' : 'ArrowRight'); }
+  if (i % 4 === 0) { await t.page.keyboard.down(i % 8 ? 'ArrowLeft' : 'ArrowRight'); await t.page.keyboard.press('Shift'); await t.sleep(120); await t.page.keyboard.up(i % 8 ? 'ArrowLeft' : 'ArrowRight'); }
   await t.sleep(1000);
   fps.push(await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps)));
 }

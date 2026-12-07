@@ -58,7 +58,7 @@ export class Hud {
     this.ultBar = scene.add.graphics().setDepth(HUD_DEPTH).setScrollFactor(0);
     make(DASH_BAR_X - 8, DASH_BAR_Y - 4, '12px', COLORS.muted).setOrigin(1, 0).setText('DASH');
     this.dashBar = scene.add.graphics().setDepth(HUD_DEPTH).setScrollFactor(0);
-    this.ultReady = make(ULT_BAR_X + ULT_BAR_W + 8, ULT_BAR_Y - 5, '14px', COLORS.accent, true).setText('SHIFT!').setVisible(false);
+    this.ultReady = make(ULT_BAR_X + ULT_BAR_W + 8, ULT_BAR_Y - 5, '14px', COLORS.accent, true).setText('SPACE!').setVisible(false);
     // stored ULT charges: right above the end of the ultimate bar (the dash bar only covers its left 80px)
     this.ultChargeText = make(ULT_BAR_X + ULT_BAR_W, ULT_BAR_Y - 18, '13px', COLORS.ultCharge, true).setOrigin(1, 0).setVisible(false);
     // evolution notice: top of the play field, faint and short so it never hides threats

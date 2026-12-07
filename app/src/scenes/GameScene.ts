@@ -401,11 +401,13 @@ export class GameScene extends Phaser.Scene {
 
     kb.on('keydown-ESC', this.pauseGame);
     // keyboard listeners are removed by Phaser on scene shutdown (unlike game.events below)
-    // ultimate = Shift (either side); OS key-repeat is ignored so holding Shift spends one charge only
-    kb.on('keydown-SHIFT', (event: KeyboardEvent) => {
+    // ultimate = Space, dash = Shift (either side); OS key-repeat is ignored so holding a key acts once
+    kb.on('keydown-SPACE', (event: KeyboardEvent) => {
       if (!event.repeat) this.useUltimate();
     });
-    kb.on('keydown-SPACE', this.useDash);
+    kb.on('keydown-SHIFT', (event: KeyboardEvent) => {
+      if (!event.repeat) this.useDash();
+    });
     // game.events outlives this scene: listeners MUST be removed on shutdown or they pile up per restart
     this.game.events.on(Phaser.Core.Events.BLUR, this.pauseGame);
     this.game.events.on(Phaser.Core.Events.HIDDEN, this.pauseGame);
