@@ -102,4 +102,4 @@ Task: T02-move-density
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 655094f
