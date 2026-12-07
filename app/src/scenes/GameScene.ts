@@ -333,6 +333,7 @@ export class GameScene extends Phaser.Scene {
       hazards: this.hazards,
       bossesDefeated: () => this.run.bossesDefeated,
       bossAlive: () => this.boss !== null,
+      sinceBossKillMs: () => this.run.elapsedMs - this.run.lastBossKillAtMs,
     };
 
     const kb = this.input.keyboard!;

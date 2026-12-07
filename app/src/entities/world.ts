@@ -41,6 +41,8 @@ export interface World {
   bossesDefeated(): number;
   /** a boss is on screen (this.boss !== null) */
   bossAlive(): boolean;
+  /** ms since the last boss kill (Infinity before the first kill) */
+  sinceBossKillMs(): number;
 }
 
 export interface DroneState {

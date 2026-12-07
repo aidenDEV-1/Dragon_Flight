@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
 import { beforeSecondBoss } from '../logic/difficulty';
-import { CHARGER, clampToDownCone, createDefenderShield, earlyChargerStep, defenderFireAtOnBreak, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, steerHeading } from '../logic/enemyStats';
+import { CHARGER, clampToDownCone, createDefenderShield, earlyChargerStep, defenderFireAtOnBreak, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, normalEnemyHp, steerHeading } from '../logic/enemyStats';
 import { initSniper, updateSniper } from './sniper';
 import { updateDrone } from './drones';
 import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
@@ -56,7 +56,8 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
   const state: EnemyState = {
     kind,
     spawnId: ++spawnCounter,
-    hp: enemyHp(kind, d.baseEnemyHp),
+    // normal: by boss stage (1/2/3/4); other kinds still scale with pressure (charger capped at 2)
+    hp: kind === 'normal' ? normalEnemyHp(world.bossesDefeated(), world.bossAlive(), world.sinceBossKillMs()) : enemyHp(kind, d.baseEnemyHp),
     nextFireAtMs: Infinity,
     heading: 0,
     speed: 0,

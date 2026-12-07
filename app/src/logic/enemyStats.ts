@@ -1,19 +1,42 @@
 // Pure rules: must not import phaser.
-import type { EnemyKind } from './difficulty';
+import { type EnemyKind, NEXT_BOSS_DELAY_MS } from './difficulty';
 
 /** Kinds that are physics sprites (mines are hazard zones, not ships). 'drone' is boss-summoned only (never in the random spawn table). */
 export type ShipKind = Exclude<EnemyKind, 'mine'> | 'drone';
 
-export const ENEMY_STATS: Record<ShipKind, { hpMul: number; speedMul: number }> = {
+/** maxHp: optional HP ceiling (charger: never tougher than 2 hits of 1 damage) */
+export const ENEMY_STATS: Record<ShipKind, { hpMul: number; speedMul: number; maxHp?: number }> = {
   normal: { hpMul: 1, speedMul: 1 },
-  charger: { hpMul: 0.6, speedMul: 1.3 },
+  charger: { hpMul: 0.6, speedMul: 1.3, maxHp: 2 },
   sniper: { hpMul: 1.5, speedMul: 0 },
   defender: { hpMul: 3, speedMul: 0.45 },
   drone: { hpMul: 2, speedMul: 0 },
 };
 
 export function enemyHp(kind: ShipKind, baseHp: number): number {
-  return Math.max(1, Math.round(baseHp * ENEMY_STATS[kind].hpMul));
+  const s = ENEMY_STATS[kind];
+  return Math.min(s.maxHp ?? Infinity, Math.max(1, Math.round(baseHp * s.hpMul)));
+}
+
+/** Normal-type HP by boss stage (user schedule), not by pressure. */
+export const NORMAL_HP = {
+  beforeFirstBoss: 1,
+  untilSecondBoss: 2,
+  fromSecondBoss: 3,
+  /** from this long before the 3rd boss (= 20s after the 2nd boss kill) on, and for the rest of the run */
+  late: 4,
+  lateLeadMs: 20_000,
+} as const;
+
+/**
+ * 1 before the 1st boss appears → 2 from the 1st boss until the 2nd appears → 3 from the 2nd boss
+ * → 4 from 20s before the 3rd boss (the next boss comes NEXT_BOSS_DELAY_MS after a kill) onward.
+ */
+export function normalEnemyHp(bossesDefeated: number, bossAlive: boolean, sinceBossKillMs: number): number {
+  if (bossesDefeated <= 0) return bossAlive ? NORMAL_HP.untilSecondBoss : NORMAL_HP.beforeFirstBoss;
+  if (bossesDefeated === 1) return bossAlive ? NORMAL_HP.fromSecondBoss : NORMAL_HP.untilSecondBoss;
+  if (bossesDefeated === 2 && !bossAlive && sinceBossKillMs < NEXT_BOSS_DELAY_MS - NORMAL_HP.lateLeadMs) return NORMAL_HP.fromSecondBoss;
+  return NORMAL_HP.late;
 }
 
 export const CHARGER = {

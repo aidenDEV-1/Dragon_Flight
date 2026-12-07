@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CHARGER, clampToDownCone, createDefenderShield, earlyChargerStep, defenderChargeProgress, defenderFireAtOnBreak, defenderRingAlpha, defenderVolleyHit, enemyHp, fanAngles, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
+import { NORMAL_HP, normalEnemyHp, CHARGER, clampToDownCone, createDefenderShield, earlyChargerStep, defenderChargeProgress, defenderFireAtOnBreak, defenderRingAlpha, defenderVolleyHit, enemyHp, fanAngles, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
 
 describe('enemyHp', () => {
-  it('scales base HP per kind with a minimum of 1', () => {
+  it('scales base HP per kind with a minimum of 1 (charger capped at 2)', () => {
     expect(enemyHp('normal', 3)).toBe(3);
     expect(enemyHp('charger', 1)).toBe(1);
-    expect(enemyHp('charger', 5)).toBe(3);
+    expect(enemyHp('charger', 5)).toBe(2);
+    expect(enemyHp('charger', 10)).toBe(2);
+    expect(enemyHp('charger', 3)).toBe(2);
+    expect(enemyHp('drone', 5)).toBe(10);
     expect(enemyHp('defender', 2)).toBe(6);
   });
 });
@@ -157,5 +160,24 @@ describe('early charger', () => {
   it('uses a 45° cone and commits at 160px', () => {
     expect(CHARGER.earlyConeRad).toBeCloseTo(Math.PI / 4);
     expect(CHARGER.earlyCommitAbovePx).toBe(160);
+  });
+});
+
+describe('normalEnemyHp', () => {
+  it('steps with the boss stage: 1 / 2 / 3 / 4', () => {
+    expect(normalEnemyHp(0, false, Infinity)).toBe(1);
+    expect(normalEnemyHp(0, true, Infinity)).toBe(2);
+    expect(normalEnemyHp(1, false, 5_000)).toBe(2);
+    expect(normalEnemyHp(1, false, 39_000)).toBe(2);
+    expect(normalEnemyHp(1, true, 50_000)).toBe(3);
+    expect(normalEnemyHp(2, false, 0)).toBe(3);
+    expect(normalEnemyHp(2, false, 19_999)).toBe(3);
+    expect(normalEnemyHp(2, false, 20_000)).toBe(4);
+    expect(normalEnemyHp(2, true, 60_000)).toBe(4);
+    expect(normalEnemyHp(3, false, 1_000)).toBe(4);
+    expect(normalEnemyHp(6, true, 0)).toBe(4);
+  });
+  it('turns 4 twenty seconds before the 3rd boss', () => {
+    expect(NORMAL_HP.lateLeadMs).toBe(20_000);
   });
 });

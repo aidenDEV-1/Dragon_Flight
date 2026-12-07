@@ -181,6 +181,37 @@ const lateLock = await t.page.evaluate(async () => {
   return lock;
 });
 t.check('late charger uses the regular homing', lateLock === null, lateLock);
+// normal HP by boss stage (no boss on screen here): 1 → 2 → 3 → 4
+const hps = await t.page.evaluate(async () => {
+  const s = window.__SKY_GAME__.scene.getScene('Game');
+  const mod = await import('/src/entities/enemies.ts');
+  const saved = { d: s.run.bossesDefeated, k: s.run.lastBossKillAtMs };
+  const hpAt = (defeated, sinceKillMs) => {
+    s.run.bossesDefeated = defeated;
+    s.run.lastBossKillAtMs = s.run.elapsedMs - sinceKillMs;
+    const e = mod.spawnShip(s.world, 'normal', { x: 100, y: -30 });
+    const hp = e.getData('state').hp;
+    e.disableBody(true, true);
+    return hp;
+  };
+  const out = [hpAt(0, Infinity), hpAt(1, 5000), hpAt(2, 5000), hpAt(2, 25000)];
+  s.run.bossesDefeated = saved.d; s.run.lastBossKillAtMs = saved.k;
+  return out;
+});
+t.check('normal HP by boss stage 1/2/3/4', hps.join() === '1,2,3,4', hps);
+// charger HP never above 2, even at high pressure (diff is replaced every frame, so set and read in one call)
+const chHp = await t.page.evaluate(async () => {
+  const s = window.__SKY_GAME__.scene.getScene('Game');
+  const mod = await import('/src/entities/enemies.ts');
+  const saved = s.diff;
+  s.diff = { ...saved, baseEnemyHp: 10 };
+  const e = mod.spawnShip(s.world, 'charger', { x: 100, y: -30 });
+  s.diff = saved;
+  const hp = e.getData('state').hp;
+  e.disableBody(true, true);
+  return hp;
+});
+t.check('charger HP capped at 2', chHp === 2, chHp);
 const fps = await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps));
 t.check('fps', fps >= 55, fps);
 await t.finish();
