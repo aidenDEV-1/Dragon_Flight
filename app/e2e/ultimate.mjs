@@ -45,11 +45,11 @@ t.check('ultimate clears on-screen enemies with kill credit', before.onScreen > 
 t.check('gauge reset, ~1.5s invincible', after.gauge < 1 && after.inv > 1300 && after.inv <= 1500, after);
 // shockwave: rings spread from the cast point and are gone after ~1.2s
 await t.sleep(250);
-const wave = await t.game((s) => ({ visible: s.ultWave.visible, since: Math.round(s.run.elapsedMs - s.ultWaveAtMs), dx: Math.round(s.ultWaveX - s.player.x) }));
+const wave = await t.game((s) => ({ visible: s.ultWave.visible, since: Math.round(s.run.elapsedMs - s.ultWaveAtMs), dx: Math.round(s.ultWaveX - s.player.x), flame: s.ultFlame.visible, flameY: Math.round(s.ultFlame.y - s.ultWaveY) }));
 await t.page.screenshot({ path: `${OUT}/ultimate-wave.png` });
 await t.sleep(1100);
-const waveGone = await t.game((s) => s.ultWave.visible);
-t.check('ultimate shockwave spreads then fades', wave.visible && wave.since > 200 && wave.since < 600 && waveGone === false, { wave, waveGone });
+const waveGone = await t.game((s) => s.ultWave.visible || s.ultFlame.visible);
+t.check('ultimate shockwave and dragon flame rise, then fade', wave.visible && wave.flame && wave.flameY < -100 && wave.since > 200 && wave.since < 600 && waveGone === false, { wave, waveGone });
 t.check('enemy bullets kept', before.bullets === 0 || after.bullets > 0, { before: before.bullets, after: after.bullets });
 t.check('sniper survives the ultimate', sniperAlive, { sniperId });
 // stored charges: usable below 100% (gauge untouched), a full gauge is spent first, label hidden at zero
@@ -70,6 +70,14 @@ await t.sleep(50);
 const c3 = await t.game((s) => ({ shown: s.hud.ultChargeText.visible, ready: s.hud.ultReady.visible }));
 t.check('charge label hidden at zero', c3.shown === false && c3.ready === false, c3);
 // ult evolution: Lv22 bonus charge, faster gauge, bullet clear; Lv23/24 notices; Lv24 golden 5-ring wave
+// isolate: no spawns or stray kills/drops (kill charge and P drops would skew the gauge and level checks)
+await t.game((s) => {
+  s.run.spawnAccumulatorMs = -1e12;
+  s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  s.run.nextBonusAtMs = Infinity;
+  return 1;
+});
 await t.game((s) => { s.run.evolution = null; s.run.powerLevel = 21; s.run.ultCharges = 0; s.openEvolutionPicker(); s.chooseEvolution('ult'); return 1; });
 const e22 = await t.game((s) => ({ lv: s.run.powerLevel, charges: s.run.ultCharges, evo: s.run.evolution }));
 t.check('choosing the ult evolution gives one stored charge', e22.lv === 22 && e22.charges === 1 && e22.evo === 'ult', e22);

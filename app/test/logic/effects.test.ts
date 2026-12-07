@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ultFlameFrame } from '../../src/logic/effects';
 import { HIT_SPARK, muzzleFlashFrame, muzzleFlashWidthPx, ultWaveRings, bossIntroFrame } from '../../src/logic/effects';
 
 describe('muzzleFlashWidthPx', () => {
@@ -100,5 +101,21 @@ describe('ultWaveRings (final)', () => {
     expect(rings).toHaveLength(5);
     expect(rings[4].color).toBe(0xffb300);
     expect(ultWaveRings(0, true)[0].color).toBe(0xffffff);
+  });
+});
+
+describe('ultFlameFrame', () => {
+  it('is null outside the 0.9s window', () => {
+    expect(ultFlameFrame(-1)).toBeNull();
+    expect(ultFlameFrame(900)).toBeNull();
+    expect(ultFlameFrame(Number.NaN)).toBeNull();
+  });
+
+  it('starts small at the ship and rises while fading', () => {
+    expect(ultFlameFrame(0)).toEqual({ dy: -0, scale: 0.45, alpha: 1 });
+    const f = ultFlameFrame(450)!;
+    expect(f.dy).toBeCloseTo(-525);
+    expect(f.scale).toBeCloseTo(0.8625);
+    expect(f.alpha).toBeCloseTo(0.5);
   });
 });

@@ -14,6 +14,7 @@ export const TextureKeys = {
   PlayerF1: 'player-f1',
   PlayerF2: 'player-f2',
   PlayerF3: 'player-f3',
+  UltFlame: 'ult-dragon-flame',
   Player: 'player',
   Enemy: 'enemy',
   EnemyCharger: 'enemy-charger',

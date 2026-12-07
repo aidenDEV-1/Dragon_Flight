@@ -120,3 +120,14 @@ export function bossIntroFrame(sinceMs: number, durationMs: number = BOSS_INTRO.
   const blinkOn = s >= BOSS_INTRO.steadyFromMs || Math.floor(s / BOSS_INTRO.blinkMs) % 2 === 0;
   return { overlayAlpha: BOSS_INTRO.overlayAlpha * fade, stripe, textAlpha: blinkOn ? fade : 0.25 * fade };
 }
+
+/** Ultimate dragon flame: rises from the ship with the shockwave. */
+export const ULT_FLAME = { durationMs: 900, riseY: 700, startScale: 0.45, endScale: 1, depth: 49 } as const;
+
+/** ms since the ultimate → flame offset/scale/alpha; null outside the 0.9s window. */
+export function ultFlameFrame(sinceMs: number): { dy: number; scale: number; alpha: number } | null {
+  if (!(sinceMs >= 0) || sinceMs >= ULT_FLAME.durationMs) return null;
+  const s = sinceMs / ULT_FLAME.durationMs;
+  const eased = 1 - (1 - s) * (1 - s);
+  return { dy: -ULT_FLAME.riseY * eased, scale: ULT_FLAME.startScale + (ULT_FLAME.endScale - ULT_FLAME.startScale) * eased, alpha: 1 - s };
+}

@@ -34,7 +34,7 @@ import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { PET, petAimAngles, petFollow, pickPetTarget } from '../logic/pet';
-import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame } from '../logic/effects';
+import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame, ULT_FLAME, ultFlameFrame } from '../logic/effects';
 import {
   pickUltSource,
   chargeByTime,
@@ -157,6 +157,8 @@ export class GameScene extends Phaser.Scene {
   private ultWaveY!: number;
   /** last ultimate was the Lv24 ult-evolution version (golden 5-ring wave) */
   private ultWaveFinal!: boolean;
+  /** ultimate dragon flame, driven by the same clock as the shockwave */
+  private ultFlame!: Phaser.GameObjects.Image;
   /** boss intro length; e2e sets 0 in lib.start() to keep boss timings deterministic */
   private bossIntroMs!: number;
   /** > 0 while the intro freeze is running */
@@ -294,6 +296,7 @@ export class GameScene extends Phaser.Scene {
     this.ultWaveX = 0;
     this.ultWaveY = 0;
     this.ultWaveFinal = false;
+    this.ultFlame = this.add.image(0, 0, TextureKeys.UltFlame).setBlendMode(Phaser.BlendModes.ADD).setDepth(ULT_FLAME.depth).setVisible(false);
     // display objects die on shutdown, so emitters are rebuilt on every create()
     this.sparkEmitters = new Map();
     for (const color of SPARK_COLORS) {
@@ -573,6 +576,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawUltWave(): void {
+    const flame = ultFlameFrame(this.run.elapsedMs - this.ultWaveAtMs);
+    if (flame) this.ultFlame.setVisible(true).setPosition(this.ultWaveX, this.ultWaveY + flame.dy).setScale(flame.scale).setAlpha(flame.alpha);
+    else if (this.ultFlame.visible) this.ultFlame.setVisible(false);
     const rings = ultWaveRings(this.run.elapsedMs - this.ultWaveAtMs, this.ultWaveFinal);
     if (rings.length === 0) {
       if (this.ultWave.visible) this.ultWave.clear().setVisible(false);
@@ -1000,6 +1006,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.pause();
     this.muzzleFlash.setVisible(false); // update() stops after game over: don't leave a frozen flash
     this.ultWave.clear().setVisible(false);
+    this.ultFlame.setVisible(false);
     this.defenderCharge.clear();
     this.bossIntroLeftMs = 0;
     this.bossIntroLayer.setVisible(false);

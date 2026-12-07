@@ -391,6 +391,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image(TextureKeys.PlayerF1, `${base}player-dragon-1.png`);
     this.load.image(TextureKeys.PlayerF2, `${base}player-dragon-2.png`);
     this.load.image(TextureKeys.PlayerF3, `${base}player-dragon-3.png`);
+    this.load.image(TextureKeys.UltFlame, `${base}ult-dragon-flame.png`);
     // player shots: breath sprites under the old bolt / crescent keys (weapon look ids unchanged)
     this.load.image(TextureKeys.PlayerBullet, `${base}breath-early-1.png`);
     this.load.image(TextureKeys.PlayerBolt5, `${base}breath-early-6.png`);
