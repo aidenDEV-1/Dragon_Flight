@@ -67,7 +67,7 @@ t.check('5 P2/FINAL transitions with 1s invulnerability', ph.phase === 'P2' && p
 await t.sleep(1200);
 const u0 = await t.game((s) => ({ hp: s.boss.health.hp, max: s.boss.health.maxHp, kills: s.run.kills }));
 await t.game((s) => { s.run.ultGauge = 100; s.run.health.invincibleUntilMs = 0; return 1; });
-await t.page.keyboard.press('r'); await t.sleep(30);
+await t.page.keyboard.press('Shift'); await t.sleep(30);
 const u1 = await t.game((s) => ({ hp: s.boss?.health.hp ?? 0, gauge: s.run.ultGauge, inv: s.run.health.invincibleUntilMs - s.run.elapsedMs,
   onScreen: s.enemies.getChildren().filter((e) => e.active && e.y > -20 && e.y < 820 && e.getData('state').kind !== 'sniper').length }));
 t.check('7 ultimate: enemies cleared, boss -10%, invincible', u1.onScreen === 0 && u1.gauge < 1 && u1.inv > 1300 && near(u0.hp - u1.hp, u0.max * 0.1, 0.01), { u0, u1 });

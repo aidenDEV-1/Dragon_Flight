@@ -59,7 +59,7 @@ await t.page.keyboard.up('ArrowRight');
 const bump = await t.game((s) => ({ bumped: s.run.dash.bumped, x: Math.round(s.player.x), sx: s.player.scaleX, sy: s.player.scaleY }));
 await t.page.screenshot({ path: `${OUT}/dash-bump.png` });
 t.check('edge bump stops at the wall, ship size unchanged', bump.bumped && bump.x <= 576 && bump.sx === 1 && bump.sy === 1, bump);
-// Shift is no longer bound to the dash
+// Shift is the ultimate now, never the dash
 await t.sleep(3100); // cooldown from the edge-bump dash
 await t.game((s) => { s.player.setPosition(150, 600); return 1; });
 await t.page.keyboard.down('ArrowRight');

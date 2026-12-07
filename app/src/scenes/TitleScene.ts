@@ -19,7 +19,7 @@ export class TitleScene extends Phaser.Scene {
     text(120, GAME_TITLE, 40, COLORS.accent, true);
     text(200, 'Enter / Space 로 시작', 20, COLORS.text);
     text(232, '이동: 방향키 / WASD    일시정지: ESC', 15, COLORS.muted);
-    text(256, '대쉬: Space (방향키와 함께)    궁극기: R', 15, COLORS.muted);
+    text(256, '대쉬: Space (방향키와 함께)    궁극기: Shift', 15, COLORS.muted);
 
     const best = loadLocalBest();
     text(
