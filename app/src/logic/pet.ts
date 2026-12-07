@@ -12,8 +12,8 @@ export const PET = {
   pet2DelayMs: 500,
   shotSpeed: 600, // px/s
   shotDamage: 1.5,
-  /** total spread of one aimed volley */
-  spreadDeg: 16,
+  /** gap between parallel pet shots (px) */
+  lineSpacing: 6,
 } as const;
 
 export interface Point {
@@ -29,24 +29,8 @@ export function petFollow(pet: Point, player: Point, dtMs: number, offsetX: numb
   return { x: pet.x + (tx - pet.x) * k, y: pet.y + (ty - pet.y) * k };
 }
 
-/** n shot angles (radians) fanned around `aim` over PET.spreadDeg. */
-export function petAimAngles(n: number, aim: number): number[] {
+/** x offsets of n parallel pet shots, symmetric around the pet (6px apart). */
+export function petLineOffsets(n: number): number[] {
   if (n <= 0) return [];
-  if (n === 1) return [aim];
-  const spread = (PET.spreadDeg * Math.PI) / 180;
-  return Array.from({ length: n }, (_, i) => aim - spread / 2 + (i * spread) / (n - 1));
-}
-
-/** Nearest candidate by squared distance (first one wins ties); null when empty. */
-export function pickPetTarget<T extends Point>(from: Point, candidates: readonly T[]): T | null {
-  let best: T | null = null;
-  let bestD = Infinity;
-  for (const c of candidates) {
-    const d = (c.x - from.x) ** 2 + (c.y - from.y) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = c;
-    }
-  }
-  return best;
+  return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * PET.lineSpacing);
 }

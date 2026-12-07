@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PET, petAimAngles, petFollow, pickPetTarget } from '../../src/logic/pet';
+import { PET, petFollow, petLineOffsets } from '../../src/logic/pet';
 
 describe('petFollow', () => {
   const player = { x: 200, y: 600 };
@@ -19,28 +19,15 @@ describe('petFollow', () => {
   });
 });
 
-describe('petAimAngles', () => {
+describe('petLineOffsets', () => {
   it('handles 0 and 1', () => {
-    expect(petAimAngles(0, 1)).toEqual([]);
-    expect(petAimAngles(1, 0.3)).toEqual([0.3]);
+    expect(petLineOffsets(0)).toEqual([]);
+    expect(petLineOffsets(1)).toEqual([0]);
   });
-  it('fans 5 shots over 16° around the aim', () => {
-    const aim = -2;
-    const a = petAimAngles(5, aim);
-    expect(a).toHaveLength(5);
-    expect(a[4] - a[0]).toBeCloseTo((16 * Math.PI) / 180);
-    expect(a[2]).toBeCloseTo(aim);
-  });
-});
-
-describe('pickPetTarget', () => {
-  it('returns null for no candidates', () => {
-    expect(pickPetTarget({ x: 0, y: 0 }, [])).toBeNull();
-  });
-  it('picks the nearest, first on ties', () => {
-    const a = { x: 10, y: 0 };
-    const b = { x: 0, y: 5 };
-    const c = { x: -5, y: 0 };
-    expect(pickPetTarget({ x: 0, y: 0 }, [a, b, c])).toBe(b);
+  it('spaces shots 6px apart around the pet', () => {
+    expect(petLineOffsets(3)).toEqual([-6, 0, 6]);
+    const five = petLineOffsets(5);
+    expect(five.reduce((a, b) => a + b, 0)).toBe(0);
+    expect([five[0], five[4]]).toEqual([-12, 12]);
   });
 });

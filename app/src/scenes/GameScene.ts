@@ -33,7 +33,7 @@ import { EVOLUTION_CARDS, evolutionBanner, isUltFinal, ULT_FINAL_BOSS_RATIO, ult
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
-import { PET, petAimAngles, petFollow, pickPetTarget } from '../logic/pet';
+import { PET, petFollow, petLineOffsets } from '../logic/pet';
 import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame, ULT_FLAME, ultFlameFrame } from '../logic/effects';
 import {
   pickUltSource,
@@ -629,31 +629,22 @@ export class GameScene extends Phaser.Scene {
     return now + PET.volleyIntervalMs;
   }
 
-  /** Aimed straight shots at the nearest damageable enemy (else the boss, else straight up). */
-  private firePetVolley(pet: Phaser.GameObjects.Image, n: number, now: number): void {
-    const target = pickPetTarget(pet, this.petTargets(now));
-    const aim = target ? angleTo(pet, target) : -Math.PI / 2;
+  /** Straight-up parallel shots, like the main weapon. */
+  private firePetVolley(pet: Phaser.GameObjects.Image, n: number, _now: number): void {
     const volleyId = ++this.volleyCounter;
-    for (const angle of petAimAngles(n, aim)) {
+    for (const dx of petLineOffsets(n)) {
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
-      bullet.enableBody(true, pet.x, pet.y - 6, true, true);
-      bullet.setTexture(TextureKeys.PetShot).setRotation(angle + Math.PI / 2);
-      // round hitbox: arcade bodies do not rotate (fireWeapon's setSize clears isCircle on reuse)
+      bullet.enableBody(true, pet.x + dx, pet.y - 6, true, true);
+      bullet.setTexture(TextureKeys.PetShot).setRotation(0);
+      // round hitbox (fireWeapon's setSize clears isCircle on reuse)
       (bullet.body as Phaser.Physics.Arcade.Body).setCircle(3, 0, 4);
       const shot: ShotData = { damage: PET.shotDamage, pierce: false, hitIds: null, hitBoss: false, color: COLORS.pet, volleyId };
       bullet.setData('shot', shot);
       bullet.setData('homing', null);
       bullet.setData('pet', true);
-      bullet.setVelocity(Math.cos(angle) * PET.shotSpeed, Math.sin(angle) * PET.shotSpeed);
+      bullet.setVelocity(0, -PET.shotSpeed);
     }
-  }
-
-  /** Pet targets: damageable enemies on screen (laser snipers are immune), else the boss. */
-  private petTargets(now: number): Array<{ x: number; y: number }> {
-    const enemies = (this.enemies.getChildren() as Sprite[]).filter((e) => e.active && e.y > 0 && !isInvulnerableKind(getEnemyState(e).kind));
-    if (enemies.length) return enemies;
-    return this.boss && !this.boss.isEntering(now) ? [this.boss.sprite] : [];
   }
 
   private spawnByKind(ct: CycleTime, ctx: { bossAlive: boolean }): void {

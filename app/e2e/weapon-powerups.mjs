@@ -17,7 +17,7 @@ for (const lv of [1, 6, 9, 14, 21]) {
   await t.page.screenshot({ path: `${OUT}/weapon-powerups-lv${lv}.png` });
 }
 await t.game((s) => { s.run.powerLevel = 21; return 1; });
-// pet (Lv17+): visible, fires homing missiles; hidden again below Lv17
+// pet (Lv17+): visible, fires straight-up shots; hidden again below Lv17
 await t.sleep(1200);
 const pet = await t.game((s) => ({ visible: s.pet.visible, dx: Math.round(s.pet.x - s.player.x), shots: s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).length, homing: s.playerBullets.getChildren().some((b) => b.active && b.getData('pet') && b.getData('homing')) }));
 await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet.png` });
@@ -25,8 +25,8 @@ await t.game((s) => { s.run.powerLevel = 16; return 1; });
 await t.sleep(80);
 const petHidden = await t.game((s) => !s.pet.visible);
 await t.game((s) => { s.run.powerLevel = 24; return 1; }); // max level: P gives rapid fire
-t.check('pet at Lv21 fires aimed straight shots, hidden at Lv16', pet.visible && Math.abs(pet.dx + 24) < 8 && pet.shots >= 5 && pet.homing === false && petHidden, { ...pet, petHidden });
-// pets aim at the nearest enemy: one enemy on the far left → pet shots fly left
+t.check('pet at Lv21 fires straight-up shots, hidden at Lv16', pet.visible && Math.abs(pet.dx + 24) < 8 && pet.shots >= 5 && pet.homing === false && petHidden, { ...pet, petHidden });
+// pets ignore enemies: one enemy on the far left → pet shots still fly straight up
 await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
   s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
@@ -39,8 +39,8 @@ await t.page.evaluate(async () => {
   return 1;
 });
 await t.sleep(150);
-const petVx = await t.game((s) => s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).map((b) => Math.round(b.body.velocity.x)));
-t.check('pet shots aim at the nearest enemy (left)', petVx.length >= 5 && petVx.every((vx) => vx < 0), petVx);
+const petV = await t.game((s) => s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).map((b) => ({ vx: Math.round(b.body.velocity.x), vy: Math.round(b.body.velocity.y) })));
+t.check('pet shots fly straight up even with an enemy to the side', petV.length >= 5 && petV.every((v) => v.vx === 0 && v.vy === -600), petV);
 // pet evolution: a second pet on the right with 3 shots at Lv22
 await t.game((s) => { s.run.evolution = 'pet'; s.run.powerLevel = 22; return 1; });
 await t.sleep(1200);
