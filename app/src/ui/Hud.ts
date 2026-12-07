@@ -8,8 +8,9 @@ import { MAX_POWER_LEVEL } from '../logic/weapon';
 
 const HUD_DEPTH = 100;
 const FLASH_BASE_Y = GAME_HEIGHT * 0.35;
-const ULT_BAR_X = 90;
 const ULT_BAR_W = 300;
+/** centered on the (576px) field */
+const ULT_BAR_X = (GAME_WIDTH - ULT_BAR_W) / 2;
 const ULT_BAR_H = 10;
 const ULT_BAR_Y = GAME_HEIGHT - 22;
 const DASH_BAR_X = ULT_BAR_X;
@@ -58,7 +59,7 @@ export class Hud {
     make(DASH_BAR_X - 8, DASH_BAR_Y - 4, '12px', COLORS.muted).setOrigin(1, 0).setText('DASH');
     this.dashBar = scene.add.graphics().setDepth(HUD_DEPTH).setScrollFactor(0);
     this.ultReady = make(ULT_BAR_X + ULT_BAR_W + 8, ULT_BAR_Y - 5, '14px', COLORS.accent, true).setText('R!').setVisible(false);
-    // stored ULT charges: right above the end of the ultimate bar (the dash bar only spans x 90..170)
+    // stored ULT charges: right above the end of the ultimate bar (the dash bar only covers its left 80px)
     this.ultChargeText = make(ULT_BAR_X + ULT_BAR_W, ULT_BAR_Y - 18, '13px', COLORS.ultCharge, true).setOrigin(1, 0).setVisible(false);
     // evolution notice: top of the play field, faint and short so it never hides threats
     this.bannerText = make(GAME_WIDTH / 2, 110, '15px', COLORS.ultCharge, true).setOrigin(0.5, 0).setVisible(false);
