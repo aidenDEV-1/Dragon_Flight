@@ -263,4 +263,4 @@ Task: T06-boss-pace-score
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: eb1bb2a
