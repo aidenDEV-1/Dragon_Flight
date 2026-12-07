@@ -32,7 +32,7 @@ export function initSniper(world: World, enemy: Sprite, state: EnemyState): void
   } else if (side === 'bottom') {
     const x = Phaser.Math.Between(60, GAME_WIDTH - 60);
     start = { x, y: GAME_HEIGHT + 20 };
-    target = { x, y: GAME_HEIGHT - SNIPER.edgeInset };
+    target = { x, y: GAME_HEIGHT - SNIPER.bottomInset };
   } else {
     const x = Phaser.Math.Between(60, GAME_WIDTH - 60);
     start = { x, y: -20 };

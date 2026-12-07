@@ -98,6 +98,6 @@ t.check('after boss 1, laser snipers come from all four edges and telegraph at t
   edges.top.side === 'top' && edges.top.y === 24
   && edges.left.side === 'left' && edges.left.x === 24
   && edges.right.side === 'right' && edges.right.x === 456
-  && edges.bottom.side === 'bottom' && edges.bottom.y === 776
+  && edges.bottom.side === 'bottom' && edges.bottom.y === 760
   && Object.values(edges).every((e) => e.mode === 'laser' && e.tel >= 1), edges);
 await t.finish();

@@ -15,6 +15,8 @@ export const SNIPER = {
   exitSpeed: 200,
   /** laser snipers stop this far inside the screen edge (body center) */
   edgeInset: 24,
+  /** bottom snipers sit higher so they clear the DASH/ULT gauges */
+  bottomInset: 40,
 } as const;
 
 export type SniperPhase = 'enter' | 'align' | 'telegraph' | 'cooldown' | 'leave';
