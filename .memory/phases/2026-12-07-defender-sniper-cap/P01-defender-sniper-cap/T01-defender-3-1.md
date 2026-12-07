@@ -187,4 +187,4 @@ Task: T01-defender-3-1
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 9bfdd8b

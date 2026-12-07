@@ -112,4 +112,4 @@ Task: T02-sniper-cap
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: b1011ae

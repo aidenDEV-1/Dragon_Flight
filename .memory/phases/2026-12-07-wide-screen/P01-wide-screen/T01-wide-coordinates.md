@@ -118,4 +118,4 @@ Task: T01-wide-coordinates
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: d6ca8ab
