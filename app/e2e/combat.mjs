@@ -75,8 +75,8 @@ t.check('7 ultimate: enemies cleared, boss -10%, invincible', u1.onScreen === 0 
 // 6. defeat reward
 const k0 = await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; s.boss.health = { ...s.boss.health, hp: 1, invulnUntilMs: 0 }; s.run.nextFireAtMs = 0; return s.run.kills; });
 await t.sleep(1200);
-const d = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bar: s.bossBar.g.visible }));
-t.check('6 defeat: +5000 kills, bar hidden', d.boss === null && d.kills >= k0 + 5000 && !d.bar, { k0, ...d });
+const d = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bossScore: s.run.bossScore, bar: s.bossBar.g.visible }));
+t.check('6 defeat: boss score +5000, bar hidden', d.boss === null && d.bossScore >= 5000 && d.kills < k0 + 100 && !d.bar, { k0, ...d });
 
 // 8. weapon Lv21 + rapid fire
 await t.game((s) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = 21; s.run.nextFireAtMs = 0; return 1; });

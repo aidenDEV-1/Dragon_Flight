@@ -30,6 +30,40 @@ export interface CycleTime {
 
 export interface DifficultyContext {
   bossAlive: boolean;
+  /** bosses killed so far (default 0: cycle-curve rules) */
+  bossesDefeated?: number;
+  /** ms since the last boss kill (needed once bossesDefeated ≥ 1) */
+  sinceBossKillMs?: number;
+}
+
+/** Between bosses after the first kill (D07). Values get +perBoss for each boss beyond the first (breather excluded). */
+export const POST_BOSS = {
+  breatherMs: 3000,
+  breather: 1.0,
+  step1UntilMs: 13000,
+  step1: 3.0,
+  step2UntilMs: 23000,
+  step2: 3.8,
+  rampUntilMs: 40000,
+  rampTo: 4.7,
+  bossFight: 4.2,
+  perBoss: 0.8,
+} as const;
+
+/** Pressure between bosses once the first boss is dead, by time since the last kill. */
+export function postBossPressure(sinceKillMs: number, bossesDefeated: number): number {
+  const bonus = POST_BOSS.perBoss * Math.max(0, bossesDefeated - 1);
+  const t = Number.isNaN(sinceKillMs) ? 0 : Math.max(0, sinceKillMs); // Infinity (no kill time) = fully ramped
+  if (t < POST_BOSS.breatherMs) return POST_BOSS.breather;
+  if (t < POST_BOSS.step1UntilMs) return POST_BOSS.step1 + bonus;
+  if (t < POST_BOSS.step2UntilMs) return POST_BOSS.step2 + bonus;
+  const k = Math.min(1, (t - POST_BOSS.step2UntilMs) / (POST_BOSS.rampUntilMs - POST_BOSS.step2UntilMs));
+  return POST_BOSS.step2 + (POST_BOSS.rampTo - POST_BOSS.step2) * k + bonus;
+}
+
+/** Pressure while the 2nd, 3rd, … boss is alive (flat). */
+export function bossFightPressure(bossesDefeated: number): number {
+  return POST_BOSS.bossFight + POST_BOSS.perBoss * Math.max(0, bossesDefeated - 1);
 }
 
 /** Cycle time when cycles simply roll every 180s (no boss holding the cycle). */
@@ -42,8 +76,8 @@ export function toCycleTime(elapsedMs: number): CycleTime {
 /**
  * Cycle clock: which cycle we are in and the game time it started.
  * A cycle normally rolls over every 180s. If a boss is still alive at the cycle end,
- * the clock holds at the end (pressure stays at the cycle's end value; cycle 0: the first-boss cap applies instead) and the next cycle
- * starts from 0 at the moment the boss dies (no boss is ever skipped).
+ * the clock holds at the end (cycle 0: the first-boss cap applies). When a boss dies the next cycle starts at its 35s mark,
+ * so the next boss comes 40s later (no boss is ever skipped).
  */
 export interface CycleClock {
   cycle: number;
@@ -65,9 +99,12 @@ export function advanceCycleClock(clock: CycleClock, elapsedMs: number, bossAliv
   return cycle === clock.cycle ? clock : { cycle, startMs };
 }
 
-/** Call when a boss dies: if it died after its cycle ended, the next cycle starts right now. */
-export function restartCycleIfLate(clock: CycleClock, nowMs: number): CycleClock {
-  return nowMs - clock.startMs >= CYCLE_MS ? { cycle: clock.cycle + 1, startMs: nowMs } : clock;
+/** After a boss dies the next one comes this long later (the first boss still comes at 75s). */
+export const NEXT_BOSS_DELAY_MS = 40_000;
+
+/** Kill → the next cycle starts so that its boss mark (75s) is NEXT_BOSS_DELAY_MS away. */
+export function restartCycleAfterBoss(clock: CycleClock, nowMs: number): CycleClock {
+  return { cycle: clock.cycle + 1, startMs: nowMs - (BOSS_SPAWN_IN_CYCLE_MS - NEXT_BOSS_DELAY_MS) };
 }
 
 export function cycleTimeOf(clock: CycleClock, elapsedMs: number): CycleTime {
@@ -103,6 +140,10 @@ export function firstBossPressure(inCycleMs: number): number {
 }
 
 export function getPressure(ct: CycleTime, ctx: DifficultyContext): number {
+  const defeated = ctx.bossesDefeated ?? 0;
+  if (defeated >= 1) {
+    return ctx.bossAlive ? bossFightPressure(defeated) : postBossPressure(ctx.sinceBossKillMs ?? 0, defeated);
+  }
   const { cycle, inCycleMs } = ct;
   const bonus = CYCLE_PRESSURE_STEP * cycle;
   if (isFirstBossFight(ct, ctx)) return firstBossPressure(inCycleMs);

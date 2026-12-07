@@ -30,6 +30,15 @@ describe('localBest', () => {
     expect(loadLocalBest(s)).toEqual(better.best);
   });
 
+  it('adds the boss score and still reads old saves without it', () => {
+    const s = memoryStorage();
+    const r = recordLocalBest({ kills: 10, survivalMs: 60_000, bossScore: 7_000 }, s);
+    expect(r.best.score).toBe(calculateScore(10, 60_000) + 7_000);
+    expect(loadLocalBest(s)?.bossScore).toBe(7_000);
+    s.setItem(LOCAL_BEST_KEY, JSON.stringify({ score: 5, kills: 5, survivalMs: 0 }));
+    expect(loadLocalBest(s)).toEqual({ score: 5, kills: 5, survivalMs: 0 });
+  });
+
   it('works without storage', () => {
     expect(recordLocalBest({ kills: 3, survivalMs: 5_000 }, null).isNewBest).toBe(true);
   });

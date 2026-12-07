@@ -7,6 +7,7 @@ export interface LocalBest {
   score: number;
   kills: number;
   survivalMs: number;
+  bossScore?: number;
 }
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -25,7 +26,7 @@ export function loadLocalBest(storage: StorageLike | null = defaultStorage()): L
     if (!raw) return null;
     const v = JSON.parse(raw) as Partial<LocalBest>;
     if (typeof v.score === 'number' && typeof v.kills === 'number' && typeof v.survivalMs === 'number') {
-      return { score: v.score, kills: v.kills, survivalMs: v.survivalMs };
+      return { score: v.score, kills: v.kills, survivalMs: v.survivalMs, ...(typeof v.bossScore === 'number' ? { bossScore: v.bossScore } : {}) };
     }
   } catch {
     // ignore broken / blocked storage
@@ -38,7 +39,7 @@ export function recordLocalBest(
   result: GameResult,
   storage: StorageLike | null = defaultStorage(),
 ): { best: LocalBest; isNewBest: boolean } {
-  const current: LocalBest = { score: calculateScore(result.kills, result.survivalMs), ...result };
+  const current: LocalBest = { score: calculateScore(result.kills, result.survivalMs, result.bossScore ?? 0), ...result };
   const prev = loadLocalBest(storage);
   if (prev && prev.score >= current.score) return { best: prev, isNewBest: false };
   try {

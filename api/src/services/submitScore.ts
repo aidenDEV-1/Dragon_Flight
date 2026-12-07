@@ -45,7 +45,7 @@ export async function submitScore(
   result: GameResult,
   now: Date = new Date(),
 ): Promise<SubmitScoreResponse> {
-  const score = calculateScore(result.kills, result.survivalMs);
+  const score = calculateScore(result.kills, result.survivalMs, result.bossScore ?? 0);
   const candidate: BestScoreRecord = {
     oid: user.oid,
     name: user.name,

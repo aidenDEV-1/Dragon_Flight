@@ -10,6 +10,12 @@ export interface RunState {
   kills: number;
   /** bosses killed this run (drives the P level caps) */
   bossesDefeated: number;
+  /** game time of the last boss kill (−Infinity before the first) */
+  lastBossKillAtMs: number;
+  /** score from bosses: damage × 10 + n-th kill × 5000 (integer) */
+  bossScore: number;
+  /** fractional damage points not yet added to bossScore */
+  bossDamageCarry: number;
   /** coins picked up this run (not part of the score) */
   coins: number;
   health: HealthState;
@@ -35,6 +41,9 @@ export function createRunState(): RunState {
     elapsedMs: 0,
     kills: 0,
     bossesDefeated: 0,
+    lastBossKillAtMs: -Infinity,
+    bossScore: 0,
+    bossDamageCarry: 0,
     coins: 0,
     health: createHealth(),
     powerLevel: MIN_POWER_LEVEL,

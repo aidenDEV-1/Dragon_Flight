@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toCycleTime } from '../../src/logic/difficulty';
-import { applyBossDamage, bossKindForCycle, bossMaxHp, bossPhaseFor, shouldSpawnBoss } from '../../src/logic/boss';
+import { applyBossDamage, bossKillScore, bossKindForCycle, bossMaxHp, bossPhaseFor, shouldSpawnBoss } from '../../src/logic/boss';
 
 describe('boss rotation and HP', () => {
   it('alternates A and B by cycle', () => {
@@ -80,5 +80,13 @@ describe('cycle escalation and fortress columns', () => {
     expect(pickSecondColumn(always(0.5), 100)).toBe(240);
     expect(pickSecondColumn(always(0.5), 240)).toBe(360);
     expect(pickSecondColumn(always(0.9), 400)).toBe(280);
+  });
+});
+
+describe('bossKillScore', () => {
+  it('gives n × 5000 for the n-th boss', () => {
+    expect(bossKillScore(0)).toBe(0);
+    expect(bossKillScore(1)).toBe(5000);
+    expect(bossKillScore(3)).toBe(15000);
   });
 });

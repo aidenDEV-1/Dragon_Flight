@@ -11,6 +11,8 @@ export interface GameOverData {
   survivalMs: number;
   /** coins picked up this run */
   coins: number;
+  /** boss damage × 10 + kill rewards */
+  bossScore: number;
 }
 
 export class GameOverScene extends Phaser.Scene {
@@ -21,11 +23,11 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   init(data: GameOverData): void {
-    this.data_ = { kills: data.kills, survivalMs: data.survivalMs, coins: data.coins ?? 0 };
+    this.data_ = { kills: data.kills, survivalMs: data.survivalMs, coins: data.coins ?? 0, bossScore: data.bossScore ?? 0 };
   }
 
   create(): void {
-    const { kills, survivalMs, coins } = this.data_;
+    const { kills, survivalMs, coins, bossScore } = this.data_;
     const cx = GAME_WIDTH / 2;
     const text = (y: number, value: string, size: number, color: string, bold = false) =>
       this.add
@@ -33,11 +35,11 @@ export class GameOverScene extends Phaser.Scene {
         .setOrigin(0.5);
 
     text(80, 'GAME OVER', 44, COLORS.danger, true);
-    text(140, `처치 ${kills}   생존 ${formatClock(survivalMs, true)}`, 20, COLORS.text);
-    text(175, `점수 ${calculateScore(kills, survivalMs)}`, 30, COLORS.text, true);
+    text(140, `처치 ${kills}   생존 ${formatClock(survivalMs, true)}   보스 ${bossScore}`, 20, COLORS.text);
+    text(175, `점수 ${calculateScore(kills, survivalMs, bossScore)}`, 30, COLORS.text, true);
 
     // score and best ignore coins
-    const { best, isNewBest } = recordLocalBest({ kills, survivalMs });
+    const { best, isNewBest } = recordLocalBest({ kills, survivalMs, bossScore });
     const bestText = text(215, isNewBest ? 'NEW BEST!' : `최고 기록 ${best.score}점`, 22, COLORS.accent, true);
     if (isNewBest) this.tweens.add({ targets: bestText, alpha: 0.2, yoyo: true, repeat: -1, duration: 400 });
 

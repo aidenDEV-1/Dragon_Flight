@@ -64,9 +64,9 @@ await t.game((s) => { s.onBossDamaged(s.boss.hit(99999, s.run.elapsedMs, true));
 await t.sleep(80);
 const cancel = await t.game((s) => ({ boss: s.boss, tel: s.hazards.telegraphs.length, pendingBeams: s.hazards.beams.filter((b) => b.fromMs > s.run.elapsedMs).length, firing: s.hazards.beams.length, drones: s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'drone').length }));
 t.check('boss death cancels pending telegraphs/beams and removes drones', pend.tel >= 2 && cancel.boss === null && cancel.tel === 0 && cancel.pendingBeams === 0 && cancel.drones === 0, { pend, cancel });
-// cycle 3 boss A, 700 HP, faster
-await t.game((s) => { s.run.elapsedMs = 434500; return 1; });
-await t.sleep(800);
+// cycle 3 boss A, 700 HP, faster: comes 40s after the fortress kill
+await t.game((s) => { s.run.elapsedMs = s.run.lastBossKillAtMs + 39500; return 1; });
+await t.sleep(1000);
 const c3 = await t.game((s) => ({ kind: s.boss?.kind, max: s.boss?.health.maxHp, cycle: s.boss?.cycle }));
 t.check('cycle 3: gunship returns with 700 HP', c3.kind === 'A' && c3.max === 700 && c3.cycle === 2, c3);
 const fps = [];

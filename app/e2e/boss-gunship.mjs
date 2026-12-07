@@ -1,4 +1,4 @@
-// Gunship boss: 75s spawn, HP bar, first-boss pressure ramp, phases, ultimate damage, +5000 reward, restart.
+// Gunship boss: 75s spawn, HP bar, first-boss pressure ramp, phases, ultimate damage, boss score (+5000 for the 1st kill), restart.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -51,15 +51,13 @@ t.check('ultimate deals 10% max HP', u2 > 0 && u.before - u2 >= u.max * 0.1 - 0.
 const k0 = await t.game((s) => { s.boss.health = { ...s.boss.health, hp: 1, invulnUntilMs: 0 }; s.run.nextFireAtMs = 0; return s.run.kills; });
 // straight shots: keep standing under the (strafing) boss
 for (let i = 0; i < 10; i++) { await t.game((s) => { if (s.boss) s.player.setPosition(s.boss.sprite.x, 650); return 1; }); await t.sleep(150); }
-const dead = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, p: s.diff.pressure, t: s.run.elapsedMs }));
-t.check('defeat: +5000 kills, bar hidden, HUD restored', dead.boss === null && dead.kills >= k0 + 5000 && !dead.bar && dead.hpY === 10, dead);
+const dead = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bossScore: s.run.bossScore, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, p: s.diff.pressure, t: s.run.elapsedMs }));
+t.check('defeat: boss score +5000 (n=1), bar hidden, HUD restored', dead.boss === null && dead.bossScore >= 5000 && dead.kills < k0 + 100 && !dead.bar && dead.hpY === 10, { k0, ...dead });
 const afterKill = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
-  const mod = await import('/src/logic/difficulty.ts');
-  const inCycle = s.prevCycleTime.inCycleMs;
-  return { p: s.diff.pressure, curve: mod.curvePressure(inCycle / 1000), inCycle, boss: s.boss };
+  return { p: s.diff.pressure, inCycle: s.prevCycleTime.inCycleMs, sinceKill: s.run.elapsedMs - s.run.lastBossKillAtMs, boss: s.boss };
 });
-t.check('after the first boss dies the curve resumes', afterKill.boss === null && Math.abs(afterKill.p - afterKill.curve) < 0.05, afterKill);
+t.check('after the first boss dies: 3s breather at 1.0, cycle clock at its 35s mark', afterKill.boss === null && afterKill.sinceKill < 3000 && Math.abs(afterKill.p - 1.0) < 0.01 && afterKill.inCycle >= 35000 && afterKill.inCycle < 38000, afterKill);
 // restart → no boss
 await t.game((s) => { s.run.health = { hp: 1, invincibleUntilMs: 0, shield: false }; s.damagePlayer(); return 1; });
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));

@@ -73,7 +73,7 @@ t.check('boss coins scatter first, then are all pulled in', early === 0 && late.
 
 // 5. game over shows run + bank; bank persists in localStorage
 const runCoins = await t.game((s) => { s.run.coins = 7; return s.run.coins; });
-const expectScore = await t.game((s) => s.run.kills + Math.floor(Math.floor(s.run.elapsedMs) / 1000) * 10);
+const expectScore = await t.game((s) => s.run.kills + Math.floor(Math.floor(s.run.elapsedMs) / 1000) * 10 + s.run.bossScore);
 await t.game((s) => { s.endRun(); return 1; });
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));
 await t.sleep(200);

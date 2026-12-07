@@ -7,7 +7,6 @@ export type BossPhase = 'P1' | 'P2' | 'FINAL';
 export const BOSS = {
   baseHp: 350,
   hpPerCycle: 0.5,
-  killCredit: 5000,
   phase2At: 0.6,
   finalAt: 0.25,
   phaseInvulnMs: 1000,
@@ -15,6 +14,13 @@ export const BOSS = {
   startY: -80,
   fightY: 120,
 } as const;
+
+/** Boss score: 10 points per damage dealt, n × 5000 for the n-th boss killed. */
+export const BOSS_SCORE = { perDamage: 10, killBase: 5000 } as const;
+
+export function bossKillScore(nth: number): number {
+  return Math.max(0, Math.trunc(nth)) * BOSS_SCORE.killBase;
+}
 
 export const BOSS_NAMES: Record<BossKind, string> = { A: '포격함', B: '요새' };
 

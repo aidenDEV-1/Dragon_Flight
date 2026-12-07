@@ -4,7 +4,9 @@ import {
   createCycleClock,
   CURVE_POINTS,
   cycleTimeOf,
-  restartCycleIfLate,
+  restartCycleAfterBoss,
+  bossFightPressure,
+  postBossPressure,
   curvePressure,
   EnemyKind,
   FIRST_BOSS_CAP_PRESSURE,
@@ -178,16 +180,49 @@ describe('cycle clock', () => {
     expect(getPressure(cycleTimeOf(held1, 400_000), { bossAlive: true })).toBeCloseTo(3.8 + 3.4, 6);
   });
 
-  it('starts the next cycle at the moment a late boss dies', () => {
-    const late = restartCycleIfLate(createCycleClock(), 200_000);
-    expect(late).toEqual({ cycle: 1, startMs: 200_000 });
-    expect(cycleTimeOf(late, 200_000)).toEqual({ cycle: 1, inCycleMs: 0 });
+  it('starts the next cycle at its 35s mark when a boss dies (next boss 40s later)', () => {
+    const next = restartCycleAfterBoss(createCycleClock(), 100_000);
+    expect(next).toEqual({ cycle: 1, startMs: 65_000 });
+    expect(cycleTimeOf(next, 100_000).inCycleMs).toBe(35_000);
+    expect(cycleTimeOf(next, 140_000).inCycleMs).toBe(75_000);
     // the next frame (no boss) must not roll again
-    expect(advanceCycleClock(late, 200_016, false)).toBe(late);
+    expect(advanceCycleClock(next, 100_016, false)).toBe(next);
   });
 
-  it('keeps the cycle when the boss dies in time', () => {
-    const clock = createCycleClock();
-    expect(restartCycleIfLate(clock, 120_000)).toBe(clock);
+  it('restarts the same way after a late kill', () => {
+    expect(restartCycleAfterBoss(createCycleClock(), 200_000)).toEqual({ cycle: 1, startMs: 165_000 });
+  });
+});
+
+describe('post-boss pressure (after the first kill)', () => {
+  it.each<[number, number]>([
+    [0, 1.0],
+    [2999, 1.0],
+    [3000, 3.0],
+    [12999, 3.0],
+    [13000, 3.8],
+    [23000, 3.8],
+    [31500, 4.25],
+    [40000, 4.7],
+    [60000, 4.7],
+  ])('%dms after the 1st kill → %d', (ms, p) => {
+    expect(postBossPressure(ms, 1)).toBeCloseTo(p, 6);
+  });
+
+  it('adds 0.8 per later boss, but not to the breather', () => {
+    expect(postBossPressure(5000, 2)).toBeCloseTo(3.8, 6);
+    expect(postBossPressure(1000, 3)).toBe(1.0);
+    expect(postBossPressure(Infinity, 1)).toBeCloseTo(4.7, 6);
+  });
+
+  it('holds boss fights at 4.2 (+0.8 per later boss)', () => {
+    expect(bossFightPressure(1)).toBeCloseTo(4.2, 6);
+    expect(bossFightPressure(2)).toBeCloseTo(5.0, 6);
+  });
+
+  it('overrides the cycle curve once a boss is dead', () => {
+    expect(getPressure(toCycleTime(10_000), { bossAlive: false, bossesDefeated: 1, sinceBossKillMs: 15_000 })).toBeCloseTo(3.8, 6);
+    expect(getPressure(toCycleTime(100_000), { bossAlive: true, bossesDefeated: 1, sinceBossKillMs: 50_000 })).toBeCloseTo(4.2, 6);
+    expect(getPressure(toCycleTime(10_000), { bossAlive: false, bossesDefeated: 0 })).toBeCloseTo(curvePressure(10), 6);
   });
 });

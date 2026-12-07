@@ -11,13 +11,13 @@ import {
   getDifficulty,
   kindWeights,
   pickKind,
-  restartCycleIfLate,
+  restartCycleAfterBoss,
   unlockedKinds,
   type CycleClock,
   type CycleTime,
   type EnemyKind,
 } from '../logic/difficulty';
-import { BOSS, BOSS_NAMES, bossKindForCycle, shouldSpawnBoss, type BossDamageResult } from '../logic/boss';
+import { BOSS_NAMES, BOSS_SCORE, bossKillScore, bossKindForCycle, shouldSpawnBoss, type BossDamageResult } from '../logic/boss';
 import { Boss } from '../entities/boss';
 import { BOSS_BAR, BossBar } from '../ui/BossBar';
 import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
@@ -228,7 +228,7 @@ export class GameScene extends Phaser.Scene {
       for (const b of this.enemyBullets.getChildren() as Sprite[]) if (b.active) b.disableBody(true, true);
     }
     if (this.boss && !this.boss.isEntering(now)) {
-      this.onBossDamaged(this.boss.hit(this.boss.health.maxHp * (final ? ULT_FINAL_BOSS_RATIO : ULT_BOSS_DAMAGE_RATIO), now, true));
+      this.damageBoss(this.boss.health.maxHp * (final ? ULT_FINAL_BOSS_RATIO : ULT_BOSS_DAMAGE_RATIO), now, true);
     }
     this.run.health = { ...this.run.health, invincibleUntilMs: ultInvincibleUntil(this.run.health.invincibleUntilMs, now) };
     this.ultWaveAtMs = now;
@@ -424,7 +424,7 @@ export class GameScene extends Phaser.Scene {
     const ct = cycleTimeOf(this.cycleClock, now);
     if (shouldSpawnBoss(this.prevCycleTime, ct, this.boss !== null)) this.spawnBoss(ct.cycle);
     this.prevCycleTime = ct;
-    const ctx = { bossAlive: this.boss !== null };
+    const ctx = { bossAlive: this.boss !== null, bossesDefeated: this.run.bossesDefeated, sinceBossKillMs: now - this.run.lastBossKillAtMs };
     this.diff = getDifficulty(ct, ctx);
     const diff = this.diff;
 
@@ -719,7 +719,20 @@ export class GameScene extends Phaser.Scene {
     if (this.boss.isEntering(now)) return;
     this.hitSpark(bullet.x, bullet.y, shot.color); // after isEntering: no sparks on an invulnerable boss
     this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT * ultChargeMultiplier(this.run.evolution, this.run.powerLevel));
-    this.onBossDamaged(this.boss.hit(shot.damage, now));
+    this.damageBoss(shot.damage, now);
+  }
+
+  /** All damage to the boss goes through here so it is scored (10 per hp). */
+  private damageBoss(amount: number, now: number, ignoreInvuln = false): void {
+    if (!this.boss) return;
+    const before = this.boss.health.hp;
+    const r = this.boss.hit(amount, now, ignoreInvuln);
+    const dealt = Math.max(0, before - Math.max(0, r.health.hp));
+    this.run.bossDamageCarry += dealt * BOSS_SCORE.perDamage;
+    const whole = Math.floor(this.run.bossDamageCarry);
+    this.run.bossScore += whole;
+    this.run.bossDamageCarry -= whole;
+    this.onBossDamaged(r);
   }
 
   private onBossDamaged(r: BossDamageResult): void {
@@ -735,11 +748,14 @@ export class GameScene extends Phaser.Scene {
 
   private onBossDefeated(): void {
     if (!this.boss) return;
-    this.run.kills += BOSS.killCredit;
     this.run.bossesDefeated += 1;
+    this.run.lastBossKillAtMs = this.run.elapsedMs;
+    const reward = bossKillScore(this.run.bossesDefeated);
+    this.run.bossScore += reward;
     this.dropCoins(this.boss.sprite.x, this.boss.sprite.y, COIN.bossCount, true);
-    // a boss that outlived its cycle held the clock; the next cycle starts now
-    this.cycleClock = restartCycleIfLate(this.cycleClock, this.run.elapsedMs);
+    // the next cycle starts at its 35s mark: its boss (75s) comes 40s after this kill
+    this.cycleClock = restartCycleAfterBoss(this.cycleClock, this.run.elapsedMs);
+    this.prevCycleTime = cycleTimeOf(this.cycleClock, this.run.elapsedMs);
     this.cameras.main.flash(400, 255, 200, 120);
     this.cameras.main.shake(400, 0.01);
     this.bossColliders.forEach((c) => c.destroy());
@@ -752,7 +768,7 @@ export class GameScene extends Phaser.Scene {
     this.boss = null;
     this.bossBar.hide();
     this.hud.setTopOffset(0);
-    this.hud.flash(`BOSS DEFEATED +${BOSS.killCredit}`);
+    this.hud.flash(`BOSS DEFEATED +${reward}`);
   }
 
   private fireEnemyBullet(spec: EnemyBulletSpec): Sprite | null {
@@ -1011,6 +1027,7 @@ export class GameScene extends Phaser.Scene {
       // the server rejects non-integers
       survivalMs: Math.floor(this.run.elapsedMs),
       coins: this.run.coins,
+      bossScore: this.run.bossScore,
     };
     this.time.delayedCall(GAME_OVER_DELAY_MS, () => this.scene.start(SceneKeys.GameOver, data));
   }
