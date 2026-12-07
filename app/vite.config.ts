@@ -2,6 +2,8 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // relative asset URLs: the build also works under a sub-path (GitHub Pages: /Dragon_Flight/)
+  base: './',
   resolve: {
     // api/src/domain is pure TS shared with the server (scoring formula, API types)
     alias: { '@shared': fileURLToPath(new URL('../api/src/domain', import.meta.url)) },

@@ -2,6 +2,8 @@
 
 사내 전용 2D 종스크롤 슈팅 게임과 Entra ID 기반 랭킹.
 
+**바로 플레이:** https://aidendev-1.github.io/Dragon_Flight/ (설치 없이 브라우저에서 실행, `main`에 push하면 자동 갱신)
+
 - `app/` — Phaser 3 + TypeScript + Vite 게임 클라이언트
 - `api/` — Azure Functions(Node v4 모델, TypeScript) 랭킹 API, Azure Table Storage 저장
 - `app/staticwebapp.config.json` — Azure Static Web Apps 라우팅/인증 설정
@@ -97,6 +99,7 @@ npm --prefix app run e2e -- mines   # 특정 묶음만: weapon-powerups, ultimat
 
 ## 배포 메모 (아직 범위 밖)
 
+- 게임 화면만 GitHub Pages로 게시한다(.github/workflows/pages.yml). 랭킹·로그인(API)은 아직 범위 밖이다.
 - Azure Static Web Apps **Standard** 플랜 (커스텀 Entra 공급자는 Standard 전용)
 - 회사 테넌트 단일 테넌트 App Registration 생성 → 리디렉션 URI `https://<host>/.auth/login/aad/callback`
 - SWA 앱 설정: `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `STORAGE_CONNECTION_STRING`, `BEST_SCORES_TABLE`
