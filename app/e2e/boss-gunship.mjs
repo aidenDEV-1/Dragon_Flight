@@ -59,7 +59,7 @@ const afterKill = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
   return { p: s.diff.pressure, inCycle: s.prevCycleTime.inCycleMs, sinceKill: s.run.elapsedMs - s.run.lastBossKillAtMs, boss: s.boss };
 });
-t.check('after the first boss dies: 3s breather at 1.0, cycle clock at its 35s mark', afterKill.boss === null && afterKill.sinceKill < 3000 && Math.abs(afterKill.p - 1.0) < 0.01 && afterKill.inCycle >= 35000 && afterKill.inCycle < 38000, afterKill);
+t.check('after the first boss dies: 2s breather at 1.0, cycle clock at its 35s mark', afterKill.boss === null && afterKill.sinceKill < 2000 && Math.abs(afterKill.p - 1.0) < 0.01 && afterKill.inCycle >= 35000 && afterKill.inCycle < 38000, afterKill);
 // restart → no boss
 await t.game((s) => { s.run.health = { hp: 1, invincibleUntilMs: 0, shield: false }; s.damagePlayer(); return 1; });
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));

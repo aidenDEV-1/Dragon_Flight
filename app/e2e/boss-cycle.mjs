@@ -14,13 +14,13 @@ const killAt = await kill();
 await t.sleep(100);
 const onTime = await t.game((s) => ({ clock: s.cycleClock, inCycle: s.prevCycleTime.inCycleMs, p: s.diff.pressure }));
 t.check('kill restarts the cycle at its 35s mark', onTime.clock.cycle === 1 && Math.abs(onTime.clock.startMs - (killAt - 35000)) < 1 && onTime.inCycle >= 35000 && onTime.inCycle < 36000, { killAt, ...onTime });
-t.check('after a kill: 3s breather at pressure 1.0', Math.abs(onTime.p - 1.0) < 0.01, onTime);
-// 5s after the kill: 3.0 (shift the kill time instead of waiting)
-await t.game((s) => { s.run.lastBossKillAtMs = s.run.elapsedMs - 5000; return 1; });
+t.check('after a kill: 2s breather at pressure 1.0', Math.abs(onTime.p - 1.0) < 0.01, onTime);
+// 21s after the kill: 4.05 (shift the kill time instead of waiting)
+await t.game((s) => { s.run.lastBossKillAtMs = s.run.elapsedMs - 21000; return 1; });
 await t.sleep(100);
 const p5 = await t.game((s) => s.diff.pressure);
 await t.game((s, k) => { s.run.lastBossKillAtMs = k; return 1; }, killAt);
-t.check('5s after the kill: pressure 3.0', Math.abs(p5 - 3.0) < 0.01, p5);
+t.check('21s after the kill: pressure 4.05 (3.8 → 4.3 ramp)', Math.abs(p5 - 4.05) < 0.02, p5);
 // the second boss (fortress) comes 40s after the kill
 await t.game((s, k) => { s.run.elapsedMs = k + 39500; return 1; }, killAt);
 let spawnAt = null;
@@ -32,7 +32,7 @@ const second = await t.game((s) => ({ kind: s.boss?.kind, cycle: s.boss?.cycle }
 t.check('2nd boss (fortress) comes 40s after the 1st kill', second.kind === 'B' && second.cycle === 1 && spawnAt - killAt >= 39000 && spawnAt - killAt <= 41500, { ...second, gap: spawnAt - killAt });
 await t.sleep(300);
 const pFight = await t.game((s) => s.diff.pressure);
-t.check('2nd boss fight pressure holds at 4.2', Math.abs(pFight - 4.2) < 0.01, pFight);
+t.check('2nd boss fight pressure holds at 4.0', Math.abs(pFight - 4.0) < 0.01, pFight);
 await kill();
 await t.sleep(100);
 await resetKills();

@@ -203,32 +203,31 @@ describe('cycle clock', () => {
 describe('post-boss pressure (after the first kill)', () => {
   it.each<[number, number]>([
     [0, 1.0],
-    [2999, 1.0],
-    [3000, 3.0],
-    [12999, 3.0],
-    [13000, 3.8],
-    [23000, 3.8],
-    [31500, 4.25],
-    [40000, 4.7],
-    [60000, 4.7],
+    [1999, 1.0],
+    [2000, 3.8],
+    [21000, 4.05],
+    [40000, 4.3],
+    [60000, 4.3],
   ])('%dms after the 1st kill → %d', (ms, p) => {
     expect(postBossPressure(ms, 1)).toBeCloseTo(p, 6);
   });
 
-  it('adds 0.8 per later boss, but not to the breather', () => {
-    expect(postBossPressure(5000, 2)).toBeCloseTo(3.8, 6);
+  it('adds 0.5 per later boss, but not to the breather', () => {
+    expect(postBossPressure(2000, 2)).toBeCloseTo(4.3, 6);
+    expect(postBossPressure(40000, 2)).toBeCloseTo(4.8, 6);
     expect(postBossPressure(1000, 3)).toBe(1.0);
-    expect(postBossPressure(Infinity, 1)).toBeCloseTo(4.7, 6);
+    expect(postBossPressure(Infinity, 1)).toBeCloseTo(4.3, 6);
   });
 
-  it('holds boss fights at 4.2 (+0.8 per later boss)', () => {
-    expect(bossFightPressure(1)).toBeCloseTo(4.2, 6);
-    expect(bossFightPressure(2)).toBeCloseTo(5.0, 6);
+  it('holds the 2nd boss fight at 4.0 (+0.5 per later boss)', () => {
+    expect(bossFightPressure(1)).toBeCloseTo(4.0, 6);
+    expect(bossFightPressure(2)).toBeCloseTo(4.5, 6);
+    expect(bossFightPressure(3)).toBeCloseTo(5.0, 6);
   });
 
   it('overrides the cycle curve once a boss is dead', () => {
-    expect(getPressure(toCycleTime(10_000), { bossAlive: false, bossesDefeated: 1, sinceBossKillMs: 15_000 })).toBeCloseTo(3.8, 6);
-    expect(getPressure(toCycleTime(100_000), { bossAlive: true, bossesDefeated: 1, sinceBossKillMs: 50_000 })).toBeCloseTo(4.2, 6);
+    expect(getPressure(toCycleTime(10_000), { bossAlive: false, bossesDefeated: 1, sinceBossKillMs: 21_000 })).toBeCloseTo(4.05, 6);
+    expect(getPressure(toCycleTime(100_000), { bossAlive: true, bossesDefeated: 1, sinceBossKillMs: 50_000 })).toBeCloseTo(4.0, 6);
     expect(getPressure(toCycleTime(10_000), { bossAlive: false, bossesDefeated: 0 })).toBeCloseTo(curvePressure(10), 6);
   });
 });

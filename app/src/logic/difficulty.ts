@@ -37,18 +37,21 @@ export interface DifficultyContext {
   sinceBossKillMs?: number;
 }
 
-/** Between bosses after the first kill (D07). Values get +perBoss for each boss beyond the first (breather excluded). */
+/**
+ * Between bosses after the first kill, by time since the kill: a short breather, then a steady climb
+ * until the next boss (NEXT_BOSS_DELAY_MS later). Each boss beyond the first adds perBoss (breather excluded).
+ */
 export const POST_BOSS = {
-  breatherMs: 3000,
+  breatherMs: 2000,
   breather: 1.0,
-  step1UntilMs: 13000,
-  step1: 3.0,
-  step2UntilMs: 23000,
-  step2: 3.8,
+  /** pressure right after the breather (1st → 2nd boss) */
+  rampFrom: 3.8,
+  /** reached when the next boss is due (40s after the kill); held if the boss is late */
+  rampTo: 4.3,
   rampUntilMs: 40000,
-  rampTo: 4.7,
-  bossFight: 4.2,
-  perBoss: 0.8,
+  /** 2nd boss fight (flat) */
+  bossFight: 4.0,
+  perBoss: 0.5,
 } as const;
 
 /** Pressure between bosses once the first boss is dead, by time since the last kill. */
@@ -56,13 +59,11 @@ export function postBossPressure(sinceKillMs: number, bossesDefeated: number): n
   const bonus = POST_BOSS.perBoss * Math.max(0, bossesDefeated - 1);
   const t = Number.isNaN(sinceKillMs) ? 0 : Math.max(0, sinceKillMs); // Infinity (no kill time) = fully ramped
   if (t < POST_BOSS.breatherMs) return POST_BOSS.breather;
-  if (t < POST_BOSS.step1UntilMs) return POST_BOSS.step1 + bonus;
-  if (t < POST_BOSS.step2UntilMs) return POST_BOSS.step2 + bonus;
-  const k = Math.min(1, (t - POST_BOSS.step2UntilMs) / (POST_BOSS.rampUntilMs - POST_BOSS.step2UntilMs));
-  return POST_BOSS.step2 + (POST_BOSS.rampTo - POST_BOSS.step2) * k + bonus;
+  const k = Math.min(1, (t - POST_BOSS.breatherMs) / (POST_BOSS.rampUntilMs - POST_BOSS.breatherMs));
+  return POST_BOSS.rampFrom + (POST_BOSS.rampTo - POST_BOSS.rampFrom) * k + bonus;
 }
 
-/** Pressure while the 2nd, 3rd, … boss is alive (flat). */
+/** Pressure while the 2nd, 3rd, … boss is alive (flat): 4.0, 4.5, 5.0, … */
 export function bossFightPressure(bossesDefeated: number): number {
   return POST_BOSS.bossFight + POST_BOSS.perBoss * Math.max(0, bossesDefeated - 1);
 }
