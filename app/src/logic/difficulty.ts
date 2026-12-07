@@ -103,6 +103,11 @@ export function advanceCycleClock(clock: CycleClock, elapsedMs: number, bossAliv
 /** After a boss dies the next one comes this long later (the first boss still comes at 75s). */
 export const NEXT_BOSS_DELAY_MS = 40_000;
 
+/** Until the 2nd boss appears (no kill yet, or one kill and no boss on screen): the gentler early rules apply. */
+export function beforeSecondBoss(bossesDefeated: number, bossAlive: boolean): boolean {
+  return bossesDefeated <= 0 || (bossesDefeated === 1 && !bossAlive);
+}
+
 /** Kill → the next cycle starts so that its boss mark (75s) is NEXT_BOSS_DELAY_MS away. */
 export function restartCycleAfterBoss(clock: CycleClock, nowMs: number): CycleClock {
   return { cycle: clock.cycle + 1, startMs: nowMs - (BOSS_SPAWN_IN_CYCLE_MS - NEXT_BOSS_DELAY_MS) };

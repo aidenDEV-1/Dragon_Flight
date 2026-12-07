@@ -1,15 +1,16 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { extendRay } from '../logic/geometry';
-import { type EdgeSide, fireAgeMs, pickEdgeSide, pickLaserSide, pickSniperMode, SNIPER, sniperTimeline } from '../logic/sniper';
+import { type EdgeSide, fireAgeMs, pickEdgeSide, pickLaserSide, pickSniperMode, SNIPER, sniperCapApplies, sniperTimeline } from '../logic/sniper';
 import { angleTo, EnemyState, getEnemyState, SniperState, Sprite, World } from './world';
 
 /** Sets the sniper's start position, entry velocity and state. Called from spawnShip. */
 export function initSniper(world: World, enemy: Sprite, state: EnemyState): void {
   const mode = pickSniperMode(Math.random());
   let side: EdgeSide = mode === 'edge' ? pickEdgeSide(Math.random()) : 'top';
-  // after the first boss, laser snipers may come from any edge (one extra random only then: stubbed sequences stay valid)
-  if (mode === 'laser' && world.bossesDefeated() >= 1) side = pickLaserSide(Math.random());
+  // until the 2nd boss appears laser snipers only come from the top; afterwards from any edge
+  // (one extra random only then: stubbed sequences stay valid)
+  if (mode === 'laser' && !sniperCapApplies(world.bossesDefeated(), world.bossAlive())) side = pickLaserSide(Math.random());
 
   let start: { x: number; y: number };
   let target: { x: number; y: number };

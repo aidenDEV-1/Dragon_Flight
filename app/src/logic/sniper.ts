@@ -1,4 +1,5 @@
 // Pure: must not import phaser.
+import { beforeSecondBoss } from './difficulty';
 
 export type SniperMode = 'edge' | 'diagonal' | 'laser';
 export type EdgeSide = 'top' | 'left' | 'right' | 'bottom';
@@ -54,7 +55,7 @@ export function pickEdgeSide(random: number): EdgeSide {
   return 'right';
 }
 
-/** After the first boss: laser snipers enter from any edge (quarters: top, left, right, bottom). */
+/** From the 2nd boss on: laser snipers enter from any edge (quarters: top, left, right, bottom). */
 export function pickLaserSide(random: number): EdgeSide {
   if (random < 0.25) return 'top';
   if (random < 0.5) return 'left';
@@ -64,5 +65,5 @@ export function pickLaserSide(random: number): EdgeSide {
 
 /** Until the 2nd boss appears (no kill yet, or one kill and no boss on screen) laser snipers are capped. */
 export function sniperCapApplies(bossesDefeated: number, bossAlive: boolean): boolean {
-  return bossesDefeated <= 0 || (bossesDefeated === 1 && !bossAlive);
+  return beforeSecondBoss(bossesDefeated, bossAlive);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceCycleClock,
+  beforeSecondBoss,
   createCycleClock,
   CURVE_POINTS,
   cycleTimeOf,
@@ -229,5 +230,19 @@ describe('post-boss pressure (after the first kill)', () => {
     expect(getPressure(toCycleTime(10_000), { bossAlive: false, bossesDefeated: 1, sinceBossKillMs: 15_000 })).toBeCloseTo(3.8, 6);
     expect(getPressure(toCycleTime(100_000), { bossAlive: true, bossesDefeated: 1, sinceBossKillMs: 50_000 })).toBeCloseTo(4.2, 6);
     expect(getPressure(toCycleTime(10_000), { bossAlive: false, bossesDefeated: 0 })).toBeCloseTo(curvePressure(10), 6);
+  });
+});
+
+describe('beforeSecondBoss', () => {
+  it('is true until the 2nd boss appears', () => {
+    expect(beforeSecondBoss(0, false)).toBe(true);
+    expect(beforeSecondBoss(0, true)).toBe(true);
+    expect(beforeSecondBoss(1, false)).toBe(true);
+  });
+  it('is false from the 2nd boss on', () => {
+    expect(beforeSecondBoss(1, true)).toBe(false);
+    expect(beforeSecondBoss(2, false)).toBe(false);
+    expect(beforeSecondBoss(2, true)).toBe(false);
+    expect(beforeSecondBoss(5, false)).toBe(false);
   });
 });
