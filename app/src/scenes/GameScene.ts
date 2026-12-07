@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
-import { SceneKeys, TextureKeys } from '../config/keys';
+import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
+import { DRAGON_HITBOX_BOUNDS, hitboxAt, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, type Vec } from '../logic/playerHitbox';
 import { CRESCENT_GEOM, CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
 import {
   advanceCycleClock,
@@ -49,7 +50,6 @@ import type { GameOverData } from './GameOverScene';
 type Sprite = Phaser.Physics.Arcade.Sprite;
 
 const PLAYER_SPEED = 300; // px/s
-const PLAYER_HITBOX = 12; // smaller than the 32px texture (bullet-hell convention)
 const PLAYER_START_Y = GAME_HEIGHT - 100;
 const OFFSCREEN_MARGIN = 40;
 const STARFIELD_SPEED = 60; // px/s
@@ -175,6 +175,22 @@ export class GameScene extends Phaser.Scene {
     this.scene.pause();
   };
 
+  /** Exact player hitbox (trapezoid) in world space. */
+  private playerHitbox(): Vec[] {
+    return hitboxAt(this.player.x, this.player.y);
+  }
+
+  /** Overlap process callbacks: the arcade body is only the trapezoid's bounding box. */
+  private playerHitsRect = (_p: unknown, o: unknown): boolean => {
+    const b = (o as Sprite).body as Phaser.Physics.Arcade.Body;
+    return polygonHitsRect(this.playerHitbox(), b.x, b.y, b.width, b.height);
+  };
+
+  private playerHitsCircle = (_p: unknown, o: unknown): boolean => {
+    const b = (o as Sprite).body as Phaser.Physics.Arcade.Body;
+    return polygonHitsCircle(this.playerHitbox(), b.center.x, b.center.y, b.halfWidth);
+  };
+
   private useUltimate = (): void => {
     if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.evolutionPicking) return;
     const source = pickUltSource(this.run.ultGauge, this.run.ultCharges);
@@ -247,7 +263,11 @@ export class GameScene extends Phaser.Scene {
 
     this.player = this.physics.add.sprite(GAME_WIDTH / 2, PLAYER_START_Y, TextureKeys.Player);
     this.player.setCollideWorldBounds(true).setDepth(10);
-    (this.player.body as Phaser.Physics.Arcade.Body).setSize(PLAYER_HITBOX, PLAYER_HITBOX, true);
+    this.player.play(AnimKeys.DragonFly);
+    const pb = this.player.body as Phaser.Physics.Arcade.Body;
+    // body = hitbox bounds (pickups, world bounds); exact collisions use the trapezoid in the process callbacks
+    pb.setSize(DRAGON_HITBOX_BOUNDS.width, DRAGON_HITBOX_BOUNDS.height, false);
+    pb.setOffset(this.player.width / 2 + DRAGON_HITBOX_BOUNDS.left, this.player.height / 2 + DRAGON_HITBOX_BOUNDS.top);
     this.pet = this.add.image(this.player.x + PET.offsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setVisible(false);
     this.nextPetVolleyAtMs = 0;
     this.pet2 = this.add.image(this.player.x + PET.pet2OffsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setVisible(false);
@@ -306,8 +326,8 @@ export class GameScene extends Phaser.Scene {
       (_b, e) => !isInvulnerableKind(getEnemyState(e as Sprite).kind),
       this,
     );
-    this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, undefined, this);
-    this.physics.add.overlap(this.player, this.enemyBullets, this.onPlayerHitBullet, undefined, this);
+    this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, this.playerHitsRect, this);
+    this.physics.add.overlap(this.player, this.enemyBullets, this.onPlayerHitBullet, this.playerHitsCircle, this);
     this.physics.add.overlap(this.player, this.powerups, this.onPlayerGetPowerup, undefined, this);
     this.physics.add.overlap(this.player, this.coins, this.onPlayerGetCoin, undefined, this);
 
@@ -423,7 +443,7 @@ export class GameScene extends Phaser.Scene {
       if (this.boss) this.bossBar.update(this.boss.health, dt);
     }
     this.updateHomingBullets(dt);
-    this.hazards.update(now, this.player, PLAYER_HITBOX / 2, () => this.damagePlayer());
+    this.hazards.update(now, this.player, (seg, hw) => polygonHitsBeam(this.playerHitbox(), seg, hw), () => this.damagePlayer());
 
     this.recycleOffscreen(this.playerBullets);
     this.recycleOffscreen(this.enemies);
@@ -481,7 +501,7 @@ export class GameScene extends Phaser.Scene {
 
   /** "Swoosh": a fading afterimage left on the dash path. */
   private spawnDashGhost(): void {
-    const ghost = this.add.image(this.player.x, this.player.y, TextureKeys.Player).setAlpha(0.45).setTint(COLORS.pet).setDepth(9);
+    const ghost = this.add.image(this.player.x, this.player.y, this.player.texture.key).setAlpha(0.45).setTint(COLORS.pet).setDepth(9);
     this.tweens.add({ targets: ghost, alpha: 0, duration: 180, onComplete: () => ghost.destroy() });
   }
 
@@ -629,7 +649,7 @@ export class GameScene extends Phaser.Scene {
     // sprite first, group second: Phaser passes callback args in this order (group-first can swap them)
     this.bossColliders = [
       this.physics.add.overlap(boss.sprite, this.playerBullets, (_b, bullet) => this.onBulletHitBoss(bullet as Sprite)),
-      this.physics.add.overlap(this.player, boss.sprite, () => this.damagePlayer()),
+      this.physics.add.overlap(this.player, boss.sprite, () => this.damagePlayer(), this.playerHitsRect),
     ];
     // boss fights drop bonuses more often: pull the next one closer (after the boss's own random use).
     // Infinity means "disabled" (e2e only) and stays disabled.

@@ -6,8 +6,14 @@ export const SceneKeys = {
   GameOver: 'GameOver',
 } as const;
 
+/** Phaser animation keys (created in BootScene). */
+export const AnimKeys = { DragonFly: 'dragon-fly' } as const;
+
 /** Generated in BootScene; swap for image assets later by loading files under the same keys. */
 export const TextureKeys = {
+  PlayerF1: 'player-f1',
+  PlayerF2: 'player-f2',
+  PlayerF3: 'player-f3',
   Player: 'player',
   Enemy: 'enemy',
   EnemyCharger: 'enemy-charger',

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { distancePointToSegment, isInsideCircle, Segment } from '../logic/geometry';
+import { isInsideCircle, Segment } from '../logic/geometry';
 import { MINE } from '../logic/mines';
 
 interface Telegraph {
@@ -64,14 +64,14 @@ export class HazardLayer {
     this.mines.push({ x, y, radius, explodeAtMs });
   }
 
-  update(nowMs: number, player: { x: number; y: number }, playerRadius: number, onPlayerHit: () => void): void {
+  update(nowMs: number, player: { x: number; y: number }, beamHitsPlayer: (seg: Segment, halfWidth: number) => boolean, onPlayerHit: () => void): void {
     this.telegraphs = this.telegraphs.filter((t) => nowMs < t.untilMs && (t.alive?.() ?? true));
     // a scheduled beam whose owner died is cancelled; a beam already firing finishes
     this.beams = this.beams.filter((b) => nowMs < b.untilMs && !(nowMs < b.fromMs && b.alive && !b.alive()));
 
     for (const b of this.beams) {
       if (b.hit || nowMs < b.fromMs) continue;
-      if (distancePointToSegment(player.x, player.y, b.seg) <= b.halfWidth + playerRadius) {
+      if (beamHitsPlayer(b.seg, b.halfWidth)) {
         b.hit = true; // at most one hit per beam; invincibility/shield are handled by the callback
         onPlayerHit();
       }

@@ -93,4 +93,22 @@ const i2 = await t.game((s) => ({ left: s.bossIntroLeftMs, paused: s.physics.wor
 await t.sleep(200);
 const i3 = await t.game((s) => s.run.elapsedMs);
 t.check('boss intro ends and the game resumes', i2.left === 0 && !i2.paused && !i2.shown && i3 > i2.ms, { ...i2, i3 });
+// dragon: 4-frame wing animation, 56px tall, trapezoid hitbox (bullets on the wing miss, on the chest hit)
+const dragon = await t.game((s) => ({ key: s.player.texture.key, h: s.player.height, anim: s.player.anims.currentAnim?.key, bw: s.player.body.width, bh: s.player.body.height }));
+await t.sleep(300);
+const frame2 = await t.game((s) => s.player.texture.key);
+await t.game((s) => {
+  s.enemyBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true));
+  s.run.health = { ...s.run.health, hp: 3, invincibleUntilMs: 0, shield: false };
+  s.player.setPosition(240, 600);
+  s.fireEnemyBullet({ x: 240 - 17, y: 600 - 5, angleRad: Math.PI / 2, speed: 0, size: 'small' }); // wing
+  return 1;
+});
+await t.sleep(150);
+const wing = await t.game((s) => s.run.health.hp);
+await t.game((s) => { s.enemyBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.fireEnemyBullet({ x: 240, y: 598, angleRad: Math.PI / 2, speed: 0, size: 'small' }); return 1; });
+await t.sleep(150);
+const chest = await t.game((s) => s.run.health.hp);
+await t.page.screenshot({ path: `${OUT}/dragon-player.png` });
+t.check('dragon: animated 56px sprite, 14x26 body; wing graze misses, chest hit counts', dragon.anim === 'dragon-fly' && dragon.h === 56 && dragon.bw === 14 && dragon.bh === 26 && frame2 !== dragon.key && wing === 3 && chest === 2, { dragon, frame2, wing, chest });
 await t.finish();

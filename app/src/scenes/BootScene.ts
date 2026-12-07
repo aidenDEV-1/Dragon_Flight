@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
-import { SceneKeys, TextureKeys } from '../config/keys';
+import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
 import { defenderRingAlpha } from '../logic/enemyStats';
 import { CRESCENT_GEOM, CRESCENT_STYLES, CRESCENT_TEXTURE, type CrescentStyle } from '../config/crescent';
 
@@ -137,17 +137,6 @@ function burstPoints(cx: number, cy: number, outer: number, inner: number, n: nu
 }
 
 const TEXTURES: TextureSpec[] = [
-  {
-    key: TextureKeys.Player,
-    width: 32,
-    height: 32,
-    draw: (g) => {
-      g.fillStyle(COLORS.player);
-      g.fillTriangle(16, 0, 32, 32, 0, 32);
-      g.fillStyle(0xffffff);
-      g.fillRect(14, 12, 4, 10);
-    },
-  },
   {
     key: TextureKeys.Enemy,
     width: 32,
@@ -467,6 +456,15 @@ export class BootScene extends Phaser.Scene {
     super(SceneKeys.Boot);
   }
 
+  /** Image sprites (app/public/assets/sprites, made by app/scripts/prepare-sprites.py). Same keys as drawn textures skip the drawing. */
+  preload(): void {
+    const base = 'assets/sprites/';
+    this.load.image(TextureKeys.Player, `${base}player-dragon-0.png`);
+    this.load.image(TextureKeys.PlayerF1, `${base}player-dragon-1.png`);
+    this.load.image(TextureKeys.PlayerF2, `${base}player-dragon-2.png`);
+    this.load.image(TextureKeys.PlayerF3, `${base}player-dragon-3.png`);
+  }
+
   create(): void {
     for (const spec of TEXTURES) {
       if (this.textures.exists(spec.key)) continue;
@@ -474,6 +472,14 @@ export class BootScene extends Phaser.Scene {
       spec.draw(g);
       g.generateTexture(spec.key, spec.width, spec.height);
       g.destroy();
+    }
+    if (!this.anims.exists(AnimKeys.DragonFly)) {
+      this.anims.create({
+        key: AnimKeys.DragonFly,
+        frames: [TextureKeys.Player, TextureKeys.PlayerF1, TextureKeys.PlayerF2, TextureKeys.PlayerF3].map((key) => ({ key })),
+        frameRate: 10,
+        repeat: -1,
+      });
     }
     this.scene.start(SceneKeys.Title);
   }

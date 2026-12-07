@@ -9,3 +9,6 @@ api/local.settings.json
 .env
 .env.*
 app/e2e/out/
+
+design-assets/
+dragon-preview.png
