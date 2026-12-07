@@ -4,14 +4,17 @@ Run from the repository root:  python3 -I app/scripts/prepare-sprites.py
 Needs Pillow. Outputs are committed so the game build never needs Python.
 - near-transparent noise (alpha < 40) becomes fully transparent
 - frames / projectiles are trimmed and sized for the 480x800 game at 1x
+- the dragon frames get a small brightness/contrast/saturation lift (DRAGON_BOOST) to read on the dark background
 """
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageEnhance, ImageStat
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'design-assets'
 OUT = ROOT / 'app' / 'public' / 'assets' / 'sprites'
 ALPHA_MIN = 40
+# the dragon is dark purple on a dark navy background: lift it a little (brightness -> contrast -> saturation)
+DRAGON_BOOST = {'brightness': 1.35, 'contrast': 1.15, 'saturation': 1.15}
 
 
 def clean(im):
@@ -31,6 +34,26 @@ def fit(im, w, h):
     c = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     c.alpha_composite(r, ((w - r.width) // 2, (h - r.height) // 2))
     return c
+
+
+
+def boost(im, brightness, contrast, saturation):
+    """Brighter / punchier colors; alpha is kept as is."""
+    # enhance RGB only: Contrast uses the mean grey, and transparent (black) pixels would drag it down
+    alpha = im.getchannel('A')
+    rgb = im.convert('RGB')
+    rgb = ImageEnhance.Brightness(rgb).enhance(brightness)
+    rgb = ImageEnhance.Contrast(rgb).enhance(contrast)
+    rgb = ImageEnhance.Color(rgb).enhance(saturation)
+    out = rgb.convert('RGBA')
+    out.putalpha(alpha)
+    return out
+
+
+def mean_rgb(im):
+    """Mean RGB over visible pixels (for the log line)."""
+    mask = im.getchannel('A').point(lambda v: 255 if v > 0 else 0)
+    return [round(v) for v in ImageStat.Stat(im.convert('RGB'), mask=mask).mean]
 
 
 def cell(sheet, i, margin=6):
@@ -71,7 +94,9 @@ def main():
     for i, f in enumerate(frames):
         c = f.crop(union)
         w = round(c.width * h / c.height)
-        save(f'player-dragon-{i}.png', c.resize((w, h), Image.LANCZOS))
+        frame = boost(c.resize((w, h), Image.LANCZOS), **DRAGON_BOOST)
+        save(f'player-dragon-{i}.png', frame)
+        print(f'  mean rgb {mean_rgb(frame)}')
 
     early = clean(Image.open(SRC / 'dragon-attack-early-evolution-sheet.png'))
     save('breath-early-1.png', fit(trim(cell(early, 0)), 8, 24))
