@@ -130,7 +130,7 @@ const pick0 = await t.game((s) => ({ picking: s.evolutionPicking, shown: s.evoLa
 await t.page.screenshot({ path: `${OUT}/evolution-cards.png` });
 await t.sleep(200);
 const frozen = await t.game((s) => s.run.elapsedMs);
-await t.page.mouse.click(240, 400); // middle card = beam
+await t.page.mouse.click(288, 400); // middle card = beam
 await t.sleep(250);
 const pick1 = await t.game((s) => {
   const bs = s.playerBullets.getChildren().filter((b) => b.active && b.texture.key.startsWith('bullet-beam'));

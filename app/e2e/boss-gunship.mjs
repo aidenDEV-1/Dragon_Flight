@@ -18,7 +18,8 @@ t.check('first boss past 110s: held at 2.4', Math.abs(p2 - 2.4) < 0.02, p2);
 await t.page.screenshot({ path: `${OUT}/boss-gunship-p1.png` });
 // damage + trail (shots fly straight: stand under the boss)
 const hp0 = await t.game((s) => { s.player.setPosition(s.boss.sprite.x, 650); return s.boss.health.hp; });
-await t.sleep(1500);
+// follow the patrolling boss (the wider field lets it drift away from a fixed column)
+for (let i = 0; i < 10; i++) { await t.game((s) => { s.player.setPosition(s.boss.sprite.x, 650); return 1; }); await t.sleep(150); }
 const hp1 = await t.game((s) => ({ hp: s.boss.health.hp, trail: s.bossBar.trail, ratio: s.boss.health.hp / s.boss.health.maxHp, gauge: s.run.ultGauge }));
 t.check('bullets damage the boss', hp1.hp < hp0, { hp0, ...hp1 });
 // phase 2
@@ -50,8 +51,9 @@ t.check('ultimate deals 10% max HP', u2 > 0 && u.before - u2 >= u.max * 0.1 - 0.
 // defeat
 const k0 = await t.game((s) => { s.boss.health = { ...s.boss.health, hp: 1, invulnUntilMs: 0 }; s.run.nextFireAtMs = 0; return s.run.kills; });
 // straight shots: keep standing under the (strafing) boss
-for (let i = 0; i < 10; i++) { await t.game((s) => { if (s.boss) s.player.setPosition(s.boss.sprite.x, 650); return 1; }); await t.sleep(150); }
-const dead = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bossScore: s.run.bossScore, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, p: s.diff.pressure, t: s.run.elapsedMs }));
+// the wider field lets the boss strafe farther: give the shots up to 3s (stop as soon as it dies)
+for (let i = 0; i < 20; i++) { const alive = await t.game((s) => { if (s.boss) s.player.setPosition(s.boss.sprite.x, 650); return s.boss !== null; }); if (!alive) break; await t.sleep(150); }
+const dead = await t.game((s) => ({ boss: s.boss === null ? null : 'alive', kills: s.run.kills, bossScore: s.run.bossScore, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, p: s.diff.pressure, t: s.run.elapsedMs }));
 t.check('defeat: boss score +5000 (n=1), bar hidden, HUD restored', dead.boss === null && dead.bossScore >= 5000 && dead.kills < k0 + 100 && !dead.bar && dead.hpY === 10, { k0, ...dead });
 const afterKill = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');

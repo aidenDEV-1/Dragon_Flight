@@ -1,14 +1,15 @@
 // Pure: must not import phaser.
+import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 
 export const MINE = {
   radius: 50,
   warnMs: 1000,
   nearPlayerPx: 90,
-  // keep zones inside the 480x800 field and below the HUD
+  // keep zones inside the field (40px margin) and below the HUD
   minX: 40,
-  maxX: 440,
+  maxX: GAME_WIDTH - 40,
   minY: 120,
-  maxY: 740,
+  maxY: GAME_HEIGHT - 60,
   flashMs: 200,
 } as const;
 

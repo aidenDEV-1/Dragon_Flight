@@ -27,7 +27,7 @@ export function setTime(t, ms, prevMs = ms) {
 
 export async function open() {
   const browser = await chromium.launch({ executablePath: CHROME_PATH, headless: true });
-  const page = await browser.newPage({ viewport: { width: 480, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: 576, height: 768 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(BASE_URL);

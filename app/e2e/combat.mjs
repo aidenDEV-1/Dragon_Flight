@@ -133,5 +133,5 @@ await t.game((s) => { s.run.nextBonusAtMs = s.run.elapsedMs + 60000; s.run.healt
 await setTime(t, 74900, 74800);
 await t.sleep(300);
 const bossBonus = await t.game((s) => ({ boss: !!s.boss, next: Math.round(s.run.nextBonusAtMs - s.run.elapsedMs) }));
-t.check('12 bonus drop from the top; boss pulls the timer closer', bonus.xs.length === 1 && bonus.xs[0] >= 40 && bonus.xs[0] <= 440 && bonus.next >= 14000 && bossBonus.boss && bossBonus.next <= 12000, { bonus, bossBonus });
+t.check('12 bonus drop from the top; boss pulls the timer closer', bonus.xs.length === 1 && bonus.xs[0] >= 40 && bonus.xs[0] <= 536 && bonus.next >= 14000 && bossBonus.boss && bossBonus.next <= 12000, { bonus, bossBonus });
 await t.finish();

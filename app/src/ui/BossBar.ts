@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { COLORS, FONT_FAMILY } from '../config/constants';
+import { COLORS, FONT_FAMILY, GAME_WIDTH } from '../config/constants';
 import type { BossHealth, BossPhase } from '../logic/boss';
 
-export const BOSS_BAR = { x: 8, y: 6, w: 464, h: 14, hudOffset: 40, trailDropPerSec: 0.5 } as const;
+export const BOSS_BAR = { x: 8, y: 6, w: GAME_WIDTH - 16, h: 14, hudOffset: 40, trailDropPerSec: 0.5 } as const;
 
 const DEPTH = 100;
 const PHASE_COLORS: Record<BossPhase, number> = { P1: 0xffa726, P2: 0xff7043, FINAL: 0xff1744 };

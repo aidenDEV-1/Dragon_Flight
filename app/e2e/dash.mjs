@@ -51,14 +51,14 @@ t.check('HUD dash bar full when ready', ready0.step === 20, ready0);
 t.check('Space without direction does nothing', ready1 === ready0.readyAt, { ready0, ready1 });
 
 // 5. edge bump: dash into the right wall
-await t.game((s) => { s.player.setPosition(460, 600); return 1; });
+await t.game((s) => { s.player.setPosition(556, 600); return 1; });
 await t.page.keyboard.down('ArrowRight');
 await t.page.keyboard.press('Space');
 await t.sleep(150);
 await t.page.keyboard.up('ArrowRight');
 const bump = await t.game((s) => ({ bumped: s.run.dash.bumped, x: Math.round(s.player.x), sx: s.player.scaleX, sy: s.player.scaleY }));
 await t.page.screenshot({ path: `${OUT}/dash-bump.png` });
-t.check('edge bump stops at the wall, ship size unchanged', bump.bumped && bump.x <= 480 && bump.sx === 1 && bump.sy === 1, bump);
+t.check('edge bump stops at the wall, ship size unchanged', bump.bumped && bump.x <= 576 && bump.sx === 1 && bump.sy === 1, bump);
 // Shift is no longer bound to the dash
 await t.sleep(3100); // cooldown from the edge-bump dash
 await t.game((s) => { s.player.setPosition(150, 600); return 1; });

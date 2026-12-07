@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
+import { GAME_WIDTH } from '../config/constants';
 import type { Boss } from './boss';
 import { spawnShip } from './enemies';
 import { angleTo, World } from './world';
 
 const BOSS_A = {
   patrolMinX: 80,
-  patrolMaxX: 400,
+  patrolMaxX: GAME_WIDTH - 80,
   patrolSpeed: 80,
   finalPatrolSpeed: 140,
   fanMs: { P1: 1400, P2: 1200 },

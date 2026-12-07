@@ -26,7 +26,7 @@ export function initSniper(world: World, enemy: Sprite, state: EnemyState): void
     start = { x, y: -20 };
     target = { x, y: 50 };
   } else if (side === 'left' || side === 'right') {
-    const y = Phaser.Math.Between(120, 680);
+    const y = Phaser.Math.Between(120, GAME_HEIGHT - 120);
     start = { x: side === 'left' ? -20 : GAME_WIDTH + 20, y };
     target = { x: side === 'left' ? SNIPER.edgeInset : GAME_WIDTH - SNIPER.edgeInset, y };
   } else if (side === 'bottom') {

@@ -97,8 +97,8 @@ await t.game((s) => { s.run.bossesDefeated = 0; return 1; });
 t.check('after boss 1, laser snipers come from all four edges and telegraph at the ship',
   edges.top.side === 'top' && edges.top.y === 24
   && edges.left.side === 'left' && edges.left.x === 24
-  && edges.right.side === 'right' && edges.right.x === 456
-  && edges.bottom.side === 'bottom' && edges.bottom.y === 760
+  && edges.right.side === 'right' && edges.right.x === 552
+  && edges.bottom.side === 'bottom' && edges.bottom.y === 728
   && Object.values(edges).every((e) => e.mode === 'laser' && e.tel >= 1), edges);
 // until the 2nd boss: at most 3 laser snipers on screen; after it the cap is gone
 const capRun = (defeated) => t.page.evaluate(async (defeated) => {

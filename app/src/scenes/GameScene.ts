@@ -376,7 +376,7 @@ export class GameScene extends Phaser.Scene {
       this.add.text(GAME_WIDTH / 2, 268, '클릭해서 하나를 고르세요', { fontFamily: FONT_FAMILY, fontSize: '15px', color: COLORS.muted }).setOrigin(0.5),
     ];
     EVOLUTION_CARDS.forEach((card, i) => {
-      const x = 85 + i * 155; // 85 / 240 / 395, cards 140 wide
+      const x = GAME_WIDTH / 2 + (i - 1) * 155; // centered: 133 / 288 / 443, cards 140 wide
       const box = this.add.rectangle(x, 400, 140, 200, 0x1a2340, 0.95).setStrokeStyle(2, card.color, 0.8).setInteractive({ useHandCursor: true });
       box.on('pointerover', () => box.setStrokeStyle(4, card.color, 1));
       box.on('pointerout', () => box.setStrokeStyle(2, card.color, 0.8));

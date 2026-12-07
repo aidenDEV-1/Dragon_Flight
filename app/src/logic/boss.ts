@@ -1,4 +1,5 @@
 // Pure: must not import phaser.
+import { GAME_WIDTH } from '../config/constants';
 import { BOSS_SPAWN_IN_CYCLE_MS, type CycleTime } from './difficulty';
 
 export type BossKind = 'A' | 'B';
@@ -29,7 +30,7 @@ export function bossIntervalFactor(cycle: number): number {
   return 1 / (1 + 0.15 * Math.max(0, cycle));
 }
 
-export const BOSS_B_LASER = { telegraphMs: 700, beamMs: 400, halfWidth: 12, minColumnGap: 80, minX: 40, maxX: 440 } as const;
+export const BOSS_B_LASER = { telegraphMs: 700, beamMs: 400, halfWidth: 12, minColumnGap: 80, minX: 40, maxX: GAME_WIDTH - 40 } as const;
 
 /** Second laser column at least minColumnGap away from firstX. `rand` is called up to 5 times. */
 export function pickSecondColumn(rand: () => number, firstX: number): number {
