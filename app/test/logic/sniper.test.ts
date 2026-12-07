@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EdgeSide, fireAgeMs, pickEdgeSide, pickLaserSide, pickSniperMode, SniperMode, sniperTimeline } from '../../src/logic/sniper';
+import { EdgeSide, fireAgeMs, pickEdgeSide, pickLaserSide, SNIPER, sniperCapApplies, pickSniperMode, SniperMode, sniperTimeline } from '../../src/logic/sniper';
 
 describe('sniperTimeline', () => {
   it.each([
@@ -50,5 +50,22 @@ describe('pickLaserSide', () => {
     [0.9, 'bottom'],
   ])('%d → %s', (r, side) => {
     expect(pickLaserSide(r)).toBe(side);
+  });
+});
+
+describe('sniperCapApplies', () => {
+  it('caps until the 2nd boss appears', () => {
+    expect(sniperCapApplies(0, false)).toBe(true);
+    expect(sniperCapApplies(0, true)).toBe(true);
+    expect(sniperCapApplies(1, false)).toBe(true);
+  });
+  it('lifts the cap from the 2nd boss on', () => {
+    expect(sniperCapApplies(1, true)).toBe(false);
+    expect(sniperCapApplies(2, false)).toBe(false);
+    expect(sniperCapApplies(2, true)).toBe(false);
+    expect(sniperCapApplies(5, false)).toBe(false);
+  });
+  it('allows 3 at once', () => {
+    expect(SNIPER.earlyMaxOnScreen).toBe(3);
   });
 });

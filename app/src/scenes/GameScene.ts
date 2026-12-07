@@ -24,7 +24,8 @@ import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
 import { spawnMines } from '../entities/mines';
 import { HazardLayer } from '../entities/hazards';
 import { angleTo, type EnemyBulletSpec, getEnemyState, type HomingData, type World } from '../entities/world';
-import { DEFENDER, defenderChargeProgress, isInvulnerableKind, steerHeading } from '../logic/enemyStats';
+import { DEFENDER, defenderChargeProgress, isInvulnerableKind, type ShipKind, steerHeading } from '../logic/enemyStats';
+import { SNIPER, sniperCapApplies } from '../logic/sniper';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
@@ -648,8 +649,18 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private countActiveKind(kind: ShipKind): number {
+    let n = 0;
+    for (const e of this.enemies.getChildren() as Sprite[]) if (e.active && getEnemyState(e).kind === kind) n += 1;
+    return n;
+  }
+
   private spawnByKind(ct: CycleTime, ctx: { bossAlive: boolean }): void {
-    const available = unlockedKinds(ct, ctx);
+    let available = unlockedKinds(ct, ctx);
+    // until the 2nd boss: at most 3 laser snipers on screen (one laser each)
+    if (sniperCapApplies(this.run.bossesDefeated, ctx.bossAlive) && this.countActiveKind('sniper') >= SNIPER.earlyMaxOnScreen) {
+      available = available.filter((k) => k !== 'sniper');
+    }
     const kind: EnemyKind = available.length ? pickKind(kindWeights(this.diff.pressure, available), Math.random()) : 'normal';
     if (kind === 'mine') spawnMines(this.world);
     else spawnShip(this.world, kind);

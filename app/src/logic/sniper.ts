@@ -15,6 +15,8 @@ export const SNIPER = {
   exitSpeed: 200,
   /** laser snipers stop this far inside the screen edge (body center) */
   edgeInset: 24,
+  /** laser snipers allowed on screen at once until the 2nd boss appears */
+  earlyMaxOnScreen: 3,
   /** bottom snipers sit higher so they clear the DASH/ULT gauges */
   bottomInset: 40,
 } as const;
@@ -58,4 +60,9 @@ export function pickLaserSide(random: number): EdgeSide {
   if (random < 0.5) return 'left';
   if (random < 0.75) return 'right';
   return 'bottom';
+}
+
+/** Until the 2nd boss appears (no kill yet, or one kill and no boss on screen) laser snipers are capped. */
+export function sniperCapApplies(bossesDefeated: number, bossAlive: boolean): boolean {
+  return bossesDefeated <= 0 || (bossesDefeated === 1 && !bossAlive);
 }

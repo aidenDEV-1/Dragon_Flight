@@ -100,4 +100,23 @@ t.check('after boss 1, laser snipers come from all four edges and telegraph at t
   && edges.right.side === 'right' && edges.right.x === 456
   && edges.bottom.side === 'bottom' && edges.bottom.y === 760
   && Object.values(edges).every((e) => e.mode === 'laser' && e.tel >= 1), edges);
+// until the 2nd boss: at most 3 laser snipers on screen; after it the cap is gone
+const capRun = (defeated) => t.page.evaluate(async (defeated) => {
+  const s = window.__SKY_GAME__.scene.getScene('Game');
+  s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
+  s.run.bossesDefeated = defeated;
+  const mod = await import('/src/entities/enemies.ts');
+  for (let i = 0; i < 3; i++) mod.spawnShip(s.world, 'sniper');
+  const ct = { cycle: 1, inCycleMs: 60000 }; // every kind unlocked
+  for (let i = 0; i < 60; i++) s.spawnByKind(ct, { bossAlive: false });
+  const n = s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'sniper').length;
+  s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
+  s.run.bossesDefeated = 0;
+  return n;
+}, defeated);
+await setup();
+const capped0 = await capRun(0);
+const capped1 = await capRun(1);
+const free2 = await capRun(2);
+t.check('laser snipers capped at 3 until the 2nd boss, free after', capped0 === 3 && capped1 === 3 && free2 > 3, { capped0, capped1, free2 });
 await t.finish();
