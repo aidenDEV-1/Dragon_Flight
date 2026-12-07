@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL, nextPowerLevel } from '../../src/logic/weapon';
+import { FAST_FIRE_INTERVAL_FACTOR, FAST_FIRE_LEVEL, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL, nextPowerLevel } from '../../src/logic/weapon';
 
 const offsets = (lv: number) => getWeaponSpec(lv).shots.map((s) => s.offsetX);
 
@@ -71,9 +71,13 @@ describe('getWeaponSpec', () => {
     expect(getWeaponSpec(21).petShots).toBe(5);
   });
 
-  it('shortens the interval from 250ms to 140ms', () => {
+  it('shortens the interval from 250ms to 119ms (x0.85 from Lv13)', () => {
     expect(getWeaponSpec(1).intervalMs).toBe(250);
-    expect(getWeaponSpec(21).intervalMs).toBe(140);
+    expect(getWeaponSpec(12).intervalMs).toBe(190);
+    expect(getWeaponSpec(13).intervalMs).toBe(156);
+    expect(getWeaponSpec(21).intervalMs).toBe(119);
+    expect(FAST_FIRE_LEVEL).toBe(13);
+    expect(FAST_FIRE_INTERVAL_FACTOR).toBe(0.85);
     for (let lv = 2; lv <= MAX_POWER_LEVEL; lv += 1) {
       expect(getWeaponSpec(lv).intervalMs).toBeLessThanOrEqual(getWeaponSpec(lv - 1).intervalMs);
     }
@@ -98,8 +102,8 @@ describe('nextPowerLevel / fireIntervalMs', () => {
   });
 
   it('speeds up while rapid fire is active', () => {
-    expect(fireIntervalMs(21, false)).toBe(140);
-    expect(fireIntervalMs(21, true)).toBe(84);
+    expect(fireIntervalMs(21, false)).toBe(119);
+    expect(fireIntervalMs(21, true)).toBe(71);
   });
 });
 
@@ -124,7 +128,7 @@ describe('Lv22-24 evolutions', () => {
     const b = getWeaponSpec(21);
     expect(a.look).toBe(b.look);
     expect(a.damage).toBe(b.damage);
-    expect(a.intervalMs).toBe(140);
+    expect(a.intervalMs).toBe(119);
   });
 
   it('caches each evolution separately', () => {

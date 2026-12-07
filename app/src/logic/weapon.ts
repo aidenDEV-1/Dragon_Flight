@@ -35,6 +35,9 @@ export const PLAYER_BULLET_SPEED = 600; // px/s
 export const LINE_SPACING_PX = 10;
 export const RAPID_FIRE_INTERVAL_FACTOR = 0.6;
 export const PET_START_LEVEL = 17;
+/** from the 5-line piercing breath (Lv13) on, shots come faster */
+export const FAST_FIRE_LEVEL = 13;
+export const FAST_FIRE_INTERVAL_FACTOR = 0.85;
 
 function clampLevel(level: number): number {
   const n = Number.isFinite(level) ? Math.trunc(level) : MIN_POWER_LEVEL;
@@ -69,7 +72,8 @@ const CRESCENT_BY_LEVEL: Record<number, { look: BulletLook; damage: number }> = 
 };
 
 function buildSpec(lv: number): WeaponSpec {
-  const intervalMs = Math.round(250 - ((lv - 1) * 110) / 20);
+  const factor = lv >= FAST_FIRE_LEVEL ? FAST_FIRE_INTERVAL_FACTOR : 1;
+  const intervalMs = Math.round((250 - ((lv - 1) * 110) / 20) * factor);
   const base = { intervalMs, petShots: 0, speed: PLAYER_BULLET_SPEED, pet2Shots: 0 };
   if (lv <= 5) return { ...base, shots: lines(lv), look: 'bolt4', damage: 1, pierce: false };
   if (lv <= 8) return { ...base, shots: lines(5), ...BOLT_BY_LEVEL[lv], pierce: false };
