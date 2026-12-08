@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRAGON_HITBOX, hitboxAt, pointInConvex, polygonHitsBeam, polygonHitsCircle, polygonHitsRect } from '../../src/logic/playerHitbox';
+import { DRAGON_HITBOX, hitboxAt, PLAYER_HITBOX, pointInConvex, polygonHitsBeam, polygonHitsCircle, polygonHitsRect } from '../../src/logic/playerHitbox';
 
 const P = DRAGON_HITBOX;
 
@@ -29,6 +29,9 @@ describe('dragon hitbox', () => {
   });
 
   it('moves with the sprite', () => {
-    expect(hitboxAt(10, 20)[0]).toEqual({ x: 6, y: 0 });
+    const p0 = hitboxAt(10, 20)[0];
+    expect(p0.x).toBeCloseTo(10 - 4 * 1.4);
+    expect(p0.y).toBeCloseTo(20 - 20 * 1.4);
+    expect(PLAYER_HITBOX[2].x).toBeCloseTo(7 * 1.4);
   });
 });

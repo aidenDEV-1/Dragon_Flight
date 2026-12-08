@@ -13,21 +13,21 @@ const isolate = () => t.game((s) => {
 });
 const fireAt = (lv) => t.game((s, lv) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return 1; }, lv);
 await isolate();
-for (const [lv, key, tw, th] of [[9, 'bullet-crescent', 16, 40], [10, 'bullet-crescent-amber', 16, 40], [12, 'bullet-crescent-orange', 16, 40], [14, 'bullet-crescent-ember', 17, 42], [15, 'bullet-crescent-blaze', 18, 44], [16, 'bullet-crescent-inferno', 20, 46], [21, 'bullet-crescent-inferno', 20, 46]]) {
+for (const [lv, key, tw, th] of [[9, 'bullet-crescent', 32, 80], [10, 'bullet-crescent-amber', 32, 80], [12, 'bullet-crescent-orange', 32, 80], [14, 'bullet-crescent-ember', 34, 84], [15, 'bullet-crescent-blaze', 36, 88], [16, 'bullet-crescent-inferno', 40, 92], [21, 'bullet-crescent-inferno', 40, 92]]) {
   await fireAt(lv);
   await t.sleep(40);
   const st = await t.game((s) => {
     const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('pet'));
     return { key: b.texture.key, w: b.width, h: b.height, bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y };
   });
-  t.check(`Lv${lv} crescent texture + 14x11 hitbox`, st.key === key && st.w === tw && st.h === th && st.bw === 14 && st.bh === 11 && st.ox === (tw - 14) / 2 && st.oy === 2, st);
+  t.check(`Lv${lv} crescent texture + 19.6x15.4 hitbox`, st.key === key && st.w === tw && st.h === th && Math.abs(st.bw - 19.6) < 0.01 && Math.abs(st.bh - 15.4) < 0.01 && st.ox === (tw - 28) / 2 && st.oy === 4, st);
   if (lv === 9 || lv === 16) { await t.sleep(200); await t.page.screenshot({ path: `${OUT}/effects-crescent-lv${lv}.png` }); }
 }
 // a bolt fired after a crescent must not keep the crescent's offset (pooled sprite)
 await fireAt(5);
 await t.sleep(40);
 const bolt = await t.game((s) => { const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('pet')); return { bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y }; });
-t.check('bolt hitbox reset after crescents', bolt.bw === 4 && bolt.bh === 14 && bolt.ox === 2 && bolt.oy === 2, bolt);
+t.check('bolt hitbox reset after crescents', Math.abs(bolt.bw - 5.6) < 0.01 && Math.abs(bolt.bh - 19.6) < 0.01 && bolt.ox === 4 && bolt.oy === 4, bolt);
 // muzzle flash: none for bolts, Lv9 one-line width, Lv13 five-line width, fades within 75ms
 const flashAfterFire = async (lv) => {
   await t.game((s, lv) => { s.run.powerLevel = lv; s.muzzleFlashAtMs = -Infinity; s.run.nextFireAtMs = 0; return 1; }, lv);
@@ -37,10 +37,10 @@ const flashAfterFire = async (lv) => {
 const f5 = await flashAfterFire(5);
 t.check('no muzzle flash for bolts (Lv5)', !f5.visible, f5);
 const f9 = await flashAfterFire(9);
-t.check('Lv9 muzzle flash: light orange, 3 lines 16px apart (54px), in front of the ship', f9.visible && f9.w === 54 && f9.alpha > 0 && f9.tint === 0xe9d5ff && f9.dy === -20, f9);
+t.check('Lv9 muzzle flash: light orange, 3 lines 16px apart (x1.4: 76px), in front of the ship', f9.visible && f9.w === 76 && f9.alpha > 0 && f9.tint === 0xe9d5ff && f9.dy === -28, f9);
 const f13 = await flashAfterFire(13);
 await t.page.screenshot({ path: `${OUT}/effects-muzzle-lv13.png` });
-t.check('Lv13 muzzle flash spans 5 lines 16px apart (86px)', f13.visible && f13.w === 86, f13);
+t.check('Lv13 muzzle flash spans 5 lines 16px apart (x1.4: 120px)', f13.visible && f13.w === 120, f13);
 await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
 await t.sleep(150);
 const gone = await t.game((s) => s.muzzleFlash.visible);
@@ -110,5 +110,5 @@ await t.game((s) => { s.enemyBullets.getChildren().forEach((b) => b.active && b.
 await t.sleep(150);
 const chest = await t.game((s) => s.run.health.hp);
 await t.page.screenshot({ path: `${OUT}/dragon-player.png` });
-t.check('dragon: animated 56px sprite, 14x26 body; wing graze misses, chest hit counts', dragon.anim === 'dragon-fly' && dragon.h === 56 && dragon.bw === 14 && dragon.bh === 26 && frame2 !== dragon.key && wing === 3 && chest === 2, { dragon, frame2, wing, chest });
+t.check('dragon: animated 112px HD sprite (x0.7), 19.6x36.4 body; wing graze misses, chest hit counts', dragon.anim === 'dragon-fly' && dragon.h === 112 && Math.abs(dragon.bw - 19.6) < 0.01 && Math.abs(dragon.bh - 36.4) < 0.01 && frame2 !== dragon.key && wing === 3 && chest === 2, { dragon, frame2, wing, chest });
 await t.finish();

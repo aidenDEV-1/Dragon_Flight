@@ -1,4 +1,5 @@
 // Pure rules: must not import phaser.
+import { PLAYER_ART_SCALE } from './artScale';
 import type { Segment } from './geometry';
 
 export interface Vec {
@@ -6,7 +7,7 @@ export interface Vec {
   y: number;
 }
 
-/** Dragon hitbox around the sprite centre: head 8px wide (y −20) → chest 14px wide (y +6). Convex, clockwise. */
+/** Dragon hitbox at 1x art, around the sprite centre: head 8px wide (y −20) → chest 14px wide (y +6). Convex, clockwise. */
 export const DRAGON_HITBOX: readonly Vec[] = [
   { x: -4, y: -20 },
   { x: 4, y: -20 },
@@ -14,11 +15,19 @@ export const DRAGON_HITBOX: readonly Vec[] = [
   { x: -7, y: 6 },
 ];
 
-/** Bounding box of DRAGON_HITBOX relative to the centre (physics body + pickups). */
-export const DRAGON_HITBOX_BOUNDS = { left: -7, top: -20, width: 14, height: 26 } as const;
+/** DRAGON_HITBOX scaled with the dragon sprite (PLAYER_ART_SCALE): what collisions use. */
+export const PLAYER_HITBOX: readonly Vec[] = DRAGON_HITBOX.map((p) => ({ x: p.x * PLAYER_ART_SCALE, y: p.y * PLAYER_ART_SCALE }));
+
+/** Bounding box of PLAYER_HITBOX relative to the centre (physics body + pickups). */
+export const DRAGON_HITBOX_BOUNDS = {
+  left: -7 * PLAYER_ART_SCALE,
+  top: -20 * PLAYER_ART_SCALE,
+  width: 14 * PLAYER_ART_SCALE,
+  height: 26 * PLAYER_ART_SCALE,
+} as const;
 
 export function hitboxAt(x: number, y: number): Vec[] {
-  return DRAGON_HITBOX.map((p) => ({ x: x + p.x, y: y + p.y }));
+  return PLAYER_HITBOX.map((p) => ({ x: x + p.x, y: y + p.y }));
 }
 
 const cross = (ax: number, ay: number, bx: number, by: number, px: number, py: number) => (bx - ax) * (py - ay) - (by - ay) * (px - ax);

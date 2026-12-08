@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PLAYER_ART_SCALE, PLAYER_SPRITE_SCALE, RENDER_SCALE } from '../logic/artScale';
 import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
@@ -89,19 +90,19 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
   beam14: TextureKeys.Beam14,
 };
 
-/** player bullet hitbox (w×h) on the front of each breath sprite; same sizes as the old bolts/crescents */
+/** hitbox in texture px (HD textures: 2x the old 1x numbers; x sprite scale 0.7 = old x1.4 in the world) */
 const BULLET_BODIES: Partial<Record<BulletLook, { w: number; h: number }>> = {
-  bolt4: { w: 4, h: 14 },
-  bolt5: { w: 5, h: 14 },
-  bolt6: { w: 6, h: 14 },
-  bolt7: { w: 7, h: 14 },
-  leaf: { w: 12, h: 16 },
-  crescent: { w: 14, h: 11 },
-  crescentAmber: { w: 14, h: 11 },
-  crescentOrange: { w: 14, h: 11 },
-  crescentEmber: { w: 14, h: 11 },
-  crescentBlaze: { w: 14, h: 11 },
-  crescentInferno: { w: 14, h: 11 },
+  bolt4: { w: 8, h: 28 },
+  bolt5: { w: 10, h: 28 },
+  bolt6: { w: 12, h: 28 },
+  bolt7: { w: 14, h: 28 },
+  leaf: { w: 24, h: 32 },
+  crescent: { w: 28, h: 22 },
+  crescentAmber: { w: 28, h: 22 },
+  crescentOrange: { w: 28, h: 22 },
+  crescentEmber: { w: 28, h: 22 },
+  crescentBlaze: { w: 28, h: 22 },
+  crescentInferno: { w: 28, h: 22 },
 };
 
 /** Stored on each player bullet via setData('shot', ...). */
@@ -303,15 +304,17 @@ export class GameScene extends Phaser.Scene {
     this.coins = this.physics.add.group({ defaultKey: TextureKeys.Coin, maxSize: 80 });
 
     this.player = this.physics.add.sprite(GAME_WIDTH / 2, PLAYER_START_Y, TextureKeys.Player);
-    this.player.setCollideWorldBounds(true).setDepth(10);
+    this.player.setCollideWorldBounds(true).setDepth(10).setScale(PLAYER_SPRITE_SCALE);
     this.player.play(AnimKeys.DragonFly);
     const pb = this.player.body as Phaser.Physics.Arcade.Body;
     // body = hitbox bounds (pickups, world bounds); exact collisions use the trapezoid in the process callbacks
-    pb.setSize(DRAGON_HITBOX_BOUNDS.width, DRAGON_HITBOX_BOUNDS.height, false);
-    pb.setOffset(this.player.width / 2 + DRAGON_HITBOX_BOUNDS.left, this.player.height / 2 + DRAGON_HITBOX_BOUNDS.top);
-    this.pet = this.add.image(this.player.x + PET.offsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setVisible(false);
+    // arcade bodies are in texture px (x sprite scale): divide the world-size bounds by the scale
+    const s = PLAYER_SPRITE_SCALE;
+    pb.setSize(DRAGON_HITBOX_BOUNDS.width / s, DRAGON_HITBOX_BOUNDS.height / s, false);
+    pb.setOffset(this.player.width / 2 + DRAGON_HITBOX_BOUNDS.left / s, this.player.height / 2 + DRAGON_HITBOX_BOUNDS.top / s);
+    this.pet = this.add.image(this.player.x + PET.offsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setScale(PLAYER_SPRITE_SCALE).setVisible(false);
     this.nextPetVolleyAtMs = 0;
-    this.pet2 = this.add.image(this.player.x + PET.pet2OffsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setVisible(false);
+    this.pet2 = this.add.image(this.player.x + PET.pet2OffsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setScale(PLAYER_SPRITE_SCALE).setVisible(false);
     this.nextPet2VolleyAtMs = 0;
     this.muzzleFlash = this.add.image(0, 0, TextureKeys.MuzzleFlash).setBlendMode(Phaser.BlendModes.ADD).setDepth(11).setVisible(false);
     this.muzzleFlashAtMs = -Infinity;
@@ -408,13 +411,14 @@ export class GameScene extends Phaser.Scene {
       box.on('pointerout', () => box.setStrokeStyle(2, card.color, 0.8));
       box.on('pointerdown', () => this.chooseEvolution(card.id));
       const icon = card.id === 'pet' ? TextureKeys.Pet : card.id === 'beam' ? TextureKeys.Beam11 : TextureKeys.PowerupUlt;
+      const iconDensity = card.id === 'ult' ? 1 : RENDER_SCALE; // PowerupUlt becomes HD in T03
       const cardColor = '#' + card.color.toString(16).padStart(6, '0');
       evoItems.push(
         box,
         // number badge (key 1 / 2 / 3): after the box so it draws on top
         this.add.circle(x - 62, 298, 13, card.color, 0.9),
         this.add.text(x - 62, 298, String(i + 1), { fontFamily: FONT_FAMILY, fontSize: '16px', color: '#0b1020', fontStyle: 'bold' }).setOrigin(0.5),
-        this.add.image(x, 340, icon).setScale(card.id === 'pet' ? 2 : 1.5),
+        this.add.image(x, 340, icon).setScale((card.id === 'pet' ? 2 : 1.5) / iconDensity),
         this.add.text(x, 388, card.title, { fontFamily: FONT_FAMILY, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5),
         this.add.text(x, 414, card.summary, { fontFamily: FONT_FAMILY, fontSize: '12px', color: '#90a4ae' }).setOrigin(0.5),
         ...card.levels.map((line, j) =>
@@ -568,7 +572,7 @@ export class GameScene extends Phaser.Scene {
 
   /** "Swoosh": a fading afterimage left on the dash path. */
   private spawnDashGhost(): void {
-    const ghost = this.add.image(this.player.x, this.player.y, this.player.texture.key).setAlpha(0.45).setTint(COLORS.pet).setDepth(9);
+    const ghost = this.add.image(this.player.x, this.player.y, this.player.texture.key).setAlpha(0.45).setTint(COLORS.pet).setDepth(9).setScale(PLAYER_SPRITE_SCALE);
     this.tweens.add({ targets: ghost, alpha: 0, duration: 180, onComplete: () => ghost.destroy() });
   }
 
@@ -581,7 +585,7 @@ export class GameScene extends Phaser.Scene {
     if (isCrescentLook(spec.look)) {
       this.muzzleFlashAtMs = this.run.elapsedMs;
       this.muzzleFlash.setTint(CRESCENT_STYLES[spec.look].color);
-      this.muzzleFlash.scaleX = muzzleFlashWidthPx(spec.shots.length, CRESCENT_SPACING_PX) / MUZZLE_FLASH.textureWidth;
+      this.muzzleFlash.scaleX = (muzzleFlashWidthPx(spec.shots.length, CRESCENT_SPACING_PX) * PLAYER_ART_SCALE) / (MUZZLE_FLASH.textureWidth * RENDER_SCALE);
     }
     for (const shot of spec.shots) {
       const look = shot.look ?? spec.look;
@@ -589,16 +593,16 @@ export class GameScene extends Phaser.Scene {
       const shotColor = shot.look === 'leaf' ? COLORS.leaf : color;
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
-      bullet.enableBody(true, this.player.x + shot.offsetX, this.player.y - 18, true, true);
+      bullet.enableBody(true, this.player.x + shot.offsetX * PLAYER_ART_SCALE, this.player.y - 18 * PLAYER_ART_SCALE, true, true);
       // pooled: reset texture, body, rotation and per-shot data every time
-      bullet.setTexture(shotTexture).setRotation(0);
+      bullet.setTexture(shotTexture).setRotation(0).setScale(PLAYER_SPRITE_SCALE);
       const body = bullet.body as Phaser.Physics.Arcade.Body;
       const hb = BULLET_BODIES[look];
       if (hb) {
         // breath sprites are larger than their hitbox: keep the old bolt/crescent hitbox on the front of the breath.
         // setSize(..., false) keeps the old offset (and clears isCircle from pooled pet shots), so always setOffset.
         body.setSize(hb.w, hb.h, false);
-        body.setOffset((bullet.width - hb.w) / 2, 2);
+        body.setOffset((bullet.width - hb.w) / 2, 2 * RENDER_SCALE);
       } else {
         bullet.setBodySize(bullet.width, bullet.height, true); // beams
       }
@@ -630,7 +634,7 @@ export class GameScene extends Phaser.Scene {
 
   private drawUltWave(): void {
     const flame = ultFlameFrame(this.run.elapsedMs - this.ultWaveAtMs);
-    if (flame) this.ultFlame.setVisible(true).setPosition(this.ultWaveX, this.ultWaveY + flame.dy).setScale(flame.scale).setAlpha(flame.alpha);
+    if (flame) this.ultFlame.setVisible(true).setPosition(this.ultWaveX, this.ultWaveY + flame.dy).setScale(flame.scale * PLAYER_SPRITE_SCALE).setAlpha(flame.alpha);
     else if (this.ultFlame.visible) this.ultFlame.setVisible(false);
     const rings = ultWaveRings(this.run.elapsedMs - this.ultWaveAtMs, this.ultWaveFinal);
     if (rings.length === 0) {
@@ -652,9 +656,9 @@ export class GameScene extends Phaser.Scene {
     }
     this.muzzleFlash
       .setVisible(true)
-      .setPosition(this.player.x, this.player.y + MUZZLE_FLASH.offsetY)
+      .setPosition(this.player.x, this.player.y + MUZZLE_FLASH.offsetY * PLAYER_ART_SCALE)
       .setAlpha(f.alpha);
-    this.muzzleFlash.scaleY = f.scaleY;
+    this.muzzleFlash.scaleY = f.scaleY * PLAYER_SPRITE_SCALE;
   }
 
   private updatePet(dt: number): void {
@@ -688,10 +692,10 @@ export class GameScene extends Phaser.Scene {
     for (const dx of petLineOffsets(n)) {
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
-      bullet.enableBody(true, pet.x + dx, pet.y - 6, true, true);
-      bullet.setTexture(TextureKeys.PetShot).setRotation(0);
+      bullet.enableBody(true, pet.x + dx * PLAYER_ART_SCALE, pet.y - 6 * PLAYER_ART_SCALE, true, true);
+      bullet.setTexture(TextureKeys.PetShot).setRotation(0).setScale(PLAYER_SPRITE_SCALE);
       // round hitbox (fireWeapon's setSize clears isCircle on reuse)
-      (bullet.body as Phaser.Physics.Arcade.Body).setCircle(3, 0, 4);
+      (bullet.body as Phaser.Physics.Arcade.Body).setCircle(6, 0, 8);
       const shot: ShotData = { damage: PET.shotDamage, pierce: false, hitIds: null, hitBoss: false, color: COLORS.pet, volleyId };
       bullet.setData('shot', shot);
       bullet.setData('homing', null);

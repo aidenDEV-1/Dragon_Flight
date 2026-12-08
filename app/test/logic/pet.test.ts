@@ -10,7 +10,7 @@ describe('petFollow', () => {
     expect(petFollow({ x: 0, y: 0 }, player, 1000)).toEqual({ x: 200 + PET.offsetX, y: 600 + PET.offsetY });
   });
   it('can follow the right-hand slot', () => {
-    expect(petFollow({ x: 0, y: 0 }, player, 1000, PET.pet2OffsetX).x).toBe(200 + 24);
+    expect(petFollow({ x: 0, y: 0 }, player, 1000, PET.pet2OffsetX).x).toBe(200 + 34);
   });
   it('moves halfway with dt=50', () => {
     const p = petFollow({ x: 0, y: 0 }, player, 50);

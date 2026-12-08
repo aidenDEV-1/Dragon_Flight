@@ -15,6 +15,8 @@ OUT = ROOT / 'app' / 'public' / 'assets' / 'sprites'
 ALPHA_MIN = 40
 # the dragon is dark purple on a dark navy background: lift it a little (brightness -> contrast -> saturation)
 DRAGON_BOOST = {'brightness': 1.35, 'contrast': 1.15, 'saturation': 1.15}
+# textures are drawn at 2x pixels: the game renders the 576x768 world on a 2x canvas (app/src/logic/artScale.ts RENDER_SCALE)
+DENSITY = 2
 
 
 def clean(im):
@@ -111,7 +113,7 @@ def main():
     frames = [clean(strip.crop((i * fw, 0, (i + 1) * fw, strip.height))) for i in range(4)]  # up, mid, down, return
     boxes = [f.getbbox() for f in frames]
     union = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
-    h = 56
+    h = 56 * DENSITY
     for i, f in enumerate(frames):
         c = f.crop(union)
         w = round(c.width * h / c.height)
@@ -120,22 +122,22 @@ def main():
         print(f'  mean rgb {mean_rgb(frame)}')
 
     early = clean(Image.open(SRC / 'dragon-attack-early-evolution-sheet.png'))
-    save('breath-early-1.png', fit(trim(cell(early, 0)), 8, 24))
-    save('breath-early-6.png', fit(middle_column(cell(early, 5)), 10, 26))
-    save('breath-early-7.png', fit(middle_column(cell(early, 6)), 12, 28))
-    save('breath-early-8.png', fit(middle_column(cell(early, 7)), 14, 30))
+    save('breath-early-1.png', fit(trim(cell(early, 0)), 8 * DENSITY, 24 * DENSITY))
+    save('breath-early-6.png', fit(middle_column(cell(early, 5)), 10 * DENSITY, 26 * DENSITY))
+    save('breath-early-7.png', fit(middle_column(cell(early, 6)), 12 * DENSITY, 28 * DENSITY))
+    save('breath-early-8.png', fit(middle_column(cell(early, 7)), 14 * DENSITY, 30 * DENSITY))
 
     odd = Image.open(SRC / 'dragon-attack-odd-evolution-sheet.png')
-    save('breath-leaf.png', fit(leaf_from_odd_sheet(odd), 16, 30))
+    save('breath-leaf.png', fit(leaf_from_odd_sheet(odd), 16 * DENSITY, 30 * DENSITY))
 
     evo = clean(Image.open(SRC / 'dragon-attack-evolution-sheet.png'))
-    save('breath-evo-9.png', fit(trim(cell(evo, 0)), 16, 40))
-    save('breath-evo-14.png', fit(middle_column(cell(evo, 5)), 17, 42))
-    save('breath-evo-15.png', fit(middle_column(cell(evo, 6)), 18, 44))
-    save('breath-evo-16.png', fit(middle_column(cell(evo, 7)), 20, 46))
+    save('breath-evo-9.png', fit(trim(cell(evo, 0)), 16 * DENSITY, 40 * DENSITY))
+    save('breath-evo-14.png', fit(middle_column(cell(evo, 5)), 17 * DENSITY, 42 * DENSITY))
+    save('breath-evo-15.png', fit(middle_column(cell(evo, 6)), 18 * DENSITY, 44 * DENSITY))
+    save('breath-evo-16.png', fit(middle_column(cell(evo, 7)), 20 * DENSITY, 46 * DENSITY))
 
     flame = trim(clean(Image.open(SRC / 'dragon-breath-projectile.png')))
-    fh = 320
+    fh = 320 * DENSITY
     save('ult-dragon-flame.png', flame.resize((round(flame.width * fh / flame.height), fh), Image.LANCZOS))
 
 

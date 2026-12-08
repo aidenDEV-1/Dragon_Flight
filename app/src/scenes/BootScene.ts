@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { RENDER_SCALE } from '../logic/artScale';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
 import { defenderRingAlpha } from '../logic/enemyStats';
@@ -10,6 +11,8 @@ interface TextureSpec {
   width: number;
   height: number;
   draw: Draw;
+  /** drawn at this pixel density (width/height stay in 1x units; the texture is width*density x height*density) */
+  density?: number;
 }
 
 const STAR_COUNT = 120;
@@ -22,6 +25,7 @@ function beamTexture(key: string, w: number): TextureSpec {
     key,
     width: w,
     height: h,
+    density: RENDER_SCALE,
     draw: (g) => {
       g.fillStyle(COLORS.beam, 0.35);
       g.fillRect(0, 0, w, h);
@@ -185,6 +189,7 @@ const TEXTURES: TextureSpec[] = [
   beamTexture(TextureKeys.Beam14, 14),
   {
     key: TextureKeys.Pet,
+    density: RENDER_SCALE,
     width: 14,
     height: 14,
     draw: (g) => {
@@ -212,6 +217,7 @@ const TEXTURES: TextureSpec[] = [
   {
     // pet shot: slim cyan bolt pointing up; rotate by (angle + π/2)
     key: TextureKeys.PetShot,
+    density: RENDER_SCALE,
     width: 6,
     height: 14,
     draw: (g) => {
@@ -242,6 +248,7 @@ const TEXTURES: TextureSpec[] = [
   {
     // white so GameScene can tint it with the level's crescent color
     key: TextureKeys.MuzzleFlash,
+    density: RENDER_SCALE,
     width: 32,
     height: 16,
     draw: (g) => {
@@ -406,9 +413,11 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     for (const spec of TEXTURES) {
       if (this.textures.exists(spec.key)) continue;
+      const d = spec.density ?? 1;
       const g = this.make.graphics({ x: 0, y: 0 }, false);
+      if (d !== 1) g.scaleCanvas(d, d); // every draw command (and line width) is scaled into the bigger texture
       spec.draw(g);
-      g.generateTexture(spec.key, spec.width, spec.height);
+      g.generateTexture(spec.key, spec.width * d, spec.height * d);
       g.destroy();
     }
     if (!this.anims.exists(AnimKeys.DragonFly)) {

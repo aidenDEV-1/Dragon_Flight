@@ -14,7 +14,7 @@ for (const lv of [1, 4, 6, 9, 14, 21]) {
   const crescent = lv >= 9;
   t.check(`Lv${lv} shot count, straight, look`, st.n >= expected && st.n % expected === 0 && st.straight && st.keys.every((k) => k.startsWith('bullet-crescent') === crescent), { ...st, expected });
   if (lv === 4 || lv === 6) t.check(`Lv${lv} has green leaf shots`, st.leaves > 0 && st.leaves % (lv === 4 ? 2 : 4) === 0, st);
-  if (lv === 14) t.check('Lv14 violet breath spans ±32px', st.spread >= 60 && st.spread <= 68, st);
+  if (lv === 14) t.check('Lv14 violet breath spans ±45px', st.spread >= 86 && st.spread <= 94, st);
   await t.sleep(250);
   await t.page.screenshot({ path: `${OUT}/weapon-powerups-lv${lv}.png` });
 }
@@ -27,7 +27,7 @@ await t.game((s) => { s.run.powerLevel = 16; return 1; });
 await t.sleep(80);
 const petHidden = await t.game((s) => !s.pet.visible);
 await t.game((s) => { s.run.powerLevel = 24; return 1; }); // max level: P gives rapid fire
-t.check('pet at Lv21 fires straight-up shots, hidden at Lv16', pet.visible && Math.abs(pet.dx + 24) < 8 && pet.shots >= 5 && pet.homing === false && petHidden, { ...pet, petHidden });
+t.check('pet at Lv21 fires straight-up shots, hidden at Lv16', pet.visible && Math.abs(pet.dx + 34) < 8 && pet.shots >= 5 && pet.homing === false && petHidden, { ...pet, petHidden });
 // pets ignore enemies: one enemy on the far left → pet shots still fly straight up
 await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
@@ -48,7 +48,7 @@ await t.game((s) => { s.run.evolution = 'pet'; s.run.powerLevel = 22; return 1; 
 await t.sleep(1200);
 const pet2 = await t.game((s) => ({ visible: s.pet2.visible, dx: Math.round(s.pet2.x - s.player.x) }));
 await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet2.png` });
-t.check('pet evolution adds a second pet on the right', pet2.visible && Math.abs(pet2.dx - 24) < 8, pet2);
+t.check('pet evolution adds a second pet on the right', pet2.visible && Math.abs(pet2.dx - 34) < 8, pet2);
 await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); s.run.powerLevel = 24; s.run.spawnAccumulatorMs = 0; return 1; }); // back to max for the pickup checks
 // item icons: 28px boxes for every kind, upright (no spin)
 const icons = await t.game((s) => {

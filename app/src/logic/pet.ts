@@ -1,10 +1,11 @@
 // Pure: must not import phaser.
 
 export const PET = {
-  offsetX: -24,
-  offsetY: 10,
+  // x1.4 with the bigger dragon
+  offsetX: -34,
+  offsetY: 14,
   /** second pet (pet evolution) sits on the other side */
-  pet2OffsetX: 24,
+  pet2OffsetX: 34,
   /** lerp rate: pos += (slot - pos) * min(1, followPerSec * dt/1000) */
   followPerSec: 10,
   volleyIntervalMs: 1000,
