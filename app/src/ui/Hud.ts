@@ -24,6 +24,7 @@ export class Hud {
   private readonly killsText: Phaser.GameObjects.Text;
   private readonly powerText: Phaser.GameObjects.Text;
   private readonly coinText: Phaser.GameObjects.Text;
+  private readonly shopShieldText: Phaser.GameObjects.Text;
   private readonly flashText: Phaser.GameObjects.Text;
   private flashTween?: Phaser.Tweens.Tween;
   private readonly ultBar: Phaser.GameObjects.Graphics;
@@ -51,7 +52,9 @@ export class Hud {
     this.killsText = make(GAME_WIDTH - 12, 10, '18px', COLORS.text).setOrigin(1, 0);
     this.powerText = make(GAME_WIDTH - 12, 34, '16px', COLORS.accent).setOrigin(1, 0);
     this.coinText = make(GAME_WIDTH - 12, 56, '16px', COLORS.accent).setOrigin(1, 0);
-    this.topTexts = [this.hpText, this.timeText, this.killsText, this.powerText, this.coinText].map((text) => ({ text, baseY: text.y }));
+    // shop shield held for this run: under the hearts
+    this.shopShieldText = make(12, 36, '14px', '#4fc3f7', true).setText('Q 쉴드').setVisible(false);
+    this.topTexts = [this.hpText, this.timeText, this.killsText, this.powerText, this.coinText, this.shopShieldText].map((text) => ({ text, baseY: text.y }));
     this.flashText = make(GAME_WIDTH / 2, FLASH_BASE_Y, '28px', COLORS.accent, true).setOrigin(0.5).setAlpha(0);
 
     make(ULT_BAR_X - 8, ULT_BAR_Y - 4, '14px', COLORS.muted).setOrigin(1, 0).setText('ULT');
@@ -74,6 +77,8 @@ export class Hud {
     setIfChanged(this.coinText, `● ${run.coins}`);
     const lv = run.powerLevel >= MAX_POWER_LEVEL ? 'Lv MAX' : `Lv ${run.powerLevel}`;
     setIfChanged(this.powerText, run.elapsedMs < run.rapidFireUntilMs ? `${lv} ⚡` : lv);
+    this.shopShieldText.setVisible(run.shopShield > 0);
+    if (run.shopShield > 0) this.shopShieldText.setAlpha(run.health.shield ? 0.4 : 1); // dim while a shield is already on
     this.updateUlt(run);
     this.updateDash(run);
     const showBanner = run.elapsedMs < this.bannerUntilMs;

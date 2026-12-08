@@ -41,5 +41,26 @@ t.check('short of coins: refused, nothing changes', s4.coins === '0' && s4.shop.
 await t.page.keyboard.press('Escape');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));
 t.check('ESC returns to the title', await active('Title'), '');
-// (T03 appends the in-game checks here)
+// in game: bought ultimate → ULT ×1 at start, bought shield → Q
+await t.page.evaluate(() => localStorage.setItem('skyadventure.shop', JSON.stringify({ shield: 1, ult: 1 })));
+await t.page.keyboard.press('Enter');
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
+await t.sleep(200);
+const g0 = await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; return { ult: s.run.ultCharges, stock: s.run.shopShield, shield: s.run.health.shield, hud: s.hud.shopShieldText.visible }; });
+const i0 = await ls();
+t.check('bought ultimate: the run starts with ULT x1 and the shop copy is spent', g0.ult === 1 && i0.shop.ult === 0, { g0, i0 });
+t.check('bought shield waits for Q (HUD shows Q 쉴드)', g0.stock === 1 && !g0.shield && g0.hud && i0.shop.shield === 1, { g0, i0 });
+await t.page.keyboard.press('q');
+await t.sleep(50);
+const g1 = await t.game((s) => ({ stock: s.run.shopShield, shield: s.run.health.shield, hud: s.hud.shopShieldText.visible }));
+const i1 = await ls();
+t.check('Q turns the shield on and spends the item', g1.shield && g1.stock === 0 && !g1.hud && i1.shop.shield === 0, { g1, i1 });
+// a shield is already on: Q keeps the item
+await t.page.evaluate(() => localStorage.setItem('skyadventure.shop', JSON.stringify({ shield: 1, ult: 0 })));
+await t.game((s) => { s.run.shopShield = 1; s.run.health = { ...s.run.health, shield: true }; return 1; });
+await t.page.keyboard.press('q');
+await t.sleep(50);
+const g2 = await t.game((s) => ({ stock: s.run.shopShield, shield: s.run.health.shield }));
+const i2 = await ls();
+t.check('Q with a shield already on keeps the item', g2.shield && g2.stock === 1 && i2.shop.shield === 1, { g2, i2 });
 await t.finish();

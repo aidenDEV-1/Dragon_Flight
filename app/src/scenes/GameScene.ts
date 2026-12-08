@@ -31,6 +31,7 @@ import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
 import { type BulletLook, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL } from '../logic/weapon';
 import { EVOLUTION_CARDS, evolutionBanner, isUltFinal, ULT_FINAL_BOSS_RATIO, ultChargeMultiplier, ultClearsBullets } from '../logic/evolution';
+import { loadInventory, takeItem } from '../logic/shop';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, DASH_SPEED_X, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
@@ -244,6 +245,16 @@ export class GameScene extends Phaser.Scene {
     this.hud.flash('ULTIMATE!');
   };
 
+  /** Q: turn a shop shield into an active shield; kept when a shield is already on. */
+  private useShopShield = (): void => {
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.evolutionPicking) return;
+    if (this.run.shopShield <= 0 || this.run.health.shield) return; // already shielded: keep the item
+    this.run.shopShield -= 1;
+    takeItem('shield');
+    this.run.health = { ...this.run.health, shield: true };
+    this.hud.flash('SHIELD!');
+  };
+
   private useDash = (): void => {
     if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.evolutionPicking) return;
     const now = this.run.elapsedMs;
@@ -262,6 +273,9 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.run = createRunState();
+    // shop items: a bought ultimate is spent now (the run starts with ULT ×1); a bought shield waits for Q
+    if (takeItem('ult')) this.run.ultCharges += 1;
+    this.run.shopShield = loadInventory().shield;
     this.powerCapOn = true;
     this.volleyCounter = 0;
     this.run.nextBonusAtMs = nextBonusDelayMs(Math.random(), false);
@@ -407,6 +421,9 @@ export class GameScene extends Phaser.Scene {
     });
     kb.on('keydown-SHIFT', (event: KeyboardEvent) => {
       if (!event.repeat) this.useDash();
+    });
+    kb.on('keydown-Q', (event: KeyboardEvent) => {
+      if (!event.repeat) this.useShopShield();
     });
     // game.events outlives this scene: listeners MUST be removed on shutdown or they pile up per restart
     this.game.events.on(Phaser.Core.Events.BLUR, this.pauseGame);

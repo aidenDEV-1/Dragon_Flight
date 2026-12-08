@@ -26,6 +26,8 @@ export interface RunState {
   ultGauge: number;
   /** stored ultimate uses from ULT items; spent when the gauge is not full */
   ultCharges: number;
+  /** shop shields held for this run (0..1); Q turns one into an active shield */
+  shopShield: number;
   /** Lv22-24 branch chosen this run (null until the picker) */
   evolution: Evolution | null;
   dash: DashState;
@@ -50,6 +52,7 @@ export function createRunState(): RunState {
     rapidFireUntilMs: 0,
     ultGauge: 0,
     ultCharges: 0,
+    shopShield: 0,
     evolution: null,
     dash: createDash(),
     nextFireAtMs: 0,
