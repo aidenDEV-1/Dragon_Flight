@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, FONT_FAMILY, GAME_TITLE, GAME_WIDTH } from '../config/constants';
 import { SceneKeys } from '../config/keys';
 import { formatClock } from '../logic/format';
+import { loadCoinBank } from '../logic/coinBank';
 import { loadLocalBest } from '../logic/localBest';
 
 export class TitleScene extends Phaser.Scene {
@@ -29,9 +30,20 @@ export class TitleScene extends Phaser.Scene {
       best ? COLORS.accent : COLORS.muted,
     );
 
-    // Guard so Enter and Space cannot both start the scene.
+    // Guard so Enter, Space and the shop button cannot start two scenes.
     const kb = this.input.keyboard!;
     let started = false;
+
+    text(344, `보유 코인 ● ${loadCoinBank()}`, 16, COLORS.accent);
+    // shop: mouse only (keyboard keeps Enter / Space = start)
+    const shopBox = this.add.rectangle(cx, 400, 160, 44, 0x1a2340, 0.95).setStrokeStyle(2, 0xffd54f, 0.9).setInteractive({ useHandCursor: true });
+    text(400, '상점', 20, COLORS.accent, true);
+    shopBox.on('pointerdown', () => {
+      if (started) return;
+      started = true;
+      this.scene.start(SceneKeys.Shop);
+    });
+
     const start = () => {
       if (started) return;
       started = true;

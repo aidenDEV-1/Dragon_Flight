@@ -4,6 +4,7 @@ export const SceneKeys = {
   Game: 'Game',
   Pause: 'Pause',
   GameOver: 'GameOver',
+  Shop: 'Shop',
 } as const;
 
 /** Phaser animation keys (created in BootScene). */
