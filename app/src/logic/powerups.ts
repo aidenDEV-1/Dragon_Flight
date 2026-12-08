@@ -10,16 +10,27 @@ export const RAPID_FIRE_MS = 5000;
 
 /** Bonus powerups drop on a game-time timer, independent of kills. */
 export const BONUS_DROP = { minMs: 15000, maxMs: 20000, bossMinMs: 8000, bossMaxMs: 12000, edgeMarginPx: 40 } as const;
+/** from this pressure on, items come a bit more often: kill drops ×1.25 (12% → 15%), bonus delay ×0.8 */
+export const RICH_DROP = { pressure: 4.0, chanceMul: 1.25, delayMul: 0.8 } as const;
+/** until the 2nd boss: if no ULT item has dropped yet this long after the 1st kill, one drops (20s before the 2nd boss) */
+export const ULT_GUARANTEE = { afterFirstKillMs: 20000 } as const;
 
-/** random ∈ [0, 1): uniform delay until the next bonus powerup (shorter while a boss lives). */
-export function nextBonusDelayMs(random: number, bossAlive: boolean): number {
+/** random ∈ [0, 1): uniform delay until the next bonus powerup (shorter while a boss lives, ×0.8 from pressure 4.0). */
+export function nextBonusDelayMs(random: number, bossAlive: boolean, pressure = 0): number {
   const [min, max] = bossAlive ? [BONUS_DROP.bossMinMs, BONUS_DROP.bossMaxMs] : [BONUS_DROP.minMs, BONUS_DROP.maxMs];
-  return Math.round(min + random * (max - min));
+  const mul = pressure >= RICH_DROP.pressure ? RICH_DROP.delayMul : 1;
+  return Math.round((min + random * (max - min)) * mul);
 }
 
-/** random ∈ [0, 1) */
-export function shouldDropPowerup(random: number): boolean {
-  return random < POWERUP_DROP_CHANCE;
+/** random ∈ [0, 1): 12%, or 15% from pressure 4.0 */
+export function shouldDropPowerup(random: number, pressure = 0): boolean {
+  const chance = pressure >= RICH_DROP.pressure ? POWERUP_DROP_CHANCE * RICH_DROP.chanceMul : POWERUP_DROP_CHANCE;
+  return random < chance;
+}
+
+/** One guaranteed ULT item before the 2nd boss: 1st boss dead, 2nd not here yet, 20s since the kill, none dropped this run. */
+export function shouldForceUltDrop(bossesDefeated: number, bossAlive: boolean, sinceKillMs: number, ultDropped: boolean): boolean {
+  return !ultDropped && bossesDefeated === 1 && !bossAlive && sinceKillMs >= ULT_GUARANTEE.afterFirstKillMs;
 }
 
 /** random ∈ [0, 1): power → shield → heal → ult over a total of 103 ([.9709, 1) is ult) */

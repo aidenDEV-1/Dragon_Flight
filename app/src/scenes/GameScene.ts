@@ -28,7 +28,7 @@ import { DEFENDER, defenderChargeProgress, isInvulnerableKind, type ShipKind, st
 import { SNIPER, sniperCapApplies } from '../logic/sniper';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
-import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup } from '../logic/powerups';
+import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup, shouldForceUltDrop } from '../logic/powerups';
 import { type BulletLook, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL } from '../logic/weapon';
 import { EVOLUTION_CARDS, evolutionBanner, isUltFinal, ULT_FINAL_BOSS_RATIO, ultChargeMultiplier, ultClearsBullets } from '../logic/evolution';
 import { loadInventory, takeItem } from '../logic/shop';
@@ -145,6 +145,8 @@ export class GameScene extends Phaser.Scene {
   private nextPet2VolleyAtMs!: number;
   /** P level caps on (e2e turns them off in lib.start for deterministic pickups) */
   private powerCapOn!: boolean;
+  /** guaranteed ULT item before the 2nd boss (e2e turns it off for deterministic checks) */
+  private ultGuaranteeOn!: boolean;
   private volleyCounter!: number;
   /** defender charge orbs, redrawn each frame */
   private defenderCharge!: Phaser.GameObjects.Graphics;
@@ -277,6 +279,7 @@ export class GameScene extends Phaser.Scene {
     if (takeItem('ult')) this.run.ultCharges += 1;
     this.run.shopShield = loadInventory().shield;
     this.powerCapOn = true;
+    this.ultGuaranteeOn = true;
     this.volleyCounter = 0;
     this.run.nextBonusAtMs = nextBonusDelayMs(Math.random(), false);
     this.boss = null;
@@ -476,7 +479,10 @@ export class GameScene extends Phaser.Scene {
     }
     if (now >= this.run.nextBonusAtMs) {
       this.dropBonusPowerup();
-      this.run.nextBonusAtMs = now + nextBonusDelayMs(Math.random(), this.boss !== null);
+      this.run.nextBonusAtMs = now + nextBonusDelayMs(Math.random(), this.boss !== null, diff.pressure);
+    }
+    if (this.ultGuaranteeOn && shouldForceUltDrop(this.run.bossesDefeated, this.boss !== null, now - this.run.lastBossKillAtMs, this.run.ultDropped)) {
+      this.dropBonusPowerup('ult'); // one ULT item before the 2nd boss, guaranteed
     }
 
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
@@ -704,7 +710,7 @@ export class GameScene extends Phaser.Scene {
     // boss fights drop bonuses more often: pull the next one closer (after the boss's own random use).
     // Infinity means "disabled" (e2e only) and stays disabled.
     if (Number.isFinite(this.run.nextBonusAtMs)) {
-      this.run.nextBonusAtMs = Math.min(this.run.nextBonusAtMs, this.run.elapsedMs + nextBonusDelayMs(Math.random(), true));
+      this.run.nextBonusAtMs = Math.min(this.run.nextBonusAtMs, this.run.elapsedMs + nextBonusDelayMs(Math.random(), true, this.diff.pressure));
     }
     this.bossBar.show(BOSS_NAMES[kind]);
     this.hud.setTopOffset(BOSS_BAR.hudOffset);
@@ -890,7 +896,7 @@ export class GameScene extends Phaser.Scene {
     // ultimate kills do not refill the gauge (prevents chaining ultimates)
     if (opts.chargeUlt !== false) this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_KILL * ultChargeMultiplier(this.run.evolution, this.run.powerLevel));
     enemy.disableBody(true, true);
-    if (shouldDropPowerup(Math.random())) this.dropPowerup(x, y);
+    if (shouldDropPowerup(Math.random(), this.diff.pressure)) this.dropPowerup(x, y);
     // after the powerup roll: e2e stubs Math.random in this order
     const n = coinsForKill(kind, Math.random());
     if (n) this.dropCoins(x, y, n, false);
@@ -948,14 +954,15 @@ export class GameScene extends Phaser.Scene {
     return allowPowerDrop(this.run.powerLevel, falling, cap, MAX_POWER_LEVEL);
   }
 
-  private dropPowerup(x: number, y: number): void {
-    const kind = pickPowerupKind(Math.random());
+  private dropPowerup(x: number, y: number, forced?: PowerupKind): void {
+    const kind = forced ?? pickPowerupKind(Math.random());
     if (kind === 'power' && this.powerCapOn && !this.canDropPower()) {
       this.dropCoins(x, y, 1, false); // capped P becomes one coin
       return;
     }
     const powerup = this.powerups.get() as Sprite | null;
     if (!powerup) return;
+    if (kind === 'ult') this.run.ultDropped = true;
     powerup.enableBody(true, x, y, true, true);
     // pooled sprites keep their previous texture/data: always reset both
     powerup.setTexture(POWERUP_TEXTURES[kind]);
@@ -966,8 +973,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Kill-independent bonus: falls from a random x at the top (y=-20 is inside the recycle margin). */
-  private dropBonusPowerup(): void {
-    this.dropPowerup(Phaser.Math.Between(BONUS_DROP.edgeMarginPx, GAME_WIDTH - BONUS_DROP.edgeMarginPx), -20);
+  private dropBonusPowerup(forced?: PowerupKind): void {
+    this.dropPowerup(Phaser.Math.Between(BONUS_DROP.edgeMarginPx, GAME_WIDTH - BONUS_DROP.edgeMarginPx), -20, forced);
   }
 
   private onPlayerGetPowerup(_playerObj: unknown, powerupObj: unknown): void {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHealth } from '../../src/logic/playerHealth';
-import { applyPowerup, nextBonusDelayMs, pickPowerupKind, POWERUP_WEIGHTS, PowerupKind, shouldDropPowerup } from '../../src/logic/powerups';
+import { applyPowerup, nextBonusDelayMs, pickPowerupKind, POWERUP_WEIGHTS, PowerupKind, RICH_DROP, shouldDropPowerup, shouldForceUltDrop, ULT_GUARANTEE } from '../../src/logic/powerups';
 
 const target = (powerLevel = 1, hp = 3) => ({
   powerLevel,
@@ -37,6 +37,12 @@ describe('drops', () => {
   it('drops below 12%', () => {
     expect(shouldDropPowerup(0.119)).toBe(true);
     expect(shouldDropPowerup(0.12)).toBe(false);
+  });
+  it('drops 15% from pressure 4.0', () => {
+    expect(shouldDropPowerup(0.149, 4.0)).toBe(true);
+    expect(shouldDropPowerup(0.151, 4.0)).toBe(false);
+    expect(shouldDropPowerup(0.13, 3.99)).toBe(false);
+    expect(RICH_DROP.pressure).toBe(4.0);
   });
 });
 
@@ -83,7 +89,26 @@ describe('applyPowerup', () => {
   });
 });
 
+describe('shouldForceUltDrop', () => {
+  it('drops one ULT 20s after the 1st kill if none has dropped', () => {
+    expect(ULT_GUARANTEE.afterFirstKillMs).toBe(20000);
+    expect(shouldForceUltDrop(1, false, 20000, false)).toBe(true);
+    expect(shouldForceUltDrop(1, false, 19999, false)).toBe(false);
+    expect(shouldForceUltDrop(1, false, 30000, true)).toBe(false); // already dropped
+    expect(shouldForceUltDrop(0, false, Infinity, false)).toBe(false); // before the 1st kill
+    expect(shouldForceUltDrop(1, true, 30000, false)).toBe(false); // the 2nd boss is here
+    expect(shouldForceUltDrop(2, false, 30000, false)).toBe(false); // after the 2nd boss
+  });
+});
+
 describe('nextBonusDelayMs', () => {
+  it('shortens bonus delays ×0.8 from pressure 4.0', () => {
+    expect(nextBonusDelayMs(0, false, 4.0)).toBe(12000);
+    expect(nextBonusDelayMs(0.999, false, 4.5)).toBe(15996);
+    expect(nextBonusDelayMs(0, true, 4.0)).toBe(6400);
+    expect(nextBonusDelayMs(0.5, true, 4.0)).toBe(8000);
+    expect(nextBonusDelayMs(0, false, 3.9)).toBe(15000);
+  });
   it('waits 15-20s normally', () => {
     expect(nextBonusDelayMs(0, false)).toBe(15000);
     expect(nextBonusDelayMs(0.999, false)).toBe(19995);

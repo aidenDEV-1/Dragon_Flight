@@ -140,6 +140,25 @@ t.check('Lv22 opens the evolution cards and freezes the game', pick0.picking && 
 t.check('clicking a card applies the evolution (beam: two fast beams)', !pick1.picking && !pick1.shown && pick1.lv === 22 && pick1.evo === 'beam' && pick1.beams >= 2 && pick1.vy === -900, pick1);
 await t.page.screenshot({ path: `${OUT}/evolution-beam.png` });
 await t.game((s) => { s.run.evolution = 'pet'; return 1; });
+// one ULT item is guaranteed before the 2nd boss: 20s after the 1st kill if none has dropped
+await t.game((s) => {
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  s.run.ultDropped = false;
+  s.run.bossesDefeated = 1;
+  s.run.lastBossKillAtMs = s.run.elapsedMs - 19000; // 1s before the mark
+  s.ultGuaranteeOn = true;
+  s.player.setPosition(288, 700);
+  return 1;
+});
+await t.sleep(200);
+const ug0 = await t.game((s) => ({ dropped: s.run.ultDropped, ults: s.powerups.getChildren().filter((p) => p.active && p.getData('kind') === 'ult').length }));
+await t.game((s) => { s.run.lastBossKillAtMs = s.run.elapsedMs - 20500; return 1; });
+await t.sleep(300);
+const ug1 = await t.game((s) => ({ dropped: s.run.ultDropped, ults: s.powerups.getChildren().filter((p) => p.active && p.getData('kind') === 'ult').length }));
+await t.sleep(300);
+const ug2 = await t.game((s) => s.powerups.getChildren().filter((p) => p.active && p.getData('kind') === 'ult').length);
+await t.game((s) => { s.ultGuaranteeOn = false; s.run.bossesDefeated = 0; s.run.lastBossKillAtMs = -Infinity; s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); return 1; });
+t.check('guaranteed ULT item 20s after the 1st kill, only once', !ug0.dropped && ug0.ults === 0 && ug1.dropped && ug1.ults === 1 && ug2 === 1, { ug0, ug1, ug2 });
 // FPS at Lv21
 await t.game((s) => { s.run.powerLevel = 21; s.run.health.invincibleUntilMs = 1e12; return 1; });
 const fps = [];

@@ -28,6 +28,8 @@ export interface RunState {
   ultCharges: number;
   /** shop shields held for this run (0..1); Q turns one into an active shield */
   shopShield: number;
+  /** a ULT item has dropped this run (the guarantee before the 2nd boss then stays off) */
+  ultDropped: boolean;
   /** Lv22-24 branch chosen this run (null until the picker) */
   evolution: Evolution | null;
   dash: DashState;
@@ -53,6 +55,7 @@ export function createRunState(): RunState {
     ultGauge: 0,
     ultCharges: 0,
     shopShield: 0,
+    ultDropped: false,
     evolution: null,
     dash: createDash(),
     nextFireAtMs: 0,
