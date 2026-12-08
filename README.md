@@ -42,7 +42,7 @@ npm run dev:full   # 배포 환경 흉내: Azurite + Functions + Vite + SWA 에�
 | Space | 궁극기 (하단 게이지 100%일 때 또는 ULT 사용권 보유 시, 준비되면 `SPACE!` 표시. 누르고 있어도 1번만) |
 | Q | 상점에서 산 쉴드 사용 (보유 시 좌상단 `Q 쉴드` 표시, 이미 쉴드가 있으면 쓰이지 않음) |
 | ESC | 일시정지 / 재개 (창 포커스를 잃어도 자동 일시정지) |
-| Enter | 시작 / 다시 하기 (타이틀은 Space로도 시작) |
+| Enter | 시작 / 다시 하기 (타이틀은 Space 또는 START ADVENTURE 버튼 클릭으로도 시작) |
 
 ## 게임 규칙
 

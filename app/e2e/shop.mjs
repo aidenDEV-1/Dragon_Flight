@@ -43,8 +43,10 @@ await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));
 t.check('ESC returns to the title', await active('Title'), '');
 // in game: bought ultimate → ULT ×1 at start, bought shield → Q
 await t.page.evaluate(() => localStorage.setItem('skyadventure.shop', JSON.stringify({ shield: 1, ult: 1 })));
-await t.page.keyboard.press('Enter');
+await t.page.screenshot({ path: `${OUT}/title.png` });
+await t.page.mouse.click(288, 490); // START ADVENTURE button
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
+t.check('START ADVENTURE click starts the game', await active('Game'), '');
 await t.sleep(200);
 const g0 = await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; return { ult: s.run.ultCharges, stock: s.run.shopShield, shield: s.run.health.shield, hud: s.hud.shopShieldText.visible }; });
 const i0 = await ls();
