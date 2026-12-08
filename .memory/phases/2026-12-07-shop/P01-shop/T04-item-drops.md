@@ -213,4 +213,4 @@ Task: T04-item-drops
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 1d026d4
