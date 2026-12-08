@@ -37,6 +37,27 @@ def fit(im, w, h):
 
 
 
+def leaf_from_odd_sheet(sheet):
+    """Green leaf (the 'ellipse' shot) from the odd-evolution sheet, whose panels have an opaque navy background.
+
+    The left leaf of panel 2 is cropped left of the capsule; its left half is mirrored so the capsule never shows.
+    Alpha comes from brightness: navy background -> 0, the pale leaf -> 255.
+    """
+    c = sheet.convert('RGBA').crop((690, 170, 850, 530))
+    px = c.load()
+    for y in range(c.height):
+        for x in range(c.width):
+            r, g, b, _ = px[x, y]
+            m = (r + g + b) / 3
+            px[x, y] = (r, g, b, 0 if m < 110 else min(255, int((m - 110) * 255 / 70)))
+    c = trim(c)
+    half = c.crop((0, 0, c.width // 2 + c.width % 2, c.height))
+    leaf = Image.new('RGBA', (half.width * 2, c.height), (0, 0, 0, 0))
+    leaf.paste(half, (0, 0))
+    leaf.paste(half.transpose(Image.FLIP_LEFT_RIGHT), (half.width, 0))
+    return leaf
+
+
 def boost(im, brightness, contrast, saturation):
     """Brighter / punchier colors; alpha is kept as is."""
     # enhance RGB only: Contrast uses the mean grey, and transparent (black) pixels would drag it down
@@ -103,6 +124,9 @@ def main():
     save('breath-early-6.png', fit(middle_column(cell(early, 5)), 10, 26))
     save('breath-early-7.png', fit(middle_column(cell(early, 6)), 12, 28))
     save('breath-early-8.png', fit(middle_column(cell(early, 7)), 14, 30))
+
+    odd = Image.open(SRC / 'dragon-attack-odd-evolution-sheet.png')
+    save('breath-leaf.png', fit(leaf_from_odd_sheet(odd), 16, 30))
 
     evo = clean(Image.open(SRC / 'dragon-attack-evolution-sheet.png'))
     save('breath-evo-9.png', fit(trim(cell(evo, 0)), 16, 40))

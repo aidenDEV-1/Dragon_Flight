@@ -1,18 +1,19 @@
-// Weapon levels 1/6/9/14/21 (straight lines), P/S/H pickups, shield break, FPS at Lv21.
+// Weapon levels 1/4/6/9/14/21 (straight lines), P/S/H pickups, shield break, FPS at Lv21.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
 await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; s.player.setPosition(240, 700); return 1; });
-for (const lv of [1, 6, 9, 14, 21]) {
+for (const lv of [1, 4, 6, 9, 14, 21]) {
   await t.game((s, lv) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return 1; }, lv);
   await t.sleep(60);
   const st = await t.game((s) => {
     const bs = s.playerBullets.getChildren().filter((b) => b.active && !b.getData('pet'));
-    return { n: bs.length, straight: bs.every((b) => b.body.velocity.x === 0), keys: [...new Set(bs.map((b) => b.texture.key))] };
+    return { n: bs.length, straight: bs.every((b) => b.body.velocity.x === 0), keys: [...new Set(bs.map((b) => b.texture.key))], leaves: bs.filter((b) => b.texture.key === 'bullet-leaf').length };
   });
-  const expected = { 1: 1, 6: 5, 9: 3, 14: 5, 21: 5 }[lv];
+  const expected = { 1: 1, 4: 3, 6: 5, 9: 3, 14: 5, 21: 5 }[lv];
   const crescent = lv >= 9;
   t.check(`Lv${lv} shot count, straight, look`, st.n >= expected && st.n % expected === 0 && st.straight && st.keys.every((k) => k.startsWith('bullet-crescent') === crescent), { ...st, expected });
+  if (lv === 4 || lv === 6) t.check(`Lv${lv} has green leaf shots`, st.leaves > 0 && st.leaves % (lv === 4 ? 2 : 4) === 0, st);
   await t.sleep(250);
   await t.page.screenshot({ path: `${OUT}/weapon-powerups-lv${lv}.png` });
 }

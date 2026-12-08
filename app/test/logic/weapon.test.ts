@@ -6,11 +6,11 @@ const offsets = (lv: number) => getWeaponSpec(lv).shots.map((s) => s.offsetX);
 describe('getWeaponSpec', () => {
   it('has the expected line count for every level', () => {
     const counts = Array.from({ length: 21 }, (_, i) => getWeaponSpec(i + 1).shots.length);
-    expect(counts).toEqual([1, 2, 3, 4, 5, 5, 5, 5, 3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5]);
+    expect(counts).toEqual([1, 2, 3, 3, 3, 5, 5, 5, 3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5]);
   });
 
   it('spaces straight lines 10px apart, symmetric around the ship', () => {
-    expect(offsets(5)).toEqual([-20, -10, 0, 10, 20]);
+    expect(offsets(3)).toEqual([-10, 0, 10]);
     expect(offsets(2)).toEqual([-5, 5]);
     expect(offsets(1)).toEqual([0]);
     for (let lv = 1; lv <= MAX_POWER_LEVEL; lv += 1) {
@@ -20,6 +20,8 @@ describe('getWeaponSpec', () => {
 
   it.each([
     [1, 'bolt4'],
+    [4, 'bolt4'],
+    [5, 'bolt4'],
     [6, 'bolt5'],
     [7, 'bolt6'],
     [8, 'bolt7'],
@@ -37,7 +39,10 @@ describe('getWeaponSpec', () => {
   });
 
   it.each([
-    [5, 1],
+    [3, 1],
+    [4, 1.4],
+    [5, 1.7],
+    [7, 1.4],
     [6, 1.2],
     [8, 1.6],
     [9, 3],
@@ -52,6 +57,17 @@ describe('getWeaponSpec', () => {
     [21, 5.5],
   ])('Lv%i deals %d per bullet', (lv, dmg) => {
     expect(getWeaponSpec(lv).damage).toBe(dmg);
+  });
+
+  it('puts green leaves around the center capsule at Lv4-8', () => {
+    const leaves = (lv: number) => getWeaponSpec(lv).shots.filter((s) => s.look === 'leaf').map((s) => s.offsetX);
+    expect(leaves(3)).toEqual([]);
+    expect(leaves(4)).toEqual([-11, 11]);
+    expect(leaves(5)).toEqual([-11, 11]);
+    expect(leaves(6)).toEqual([-11, 11, -25, 25]);
+    expect(leaves(8)).toEqual([-11, 11, -25, 25]);
+    expect(leaves(9)).toEqual([]);
+    expect(getWeaponSpec(6).shots[0]).toEqual({ offsetX: 0 }); // center capsule uses the spec look
   });
 
   it('never loses firepower when leveling up', () => {

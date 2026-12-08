@@ -76,6 +76,7 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
   bolt5: TextureKeys.PlayerBolt5,
   bolt6: TextureKeys.PlayerBolt6,
   bolt7: TextureKeys.PlayerBolt7,
+  leaf: TextureKeys.Leaf,
   crescent: TextureKeys.Crescent,
   crescentAmber: TextureKeys.CrescentAmber,
   crescentOrange: TextureKeys.CrescentOrange,
@@ -93,6 +94,7 @@ const BULLET_BODIES: Partial<Record<BulletLook, { w: number; h: number }>> = {
   bolt5: { w: 5, h: 14 },
   bolt6: { w: 6, h: 14 },
   bolt7: { w: 7, h: 14 },
+  leaf: { w: 12, h: 16 },
   crescent: { w: 14, h: 11 },
   crescentAmber: { w: 14, h: 11 },
   crescentOrange: { w: 14, h: 11 },
@@ -115,7 +117,7 @@ interface ShotData {
 }
 
 /** one particle emitter per spark color (bolts, pet missiles, each crescent level) */
-const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.pet, COLORS.beam, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
+const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.pet, COLORS.beam, COLORS.leaf, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
 
 export class GameScene extends Phaser.Scene {
   // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
@@ -568,13 +570,16 @@ export class GameScene extends Phaser.Scene {
       this.muzzleFlash.scaleX = muzzleFlashWidthPx(spec.shots.length) / MUZZLE_FLASH.textureWidth;
     }
     for (const shot of spec.shots) {
+      const look = shot.look ?? spec.look;
+      const shotTexture = shot.look ? BULLET_TEXTURES[shot.look] : texture;
+      const shotColor = shot.look === 'leaf' ? COLORS.leaf : color;
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
       bullet.enableBody(true, this.player.x + shot.offsetX, this.player.y - 18, true, true);
       // pooled: reset texture, body, rotation and per-shot data every time
-      bullet.setTexture(texture).setRotation(0);
+      bullet.setTexture(shotTexture).setRotation(0);
       const body = bullet.body as Phaser.Physics.Arcade.Body;
-      const hb = BULLET_BODIES[spec.look];
+      const hb = BULLET_BODIES[look];
       if (hb) {
         // breath sprites are larger than their hitbox: keep the old bolt/crescent hitbox on the front of the breath.
         // setSize(..., false) keeps the old offset (and clears isCircle from pooled pet shots), so always setOffset.
@@ -583,7 +588,7 @@ export class GameScene extends Phaser.Scene {
       } else {
         bullet.setBodySize(bullet.width, bullet.height, true); // beams
       }
-      const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color, volleyId };
+      const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color: shotColor, volleyId };
       bullet.setData('shot', data);
       bullet.setData('homing', null); // never inherit homing data from a pooled sprite
       bullet.setData('pet', false);

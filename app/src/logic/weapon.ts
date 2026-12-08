@@ -1,7 +1,7 @@
 // Pure rules: must not import phaser.
 
 /** Visual id of a player bullet; GameScene maps it to a texture key. */
-export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'beam8' | 'beam11' | 'beam14';
+export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'leaf' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'beam8' | 'beam11' | 'beam14';
 
 /** Lv22-24 branch, chosen once per run when the weapon first reaches EVOLUTION_LEVEL. */
 export type Evolution = 'pet' | 'beam' | 'ult';
@@ -9,11 +9,14 @@ export type Evolution = 'pet' | 'beam' | 'ult';
 /** All shots fly straight up; offsetX is relative to the player's x. */
 export interface ShotSpec {
   offsetX: number;
+  /** this shot's own look (Lv4-8 green leaves around the capsule); falls back to WeaponSpec.look */
+  look?: BulletLook;
 }
 
 export interface WeaponSpec {
   intervalMs: number;
   shots: readonly ShotSpec[];
+  /** look of the main (center) shots; a ShotSpec.look overrides it per shot */
   look: BulletLook;
   /** damage per bullet (fractional allowed) */
   damage: number;
@@ -33,6 +36,8 @@ export const EVOLUTION_LEVEL = 22;
 export const BEAM_SPEED = 900; // px/s
 export const PLAYER_BULLET_SPEED = 600; // px/s
 export const LINE_SPACING_PX = 10;
+/** Lv4-8 leaf centers: inner pair, outer pair (px from the ship; the 16px leaves overlap a little, as in the design sheet) */
+export const LEAF_OFFSETS_PX = [11, 25] as const;
 export const RAPID_FIRE_INTERVAL_FACTOR = 0.6;
 export const PET_START_LEVEL = 17;
 /** from the 5-line piercing breath (Lv13) on, shots come faster */
@@ -50,11 +55,21 @@ function lines(n: number): ShotSpec[] {
   return Array.from({ length: n }, (_, i) => ({ offsetX: (i - (n - 1) / 2) * LINE_SPACING_PX }));
 }
 
-const BOLT_BY_LEVEL: Record<number, { look: BulletLook; damage: number }> = {
-  6: { look: 'bolt5', damage: 1.2 },
-  7: { look: 'bolt6', damage: 1.4 },
-  8: { look: 'bolt7', damage: 1.6 },
+/** Lv4-8: center capsule + 2 or 4 green leaves. Damage keeps volley power rising: 4.2, 5.1, 6, 7, 8. */
+const LEAF_STAGE: Record<number, { center: BulletLook; leaves: 2 | 4; damage: number }> = {
+  4: { center: 'bolt4', leaves: 2, damage: 1.4 },
+  5: { center: 'bolt4', leaves: 2, damage: 1.7 },
+  6: { center: 'bolt5', leaves: 4, damage: 1.2 },
+  7: { center: 'bolt6', leaves: 4, damage: 1.4 },
+  8: { center: 'bolt7', leaves: 4, damage: 1.6 },
 };
+
+/** center capsule first, then leaves from the inside out (left, right) */
+function leafVolley(leaves: 2 | 4): ShotSpec[] {
+  const shots: ShotSpec[] = [{ offsetX: 0 }];
+  for (const d of LEAF_OFFSETS_PX.slice(0, leaves / 2)) shots.push({ offsetX: -d, look: 'leaf' }, { offsetX: d, look: 'leaf' });
+  return shots;
+}
 
 /** Lv9-13: start at 3 lines; levels that add no line raise damage and deepen the color instead */
 const CRESCENT_EARLY: Record<number, { lines: number; look: BulletLook; damage: number }> = {
@@ -75,8 +90,11 @@ function buildSpec(lv: number): WeaponSpec {
   const factor = lv >= FAST_FIRE_LEVEL ? FAST_FIRE_INTERVAL_FACTOR : 1;
   const intervalMs = Math.round((250 - ((lv - 1) * 110) / 20) * factor);
   const base = { intervalMs, petShots: 0, speed: PLAYER_BULLET_SPEED, pet2Shots: 0 };
-  if (lv <= 5) return { ...base, shots: lines(lv), look: 'bolt4', damage: 1, pierce: false };
-  if (lv <= 8) return { ...base, shots: lines(5), ...BOLT_BY_LEVEL[lv], pierce: false };
+  if (lv <= 3) return { ...base, shots: lines(lv), look: 'bolt4', damage: 1, pierce: false };
+  if (lv <= 8) {
+    const e = LEAF_STAGE[lv];
+    return { ...base, shots: leafVolley(e.leaves), look: e.center, damage: e.damage, pierce: false };
+  }
   if (lv <= 13) {
     const e = CRESCENT_EARLY[lv];
     return { ...base, shots: lines(e.lines), look: e.look, damage: e.damage, pierce: true };

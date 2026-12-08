@@ -30,6 +30,7 @@ export const TextureKeys = {
   PlayerBolt5: 'bullet-player-5',
   PlayerBolt6: 'bullet-player-6',
   PlayerBolt7: 'bullet-player-7',
+  Leaf: 'bullet-leaf',
   Beam8: 'bullet-beam-8',
   Beam11: 'bullet-beam-11',
   Beam14: 'bullet-beam-14',
