@@ -28,3 +28,16 @@ export function depositCoins(amount: number, storage: StorageLike | null = defau
   }
   return total;
 }
+
+/** Takes `amount` coins if the bank holds enough. Returns whether it did and the (new) total. */
+export function spendCoins(amount: number, storage: StorageLike | null = defaultStorage()): { ok: boolean; total: number } {
+  const current = loadCoinBank(storage);
+  if (!isCount(amount) || amount > current) return { ok: false, total: current };
+  const total = current - amount;
+  try {
+    storage?.setItem(COIN_BANK_KEY, JSON.stringify(total));
+  } catch {
+    return { ok: false, total: current }; // could not save: do not hand out the item
+  }
+  return { ok: true, total };
+}

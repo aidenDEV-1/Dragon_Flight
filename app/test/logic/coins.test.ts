@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../../src/logic/coins';
-import { COIN_BANK_KEY, depositCoins, loadCoinBank } from '../../src/logic/coinBank';
+import { COIN_BANK_KEY, depositCoins, loadCoinBank, spendCoins } from '../../src/logic/coinBank';
 
 describe('coinsForKill', () => {
   it('normal drops one coin 30% of the time', () => {
@@ -37,6 +37,13 @@ const memStorage = (init: Record<string, string> = {}) => {
 };
 
 describe('coin bank', () => {
+  it('spends only when the bank holds enough', () => {
+    const s = memStorage({ [COIN_BANK_KEY]: '60' });
+    expect(spendCoins(50, s)).toEqual({ ok: true, total: 10 });
+    expect(spendCoins(50, s)).toEqual({ ok: false, total: 10 });
+    expect(spendCoins(-1, s)).toEqual({ ok: false, total: 10 });
+    expect(s.m.get(COIN_BANK_KEY)).toBe('10');
+  });
   it('starts at 0 and accumulates', () => {
     const s = memStorage();
     expect(loadCoinBank(s)).toBe(0);
