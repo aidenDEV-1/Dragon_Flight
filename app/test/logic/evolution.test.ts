@@ -28,4 +28,11 @@ describe('ult evolution', () => {
   it('orders the cards pet / beam / ult (card positions and e2e clicks rely on it)', () => {
     expect(EVOLUTION_CARDS.map((c) => c.id)).toEqual(['pet', 'beam', 'ult']);
   });
+
+  it('describes Lv22, 23 and 24 on every card', () => {
+    for (const card of EVOLUTION_CARDS) {
+      expect(card.levels.map((l) => l.slice(0, 4))).toEqual(['Lv22', 'Lv23', 'Lv24']);
+      expect(card.summary.length).toBeGreaterThan(0);
+    }
+  });
 });

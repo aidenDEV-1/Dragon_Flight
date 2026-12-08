@@ -395,21 +395,28 @@ export class GameScene extends Phaser.Scene {
     this.evolutionPicking = false;
     const evoItems: Phaser.GameObjects.GameObject[] = [
       this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setOrigin(0, 0).setInteractive(), // swallow clicks behind the cards
-      this.add.text(GAME_WIDTH / 2, 230, '진화 선택', { fontFamily: FONT_FAMILY, fontSize: '32px', color: COLORS.accent, fontStyle: 'bold' }).setOrigin(0.5),
-      this.add.text(GAME_WIDTH / 2, 268, '클릭해서 하나를 고르세요', { fontFamily: FONT_FAMILY, fontSize: '15px', color: COLORS.muted }).setOrigin(0.5),
+      this.add.text(GAME_WIDTH / 2, 215, '진화 선택', { fontFamily: FONT_FAMILY, fontSize: '32px', color: COLORS.accent, fontStyle: 'bold' }).setOrigin(0.5),
+      this.add.text(GAME_WIDTH / 2, 252, '클릭 또는 1 · 2 · 3 키로 고르세요', { fontFamily: FONT_FAMILY, fontSize: '15px', color: COLORS.muted }).setOrigin(0.5),
     ];
     EVOLUTION_CARDS.forEach((card, i) => {
-      const x = GAME_WIDTH / 2 + (i - 1) * 155; // centered: 133 / 288 / 443, cards 140 wide
-      const box = this.add.rectangle(x, 400, 140, 200, 0x1a2340, 0.95).setStrokeStyle(2, card.color, 0.8).setInteractive({ useHandCursor: true });
+      const x = GAME_WIDTH / 2 + (i - 1) * 175; // centered: 113 / 288 / 463, cards 160 wide
+      const box = this.add.rectangle(x, 400, 160, 240, 0x1a2340, 0.95).setStrokeStyle(2, card.color, 0.8).setInteractive({ useHandCursor: true });
       box.on('pointerover', () => box.setStrokeStyle(4, card.color, 1));
       box.on('pointerout', () => box.setStrokeStyle(2, card.color, 0.8));
       box.on('pointerdown', () => this.chooseEvolution(card.id));
       const icon = card.id === 'pet' ? TextureKeys.Pet : card.id === 'beam' ? TextureKeys.Beam11 : TextureKeys.PowerupUlt;
+      const cardColor = '#' + card.color.toString(16).padStart(6, '0');
       evoItems.push(
         box,
-        this.add.image(x, 345, icon).setScale(card.id === 'pet' ? 2 : 1.5),
-        this.add.text(x, 395, card.title, { fontFamily: FONT_FAMILY, fontSize: '18px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5),
-        this.add.text(x, 445, card.desc, { fontFamily: FONT_FAMILY, fontSize: '12px', color: '#cfd8dc', align: 'center' }).setOrigin(0.5),
+        // number badge (key 1 / 2 / 3): after the box so it draws on top
+        this.add.circle(x - 62, 298, 13, card.color, 0.9),
+        this.add.text(x - 62, 298, String(i + 1), { fontFamily: FONT_FAMILY, fontSize: '16px', color: '#0b1020', fontStyle: 'bold' }).setOrigin(0.5),
+        this.add.image(x, 340, icon).setScale(card.id === 'pet' ? 2 : 1.5),
+        this.add.text(x, 388, card.title, { fontFamily: FONT_FAMILY, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5),
+        this.add.text(x, 414, card.summary, { fontFamily: FONT_FAMILY, fontSize: '12px', color: '#90a4ae' }).setOrigin(0.5),
+        ...card.levels.map((line, j) =>
+          this.add.text(x, 446 + j * 22, line, { fontFamily: FONT_FAMILY, fontSize: '13px', color: j === 0 ? cardColor : '#cfd8dc' }).setOrigin(0.5),
+        ),
       );
     });
     this.evoLayer = this.add.container(0, 0, evoItems).setDepth(96).setVisible(false);
@@ -426,6 +433,10 @@ export class GameScene extends Phaser.Scene {
     });
     kb.on('keydown-SHIFT', (event: KeyboardEvent) => {
       if (!event.repeat) this.useDash();
+    });
+    // evolution cards: 1 / 2 / 3 pick the left / middle / right card (ignored unless the cards are shown)
+    (['ONE', 'TWO', 'THREE'] as const).forEach((name, i) => {
+      kb.on(`keydown-${name}`, () => { if (this.evolutionPicking) this.chooseEvolution(EVOLUTION_CARDS[i].id); });
     });
     kb.on('keydown-Q', (event: KeyboardEvent) => {
       if (!event.repeat) this.useShopShield();

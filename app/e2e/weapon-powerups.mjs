@@ -141,6 +141,19 @@ const pick1 = await t.game((s) => {
 t.check('Lv22 opens the evolution cards and freezes the game', pick0.picking && pick0.shown && pick0.lv === 21 && pick0.paused && frozen === pick0.ms, { pick0, frozen });
 t.check('clicking a card applies the evolution (beam: two fast beams)', !pick1.picking && !pick1.shown && pick1.lv === 22 && pick1.evo === 'beam' && pick1.beams >= 2 && pick1.vy === -900, pick1);
 await t.page.screenshot({ path: `${OUT}/evolution-beam.png` });
+// keyboard: Lv21 + P opens the cards again; pressing 3 picks the right card (ult)
+await t.game((s) => {
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  s.run.evolution = null; s.run.powerLevel = 21; s.run.ultCharges = 0; s.player.setPosition(240, 700);
+  const orig = Math.random; Math.random = () => 0.1; s.dropPowerup(240, 670); Math.random = orig;
+  return 1;
+});
+await t.sleep(400);
+const kbPick0 = await t.game((s) => s.evolutionPicking);
+await t.page.keyboard.press('Digit3');
+await t.sleep(150);
+const kbPick1 = await t.game((s) => ({ picking: s.evolutionPicking, lv: s.run.powerLevel, evo: s.run.evolution, charges: s.run.ultCharges }));
+t.check('key 3 picks the ult evolution', kbPick0 && !kbPick1.picking && kbPick1.lv === 22 && kbPick1.evo === 'ult' && kbPick1.charges === 1, { kbPick0, kbPick1 });
 await t.game((s) => { s.run.evolution = 'pet'; return 1; });
 // one ULT item is guaranteed before the 2nd boss: 20s after the 1st kill if none has dropped
 await t.game((s) => {
