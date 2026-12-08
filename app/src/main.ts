@@ -8,7 +8,7 @@ import { PauseScene } from './scenes/PauseScene';
 import { ShopScene } from './scenes/ShopScene';
 import { TitleScene } from './scenes/TitleScene';
 
-// every scene.add.text renders at the canvas resolution (the camera zooms the 576x768 world by RENDER_SCALE)
+// every scene.add.text renders at the canvas resolution (the camera zooms the 720x768 world by RENDER_SCALE)
 const addText = Phaser.GameObjects.GameObjectFactory.prototype.text;
 Phaser.GameObjects.GameObjectFactory.prototype.text = function (this: Phaser.GameObjects.GameObjectFactory, ...args: Parameters<typeof addText>) {
   return addText.apply(this, args).setResolution(RENDER_SCALE);

@@ -66,10 +66,10 @@ describe('ultWaveRings', () => {
 
   it('eases out and fades', () => {
     const [first] = ultWaveRings(450);
-    expect(first.radius).toBeCloseTo(712.5);
+    expect(first.radius).toBeCloseTo(795); // 0.75 x 1060
     expect(first.lineWidth).toBeCloseTo(9);
     expect(first.alpha).toBeCloseTo(0.45);
-    for (let t = 0; t < 1140; t += 37) for (const r of ultWaveRings(t)) expect(r.radius).toBeLessThanOrEqual(950);
+    for (let t = 0; t < 1140; t += 37) for (const r of ultWaveRings(t)) expect(r.radius).toBeLessThanOrEqual(1060);
   });
 });
 

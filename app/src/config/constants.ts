@@ -1,6 +1,6 @@
 export const GAME_TITLE = 'SKY ADVENTURE';
-// 576x768 world shown with Scale.FIT: the same as a 720x960 board with everything at 1.25x
-export const GAME_WIDTH = 576;
+// 720x768 world shown with Scale.FIT (canvas 2x: see logic/artScale.ts)
+export const GAME_WIDTH = 720;
 export const GAME_HEIGHT = 768;
 export const FONT_FAMILY = '"Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
 

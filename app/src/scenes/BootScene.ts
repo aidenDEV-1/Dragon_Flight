@@ -15,7 +15,7 @@ interface TextureSpec {
   density?: number;
 }
 
-const STAR_COUNT = 120;
+const STAR_COUNT = 150; // ~same density on the 720px field
 
 /** Rectangular light beam (beam evolution): soft outer glow, bright inner band, white core. */
 function beamTexture(key: string, w: number): TextureSpec {

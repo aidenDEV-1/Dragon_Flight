@@ -9,7 +9,7 @@ import { MAX_POWER_LEVEL } from '../logic/weapon';
 const HUD_DEPTH = 100;
 const FLASH_BASE_Y = GAME_HEIGHT * 0.35;
 const ULT_BAR_W = 300;
-/** centered on the (576px) field */
+/** centered on the (720px) field */
 const ULT_BAR_X = (GAME_WIDTH - ULT_BAR_W) / 2;
 const ULT_BAR_H = 10;
 const ULT_BAR_Y = GAME_HEIGHT - 22;

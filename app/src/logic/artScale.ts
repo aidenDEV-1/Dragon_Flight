@@ -1,6 +1,6 @@
 // Pure: must not import phaser.
 
-/** The canvas is drawn at this multiple of the 576x768 world (camera zoom); textures marked HD are drawn at this pixel density. */
+/** The canvas is drawn at this multiple of the 720x768 world (camera zoom); textures marked HD are drawn at this pixel density. */
 export const RENDER_SCALE = 2;
 
 /** dragon, pet, ultimate flame, every player shot: drawn this much bigger than the original 1x art (hitboxes too) */

@@ -53,8 +53,8 @@ import type { GameOverData } from './GameOverScene';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
 
-/** px/s; horizontal is 1.2x so crossing the 576px field takes as long as the old 480px one */
-const PLAYER_SPEED_X = 360;
+/** px/s; horizontal is 1.5x the old 480px field's 300 so crossing the 720px field takes as long */
+const PLAYER_SPEED_X = 450;
 const PLAYER_SPEED_Y = 300;
 const PLAYER_START_Y = GAME_HEIGHT - 100;
 const OFFSCREEN_MARGIN = 40;
@@ -279,7 +279,7 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     useHdCamera(this);
-    this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT); // world stays 576x768 (the canvas is 2x)
+    this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT); // world stays 720x768 (the canvas is 2x)
     this.run = createRunState();
     // shop items: a bought ultimate is spent now (the run starts with ULT ×1); a bought shield waits for Q
     if (takeItem('ult')) this.run.ultCharges += 1;
@@ -405,7 +405,7 @@ export class GameScene extends Phaser.Scene {
       this.add.text(GAME_WIDTH / 2, 252, '클릭 또는 1 · 2 · 3 키로 고르세요', { fontFamily: FONT_FAMILY, fontSize: '15px', color: COLORS.muted }).setOrigin(0.5),
     ];
     EVOLUTION_CARDS.forEach((card, i) => {
-      const x = GAME_WIDTH / 2 + (i - 1) * 175; // centered: 113 / 288 / 463, cards 160 wide
+      const x = GAME_WIDTH / 2 + (i - 1) * 175; // centered: 185 / 360 / 535, cards 160 wide
       const box = this.add.rectangle(x, 400, 160, 240, 0x1a2340, 0.95).setStrokeStyle(2, card.color, 0.8).setInteractive({ useHandCursor: true });
       box.on('pointerover', () => box.setStrokeStyle(4, card.color, 1));
       box.on('pointerout', () => box.setStrokeStyle(2, card.color, 0.8));

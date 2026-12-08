@@ -73,9 +73,9 @@ const u1 = await t.game((s) => ({ hp: s.boss?.health.hp ?? 0, gauge: s.run.ultGa
 t.check('7 ultimate: enemies cleared, boss -10%, invincible', u1.onScreen === 0 && u1.gauge < 1 && u1.inv > 1300 && near(u0.hp - u1.hp, u0.max * 0.1, 0.01), { u0, u1 });
 
 // 6. defeat reward
-const k0 = await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; s.boss.health = { ...s.boss.health, hp: 1, invulnUntilMs: 0 }; s.run.nextFireAtMs = 0; return s.run.kills; });
+const k0 = await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; s.boss.health = { ...s.boss.health, hp: 1, invulnUntilMs: 0 }; s.run.nextFireAtMs = 0; s.player.x = s.boss.sprite.x; return s.run.kills; }); // under the boss: it patrols 80–640 on the wider field
 await t.sleep(1200);
-const d = await t.game((s) => ({ boss: s.boss, kills: s.run.kills, bossScore: s.run.bossScore, bar: s.bossBar.g.visible }));
+const d = await t.game((s) => ({ boss: s.boss ? { x: Math.round(s.boss.sprite.x), hp: s.boss.health.hp } : null, kills: s.run.kills, bossScore: s.run.bossScore, bar: s.bossBar.g.visible }));
 t.check('6 defeat: boss score +5000, bar hidden', d.boss === null && d.bossScore >= 5000 && d.kills < k0 + 100 && !d.bar, { k0, ...d });
 
 // 8. weapon Lv21 + rapid fire
@@ -133,5 +133,5 @@ await t.game((s) => { s.run.nextBonusAtMs = s.run.elapsedMs + 60000; s.run.healt
 await setTime(t, 74900, 74800);
 await t.sleep(300);
 const bossBonus = await t.game((s) => ({ boss: !!s.boss, next: Math.round(s.run.nextBonusAtMs - s.run.elapsedMs) }));
-t.check('12 bonus drop from the top; boss pulls the timer closer', bonus.xs.length === 1 && bonus.xs[0] >= 40 && bonus.xs[0] <= 536 && bonus.next >= 14000 && bossBonus.boss && bossBonus.next <= 12000, { bonus, bossBonus });
+t.check('12 bonus drop from the top; boss pulls the timer closer', bonus.xs.length === 1 && bonus.xs[0] >= 40 && bonus.xs[0] <= 680 && bonus.next >= 14000 && bossBonus.boss && bossBonus.next <= 12000, { bonus, bossBonus });
 await t.finish();

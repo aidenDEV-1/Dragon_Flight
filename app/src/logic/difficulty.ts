@@ -174,7 +174,7 @@ export interface DifficultyParams {
 
 /** field width the spawn pacing was tuned for */
 export const REFERENCE_FIELD_WIDTH = 480;
-/** wider field → proportionally more frequent spawns, so enemies per pixel of width stay the same (576px: ×0.833) */
+/** wider field → proportionally more frequent spawns, so enemies per pixel of width stay the same (720px: ×0.667) */
 export const SPAWN_WIDTH_SCALE = REFERENCE_FIELD_WIDTH / GAME_WIDTH;
 
 export const PARAM_LIMITS = {

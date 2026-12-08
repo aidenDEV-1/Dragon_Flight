@@ -34,7 +34,7 @@ describe('placeMine', () => {
   it('places anywhere in the field otherwise', () => {
     expect(placeMine(seq([0.99, 0, 0]), { x: 200, y: 400 }, 4)).toEqual({ x: 40, y: 120 });
     const far = placeMine(seq([0.99, 1, 1]), { x: 200, y: 400 }, 4);
-    expect(far.x).toBeCloseTo(536);
+    expect(far.x).toBeCloseTo(680);
     expect(far.y).toBeCloseTo(708);
   });
 

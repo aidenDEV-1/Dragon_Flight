@@ -49,8 +49,8 @@ export const ULT_WAVE = {
   ringDelaysMs: [0, 120, 240],
   ringColors: [0xffffff, 0x80deea, 0xffd54f],
   ringDurationMs: 900,
-  /** covers the 480x800 screen from the bottom edge to the far top corner (≈933) */
-  maxRadiusPx: 950,
+  /** covers the 720x768 field from the ship at a bottom corner to the far top corner (≈1053) */
+  maxRadiusPx: 1060,
   startWidthPx: 14,
   endWidthPx: 4,
   startAlpha: 0.9,

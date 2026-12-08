@@ -48,8 +48,8 @@ describe('isDashing / dashCooldownRatio', () => {
 });
 
 describe('dash speed', () => {
-  it('goes 1.2x farther sideways (144px vs 120px in 0.1s)', () => {
-    expect(DASH_SPEED_X).toBe(1440);
+  it('goes 1.5x farther sideways (180px vs 120px in 0.1s)', () => {
+    expect(DASH_SPEED_X).toBe(1800);
     expect(DASH_SPEED).toBe(1200);
   });
 });

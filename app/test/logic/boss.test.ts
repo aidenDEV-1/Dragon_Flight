@@ -77,9 +77,9 @@ describe('cycle escalation and fortress columns', () => {
   it('keeps the second laser column apart from the first', async () => {
     const { pickSecondColumn } = await import('../../src/logic/boss');
     const always = (v: number) => () => v;
-    expect(pickSecondColumn(always(0.5), 100)).toBe(288);
-    expect(pickSecondColumn(always(0.5), 240)).toBe(360); // 288 is too close → firstX + 120
-    expect(pickSecondColumn(always(0.9), 450)).toBe(330); // 486.4 too close, 570 > 536 → firstX - 120
+    expect(pickSecondColumn(always(0.5), 100)).toBe(360);
+    expect(pickSecondColumn(always(0.5), 320)).toBe(440); // 360 is too close → firstX + 120
+    expect(pickSecondColumn(always(0.9), 600)).toBe(480); // 616 too close, 720 > 680 → firstX - 120
   });
 });
 

@@ -113,7 +113,7 @@ t.check('before boss 2, laser snipers come from the top only', early.side === 't
 t.check('from boss 2 on, laser snipers come from all four edges and telegraph at the ship',
   edges.top.side === 'top' && edges.top.y === 24
   && edges.left.side === 'left' && edges.left.x === 24
-  && edges.right.side === 'right' && edges.right.x === 552
+  && edges.right.side === 'right' && edges.right.x === 696
   && edges.bottom.side === 'bottom' && edges.bottom.y === 728
   && Object.values(edges).every((e) => e.mode === 'laser' && e.tel >= 1), edges);
 // until the 2nd boss: at most 3 laser snipers on screen; after it the cap is gone

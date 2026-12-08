@@ -134,7 +134,7 @@ const pick0 = await t.game((s) => ({ picking: s.evolutionPicking, shown: s.evoLa
 await t.page.screenshot({ path: `${OUT}/evolution-cards.png` });
 await t.sleep(200);
 const frozen = await t.game((s) => s.run.elapsedMs);
-await t.page.mouse.click(288, 400); // middle card = beam
+await t.page.mouse.click(360, 400); // middle card = beam
 await t.sleep(250);
 const pick1 = await t.game((s) => {
   const bs = s.playerBullets.getChildren().filter((b) => b.active && b.texture.key.startsWith('bullet-beam'));
@@ -164,7 +164,7 @@ await t.game((s) => {
   s.run.bossesDefeated = 1;
   s.run.lastBossKillAtMs = s.run.elapsedMs - 19000; // 1s before the mark
   s.ultGuaranteeOn = true;
-  s.player.setPosition(288, 700);
+  s.player.setPosition(360, 700);
   return 1;
 });
 await t.sleep(200);

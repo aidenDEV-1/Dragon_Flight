@@ -1,9 +1,9 @@
 // Pure: must not import phaser. nowMs is game time.
 
-/** distancePx = vertical; horizontal dashes go distanceXPx (1.2x, matching the wider field) */
-export const DASH = { distancePx: 120, distanceXPx: 144, durationMs: 100, cooldownMs: 3000, invincibleMs: 100 } as const;
+/** distancePx = vertical; horizontal dashes go distanceXPx (1.5x, matching the 720px field vs the old 480px one) */
+export const DASH = { distancePx: 120, distanceXPx: 180, durationMs: 100, cooldownMs: 3000, invincibleMs: 100 } as const;
 export const DASH_SPEED = (DASH.distancePx * 1000) / DASH.durationMs; // 1200 px/s (vertical)
-export const DASH_SPEED_X = (DASH.distanceXPx * 1000) / DASH.durationMs; // 1440 px/s (horizontal)
+export const DASH_SPEED_X = (DASH.distanceXPx * 1000) / DASH.durationMs; // 1800 px/s (horizontal)
 
 export interface DashState {
   /** game time when the next dash is allowed */
