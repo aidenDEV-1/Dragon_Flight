@@ -7,3 +7,8 @@ export const RENDER_SCALE = 2;
 export const PLAYER_ART_SCALE = 1.4;
 /** sprite scale for an HD (density RENDER_SCALE) player texture */
 export const PLAYER_SPRITE_SCALE = PLAYER_ART_SCALE / RENDER_SCALE;
+
+/** enemies, bosses, enemy bullets, items, coins: drawn this much bigger than the original 1x art (hitboxes too) */
+export const ENEMY_ART_SCALE = 1.3;
+/** sprite scale for an HD (density RENDER_SCALE) enemy-side texture */
+export const ENEMY_SPRITE_SCALE = ENEMY_ART_SCALE / RENDER_SCALE;

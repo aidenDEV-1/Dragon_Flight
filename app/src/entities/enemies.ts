@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ENEMY_SPRITE_SCALE } from '../logic/artScale';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
 import { CHARGER, createDefenderShield, defenderFireAtOnBreak, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, normalEnemyHp, steerHeading } from '../logic/enemyStats';
@@ -47,6 +48,7 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
   const pos = at ?? defaultPosition(kind);
   enemy.enableBody(true, pos.x, pos.y, true, true);
   enemy.setTexture(TEXTURES[kind]);
+  enemy.setScale(ENEMY_SPRITE_SCALE); // HD texture shown 1.3x; setBodySize below is in texture px (x scale)
   enemy.setBodySize(enemy.width, enemy.height, true);
   enemy.setRotation(0).setAngularVelocity(0).clearTint().setAlpha(1);
 
@@ -95,7 +97,7 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
   switch (st.kind) {
     case 'normal':
       if (enemy.y >= 0 && now >= st.nextFireAtMs) {
-        world.fireEnemyBullet({ x: enemy.x, y: enemy.y + 14, angleRad: angleTo(enemy, world.player), speed: d.enemyBulletSpeed, size: 'small' });
+        world.fireEnemyBullet({ x: enemy.x, y: enemy.y + 18, angleRad: angleTo(enemy, world.player), speed: d.enemyBulletSpeed, size: 'small' });
         st.nextFireAtMs = now + d.enemyFireIntervalMs;
       }
       break;
@@ -120,7 +122,7 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
       if (now >= st.nextFireAtMs) {
         const aim = angleTo(enemy, world.player);
         for (const a of fanAngles(enraged ? DEFENDER.rageShots : DEFENDER.shots, aim, DEFENDER.spreadDeg)) {
-          world.fireEnemyBullet({ x: enemy.x, y: enemy.y + 20, angleRad: a, speed: d.enemyBulletSpeed * DEFENDER.bulletSpeedMul, size: 'large' });
+          world.fireEnemyBullet({ x: enemy.x, y: enemy.y + 26, angleRad: a, speed: d.enemyBulletSpeed * DEFENDER.bulletSpeedMul, size: 'large' });
         }
         st.nextFireAtMs = now + chargeMs;
       }

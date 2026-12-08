@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { PLAYER_ART_SCALE, PLAYER_SPRITE_SCALE, RENDER_SCALE } from '../logic/artScale';
+import { ENEMY_ART_SCALE, ENEMY_SPRITE_SCALE, PLAYER_ART_SCALE, PLAYER_SPRITE_SCALE, RENDER_SCALE } from '../logic/artScale';
 import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
@@ -411,7 +411,7 @@ export class GameScene extends Phaser.Scene {
       box.on('pointerout', () => box.setStrokeStyle(2, card.color, 0.8));
       box.on('pointerdown', () => this.chooseEvolution(card.id));
       const icon = card.id === 'pet' ? TextureKeys.Pet : card.id === 'beam' ? TextureKeys.Beam11 : TextureKeys.PowerupUlt;
-      const iconDensity = card.id === 'ult' ? 1 : RENDER_SCALE; // PowerupUlt becomes HD in T03
+      const iconDensity = RENDER_SCALE;
       const cardColor = '#' + card.color.toString(16).padStart(6, '0');
       evoItems.push(
         box,
@@ -626,9 +626,9 @@ export class GameScene extends Phaser.Scene {
       const p = defenderChargeProgress(now, st.nextFireAtMs, enraged ? DEFENDER.rageChargeMs : DEFENDER.chargeMs);
       if (p <= 0) continue;
       g.fillStyle(COLORS.defenderCore, 0.5 + 0.5 * p);
-      g.fillCircle(e.x, e.y + 20, 3 + 4 * p);
+      g.fillCircle(e.x, e.y + 26, (3 + 4 * p) * ENEMY_ART_SCALE);
       g.fillStyle(0xffffff, 0.9);
-      g.fillCircle(e.x, e.y + 20, 1.5 + 1.5 * p);
+      g.fillCircle(e.x, e.y + 26, (1.5 + 1.5 * p) * ENEMY_ART_SCALE);
     }
   }
 
@@ -843,17 +843,17 @@ export class GameScene extends Phaser.Scene {
     bullet.enableBody(true, spec.x, spec.y, true, true);
     const body = bullet.body as Phaser.Physics.Arcade.Body;
     if (spec.size === 'large') {
-      bullet.setTexture(TextureKeys.EnemyBulletLarge).setRotation(0);
-      body.setCircle(6, 1, 1);
+      bullet.setTexture(TextureKeys.EnemyBulletLarge).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
+      body.setCircle(12, 2, 2);
     } else if (spec.size === 'missile') {
-      bullet.setTexture(TextureKeys.EnemyMissile).setRotation(spec.angleRad - Math.PI / 2);
-      body.setCircle(5, 0, 4);
+      bullet.setTexture(TextureKeys.EnemyMissile).setRotation(spec.angleRad - Math.PI / 2).setScale(ENEMY_SPRITE_SCALE);
+      body.setCircle(10, 0, 8);
     } else if (spec.size === 'drone') {
-      bullet.setTexture(TextureKeys.EnemyBulletDrone).setRotation(0);
-      body.setCircle(5, 1, 1);
+      bullet.setTexture(TextureKeys.EnemyBulletDrone).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
+      body.setCircle(10, 2, 2);
     } else {
-      bullet.setTexture(TextureKeys.EnemyBullet).setRotation(0);
-      body.setCircle(4, 1, 1);
+      bullet.setTexture(TextureKeys.EnemyBullet).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
+      body.setCircle(8, 2, 2); // texture px (HD): world radius 5.2
     }
     // pooled bullets must never inherit a previous missile's homing data
     const homing: HomingData | null = spec.homing
@@ -930,6 +930,7 @@ export class GameScene extends Phaser.Scene {
       const coin = this.coins.get() as Sprite | null;
       if (!coin) return;
       coin.enableBody(true, x + Phaser.Math.Between(-6, 6), y, true, true);
+      coin.setScale(ENEMY_SPRITE_SCALE);
       // pooled: reset gravity, spin and magnet state every time
       (coin.body as Phaser.Physics.Arcade.Body).setGravityY(scatter ? COIN.bossGravity : 0);
       coin.setAngularVelocity(0).setData('magnet', false);
@@ -988,7 +989,7 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'ult') this.run.ultDropped = true;
     powerup.enableBody(true, x, y, true, true);
     // pooled sprites keep their previous texture/data: always reset both
-    powerup.setTexture(POWERUP_TEXTURES[kind]);
+    powerup.setTexture(POWERUP_TEXTURES[kind]).setScale(ENEMY_SPRITE_SCALE);
     powerup.setData('kind', kind);
     powerup.setData('magnet', false); // pooled: a previously caught item must not chase the ship from the top
     powerup.setVelocity(0, POWERUP_FALL_SPEED);

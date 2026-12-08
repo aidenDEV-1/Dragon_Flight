@@ -61,9 +61,11 @@ const icons = await t.game((s) => {
   return out;
 });
 await t.sleep(300);
+// arcade re-sizes a body for the sprite scale on the next physics step: read the bodies after it
+const itemBodies = await t.game((s) => s.powerups.getChildren().filter((p) => p.active).map((p) => ({ bw: p.body.width, bh: p.body.height })));
 await t.page.screenshot({ path: `${OUT}/items-icons.png` });
 await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); return 1; });
-t.check('item icons (incl. ULT) are upright 28px boxes', icons.ult.key === 'powerup-ult' && Object.values(icons).every((i) => i.w === 28 && i.h === 28 && i.bw === 28 && i.bh === 28 && i.spin === 0 && i.rot === 0), icons);
+t.check('item icons (incl. ULT) are upright 28px boxes drawn 1.3x', icons.ult.key === 'powerup-ult' && Object.values(icons).every((i) => i.w === 56 && i.h === 56 && i.spin === 0 && i.rot === 0) && itemBodies.length === 4 && itemBodies.every((b) => Math.abs(b.bw - 36.4) < 0.01 && Math.abs(b.bh - 36.4) < 0.01), { icons, itemBodies });
 // items follow the ship like coins once within 60px; far items keep falling straight
 await t.game((s) => {
   s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));

@@ -62,7 +62,7 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
 
   if (phase === 'P2') {
     if (boss.due('mines', BOSS_B.minesMs, now)) spawnMines(world, BOSS_B.minesCount);
-    if (boss.due('summon', BOSS_B.summonDefenderMs, now)) spawnShip(world, 'defender', { x: s.x, y: s.y + 40 });
+    if (boss.due('summon', BOSS_B.summonDefenderMs, now)) spawnShip(world, 'defender', { x: s.x, y: s.y + 52 });
   }
 
   if (phase === 'FINAL') {
@@ -71,7 +71,7 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
       column(player.x);
     }
     if (boss.due('missile', BOSS_B.missileMs, now)) {
-      const from = { x: s.x, y: s.y + 30 };
+      const from = { x: s.x, y: s.y + 39 };
       world.fireEnemyBullet({
         ...from,
         angleRad: angleTo(from, player),

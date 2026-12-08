@@ -115,7 +115,7 @@ const atk = async (breakShield) => {
 };
 const calm = await atk(false);
 await t.page.screenshot({ path: `${OUT}/enemies-defender-shot.png` });
-t.check('defender charges 1.8s, then fires 3 red 14px shots', calm.charging.bullets === 0 && calm.charging.orb && calm.n === 3 && calm.w === 14, calm);
+t.check('defender charges 1.8s, then fires 3 red big shots (28px HD)', calm.charging.bullets === 0 && calm.charging.orb && calm.n === 3 && calm.w === 28, calm);
 const rage = await atk(true);
 t.check('enraged defender (no shield) fires 5 shots after 1.1s', rage.charging.bullets === 0 && rage.n === 5, rage);
 await t.game((s) => { s.enemies.getChildren().forEach((x) => x.active && x.disableBody(true, true)); s.enemyBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.spawnAccumulatorMs = 0; return 1; });

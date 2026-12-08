@@ -39,7 +39,7 @@ t.check('magnet pickup updates run and HUD', got.coins === 1 && got.active === 0
 await isolate();
 await killNormalWith([0.99, 0.1]);
 const coinSize = await t.game((s) => { const c = s.coins.getChildren().find((x) => x.active); return { w: c.width, h: c.height, bw: c.body.width, bh: c.body.height }; });
-t.check('coin is 18px', coinSize.w === 18 && coinSize.h === 18 && coinSize.bw === 18 && coinSize.bh === 18, coinSize);
+t.check('coin is 18px art drawn 1.3x (36px HD texture, 23.4px body)', coinSize.w === 36 && coinSize.h === 36 && Math.abs(coinSize.bw - 23.4) < 0.01 && Math.abs(coinSize.bh - 23.4) < 0.01, coinSize);
 
 // 3. elites drop two
 await isolate();

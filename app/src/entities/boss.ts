@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ENEMY_SPRITE_SCALE } from '../logic/artScale';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
 import { applyBossDamage, BOSS, BossDamageResult, BossHealth, BossKind, bossIntervalFactor, bossMaxHp } from '../logic/boss';
@@ -36,7 +37,7 @@ export class Boss {
     this.phaseStartedAtMs = this.spawnedAtMs;
 
     this.sprite = world.scene.physics.add.sprite(GAME_WIDTH / 2, BOSS.startY, kind === 'A' ? TextureKeys.BossA : TextureKeys.BossB);
-    this.sprite.setDepth(9);
+    this.sprite.setDepth(9).setScale(ENEMY_SPRITE_SCALE);
     (this.sprite.body as Phaser.Physics.Arcade.Body).setImmovable(true);
     this.sprite.setBodySize(this.sprite.width * 0.8, this.sprite.height * 0.7, true);
     this.sprite.setVelocity(0, (BOSS.fightY - BOSS.startY) / (BOSS.enterMs / 1000));

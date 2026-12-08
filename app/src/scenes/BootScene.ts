@@ -43,6 +43,7 @@ function defenderTexture(key: string, ringAlpha: number): TextureSpec {
     key,
     width: 40,
     height: 34,
+    density: RENDER_SCALE,
     draw: (g) => {
       g.fillStyle(COLORS.defender);
       g.fillRect(8, 8, 24, 18);
@@ -89,6 +90,7 @@ function burstPoints(cx: number, cy: number, outer: number, inner: number, n: nu
 const TEXTURES: TextureSpec[] = [
   {
     key: TextureKeys.Enemy,
+    density: RENDER_SCALE,
     width: 32,
     height: 28,
     draw: (g) => {
@@ -100,6 +102,7 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.EnemyCharger,
+    density: RENDER_SCALE,
     width: 24,
     height: 24,
     draw: (g) => {
@@ -112,6 +115,7 @@ const TEXTURES: TextureSpec[] = [
   {
     // barrel points down; rotate by (aim - π/2) to point at the aim direction
     key: TextureKeys.EnemySniper,
+    density: RENDER_SCALE,
     width: 28,
     height: 28,
     draw: (g) => {
@@ -124,6 +128,7 @@ const TEXTURES: TextureSpec[] = [
   {
     // fortress drone: small lime hexagon, barrel points down (rotate by aim - π/2)
     key: TextureKeys.EnemyDrone,
+    density: RENDER_SCALE,
     width: 18,
     height: 18,
     draw: (g) => {
@@ -145,6 +150,7 @@ const TEXTURES: TextureSpec[] = [
   {
     // drone shot: slightly larger lime orb so players know a drone fired it (violet is the player's breath)
     key: TextureKeys.EnemyBulletDrone,
+    density: RENDER_SCALE,
     width: 12,
     height: 12,
     draw: (g) => {
@@ -163,6 +169,7 @@ const TEXTURES: TextureSpec[] = [
   {
     // defender shot: red, a bit thicker than other enemy bullets (14px vs 8px)
     key: TextureKeys.EnemyBulletLarge,
+    density: RENDER_SCALE,
     width: 14,
     height: 14,
     draw: (g) => {
@@ -175,6 +182,7 @@ const TEXTURES: TextureSpec[] = [
   {
     // nose points down; rotate by (heading - π/2)
     key: TextureKeys.EnemyMissile,
+    density: RENDER_SCALE,
     width: 10,
     height: 18,
     draw: (g) => {
@@ -201,6 +209,7 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.Coin,
+    density: RENDER_SCALE,
     width: 18,
     height: 18,
     draw: (g) => {
@@ -229,6 +238,7 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.EnemyBullet,
+    density: RENDER_SCALE,
     width: 10,
     height: 10,
     draw: (g) => {
@@ -262,6 +272,7 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.Powerup,
+    density: RENDER_SCALE,
     width: ITEM_SIZE,
     height: ITEM_SIZE,
     draw: (g) => {
@@ -282,6 +293,7 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.PowerupShield,
+    density: RENDER_SCALE,
     width: ITEM_SIZE,
     height: ITEM_SIZE,
     draw: (g) => {
@@ -296,6 +308,7 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.PowerupHeal,
+    density: RENDER_SCALE,
     width: ITEM_SIZE,
     height: ITEM_SIZE,
     draw: (g) => {
@@ -311,6 +324,7 @@ const TEXTURES: TextureSpec[] = [
   {
     // ULT charge: purple box, white burst, pixel "ULT" plate (rects, not a font, so it stays crisp at 28px)
     key: TextureKeys.PowerupUlt,
+    density: RENDER_SCALE,
     width: ITEM_SIZE,
     height: ITEM_SIZE,
     draw: (g) => {
@@ -344,6 +358,7 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.BossA,
+    density: RENDER_SCALE,
     width: 120,
     height: 64,
     draw: (g) => {
@@ -357,6 +372,7 @@ const TEXTURES: TextureSpec[] = [
   },
   {
     key: TextureKeys.BossB,
+    density: RENDER_SCALE,
     width: 140,
     height: 80,
     draw: (g) => {

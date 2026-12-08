@@ -23,8 +23,8 @@ const BOSS_A = {
   burstGapMs: 120,
   burstSpeedMul: 1.3,
   summonMs: { P2: 6000, FINAL: 5000 },
-  summonOffsetX: 50,
-  muzzleY: 24,
+  summonOffsetX: 65, // x1.3 with the bigger boss art
+  muzzleY: 31,
 } as const;
 
 const DEG = Math.PI / 180;
@@ -59,8 +59,8 @@ export function updateBossA(world: World, boss: Boss, _dtMs: number): void {
       for (let i = 0; i < BOSS_A.ringCount; i += 1) fire(offset + i * ((2 * Math.PI) / BOSS_A.ringCount), spd * BOSS_A.ringSpeedMul);
     }
     if (boss.due('summon', BOSS_A.summonMs.P2, now)) {
-      spawnShip(world, 'normal', { x: s.x - BOSS_A.summonOffsetX, y: s.y + 30 });
-      spawnShip(world, 'normal', { x: s.x + BOSS_A.summonOffsetX, y: s.y + 30 });
+      spawnShip(world, 'normal', { x: s.x - BOSS_A.summonOffsetX, y: s.y + 39 });
+      spawnShip(world, 'normal', { x: s.x + BOSS_A.summonOffsetX, y: s.y + 39 });
     }
   }
 
@@ -76,8 +76,8 @@ export function updateBossA(world: World, boss: Boss, _dtMs: number): void {
       boss.burstLeft -= 1;
     }
     if (boss.due('summon', BOSS_A.summonMs.FINAL, now)) {
-      spawnShip(world, 'charger', { x: s.x - BOSS_A.summonOffsetX, y: s.y + 30 });
-      spawnShip(world, 'charger', { x: s.x + BOSS_A.summonOffsetX, y: s.y + 30 });
+      spawnShip(world, 'charger', { x: s.x - BOSS_A.summonOffsetX, y: s.y + 39 });
+      spawnShip(world, 'charger', { x: s.x + BOSS_A.summonOffsetX, y: s.y + 39 });
     }
   }
 }
