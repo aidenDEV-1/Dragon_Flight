@@ -158,7 +158,7 @@ Task: T01-wider-field
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: d5eaab5
 - 단위 테스트 추가 갱신: effects 'eases out and fades'의 반경 712.5 → 795(0.75 × 1060, 파동 반경 변경에 따른 값).
 - e2e 추가 갱신: dash 'Space no longer dashes'의 이동 한계 70 → 90(걷기 속도 ×1.25; 대시는 180 이상이라 구분 유지).
 - e2e 추가 갱신: sniper '네 가장자리' 오른쪽 x 552 → 696(GAME_WIDTH − 24).
