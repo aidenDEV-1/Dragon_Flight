@@ -9,10 +9,16 @@ describe('getWeaponSpec', () => {
     expect(counts).toEqual([1, 2, 3, 3, 3, 5, 5, 5, 3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5]);
   });
 
-  it('spaces straight lines 10px apart, symmetric around the ship', () => {
+  it('spaces capsules 10px and violet lines 16px apart, symmetric around the ship', () => {
     expect(offsets(3)).toEqual([-10, 0, 10]);
     expect(offsets(2)).toEqual([-5, 5]);
     expect(offsets(1)).toEqual([0]);
+    expect(offsets(9)).toEqual([-16, 0, 16]);
+    expect(offsets(11)).toEqual([-24, -8, 8, 24]);
+    expect(offsets(13)).toEqual([-32, -16, 0, 16, 32]);
+    expect(offsets(21)).toEqual([-32, -16, 0, 16, 32]);
+    expect(getWeaponSpec(22, 'pet').shots.map((s) => s.offsetX)).toEqual([-32, -16, 0, 16, 32]);
+    expect(getWeaponSpec(22, 'beam').shots.map((s) => s.offsetX)).toEqual([-8, 8]);
     for (let lv = 1; lv <= MAX_POWER_LEVEL; lv += 1) {
       expect(offsets(lv).reduce((a, b) => a + b, 0)).toBeCloseTo(0);
     }

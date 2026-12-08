@@ -37,10 +37,10 @@ const flashAfterFire = async (lv) => {
 const f5 = await flashAfterFire(5);
 t.check('no muzzle flash for bolts (Lv5)', !f5.visible, f5);
 const f9 = await flashAfterFire(9);
-t.check('Lv9 muzzle flash: light orange, 3 lines (42px), in front of the ship', f9.visible && f9.w === 42 && f9.alpha > 0 && f9.tint === 0xe9d5ff && f9.dy === -20, f9);
+t.check('Lv9 muzzle flash: light orange, 3 lines 16px apart (54px), in front of the ship', f9.visible && f9.w === 54 && f9.alpha > 0 && f9.tint === 0xe9d5ff && f9.dy === -20, f9);
 const f13 = await flashAfterFire(13);
 await t.page.screenshot({ path: `${OUT}/effects-muzzle-lv13.png` });
-t.check('Lv13 muzzle flash spans 5 lines (62px)', f13.visible && f13.w === 62, f13);
+t.check('Lv13 muzzle flash spans 5 lines 16px apart (86px)', f13.visible && f13.w === 86, f13);
 await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
 await t.sleep(150);
 const gone = await t.game((s) => s.muzzleFlash.visible);

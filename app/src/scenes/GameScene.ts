@@ -29,7 +29,7 @@ import { SNIPER, sniperCapApplies } from '../logic/sniper';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup, shouldForceUltDrop } from '../logic/powerups';
-import { type BulletLook, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL } from '../logic/weapon';
+import { type BulletLook, CRESCENT_SPACING_PX, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL } from '../logic/weapon';
 import { EVOLUTION_CARDS, evolutionBanner, isUltFinal, ULT_FINAL_BOSS_RATIO, ultChargeMultiplier, ultClearsBullets } from '../logic/evolution';
 import { loadInventory, takeItem } from '../logic/shop';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
@@ -567,7 +567,7 @@ export class GameScene extends Phaser.Scene {
     if (isCrescentLook(spec.look)) {
       this.muzzleFlashAtMs = this.run.elapsedMs;
       this.muzzleFlash.setTint(CRESCENT_STYLES[spec.look].color);
-      this.muzzleFlash.scaleX = muzzleFlashWidthPx(spec.shots.length) / MUZZLE_FLASH.textureWidth;
+      this.muzzleFlash.scaleX = muzzleFlashWidthPx(spec.shots.length, CRESCENT_SPACING_PX) / MUZZLE_FLASH.textureWidth;
     }
     for (const shot of spec.shots) {
       const look = shot.look ?? spec.look;

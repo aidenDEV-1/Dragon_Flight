@@ -8,12 +8,13 @@ for (const lv of [1, 4, 6, 9, 14, 21]) {
   await t.sleep(60);
   const st = await t.game((s) => {
     const bs = s.playerBullets.getChildren().filter((b) => b.active && !b.getData('pet'));
-    return { n: bs.length, straight: bs.every((b) => b.body.velocity.x === 0), keys: [...new Set(bs.map((b) => b.texture.key))], leaves: bs.filter((b) => b.texture.key === 'bullet-leaf').length };
+    return { n: bs.length, straight: bs.every((b) => b.body.velocity.x === 0), keys: [...new Set(bs.map((b) => b.texture.key))], leaves: bs.filter((b) => b.texture.key === 'bullet-leaf').length, spread: bs.length ? Math.round(Math.max(...bs.map((b) => b.x)) - Math.min(...bs.map((b) => b.x))) : 0 };
   });
   const expected = { 1: 1, 4: 3, 6: 5, 9: 3, 14: 5, 21: 5 }[lv];
   const crescent = lv >= 9;
   t.check(`Lv${lv} shot count, straight, look`, st.n >= expected && st.n % expected === 0 && st.straight && st.keys.every((k) => k.startsWith('bullet-crescent') === crescent), { ...st, expected });
   if (lv === 4 || lv === 6) t.check(`Lv${lv} has green leaf shots`, st.leaves > 0 && st.leaves % (lv === 4 ? 2 : 4) === 0, st);
+  if (lv === 14) t.check('Lv14 violet breath spans ±32px', st.spread >= 60 && st.spread <= 68, st);
   await t.sleep(250);
   await t.page.screenshot({ path: `${OUT}/weapon-powerups-lv${lv}.png` });
 }

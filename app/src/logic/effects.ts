@@ -14,10 +14,10 @@ export const MUZZLE_FLASH = {
   textureHeight: 16,
 } as const;
 
-/** Flash width that covers every line: (lines - 1) * LINE_SPACING_PX + baseWidthPx. */
-export function muzzleFlashWidthPx(lines: number): number {
+/** Flash width that covers every line: (lines - 1) * spacing + baseWidthPx. */
+export function muzzleFlashWidthPx(lines: number, spacing: number = LINE_SPACING_PX): number {
   const n = Number.isFinite(lines) ? Math.max(1, Math.trunc(lines)) : 1;
-  return (n - 1) * LINE_SPACING_PX + MUZZLE_FLASH.baseWidthPx;
+  return (n - 1) * spacing + MUZZLE_FLASH.baseWidthPx;
 }
 
 /** ms since the shot → this frame's alpha / scaleY; null (hidden) before the shot or once it has faded. */

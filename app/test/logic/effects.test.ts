@@ -7,6 +7,7 @@ describe('muzzleFlashWidthPx', () => {
     expect(muzzleFlashWidthPx(1)).toBe(22);
     expect(muzzleFlashWidthPx(2)).toBe(32);
     expect(muzzleFlashWidthPx(5)).toBe(62);
+    expect(muzzleFlashWidthPx(5, 16)).toBe(86);
   });
 
   it('treats bad input as one line', () => {

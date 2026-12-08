@@ -38,6 +38,8 @@ export const PLAYER_BULLET_SPEED = 600; // px/s
 export const LINE_SPACING_PX = 10;
 /** Lv4-8 leaf centers: inner pair, outer pair (px from the ship; the 16px leaves overlap a little, as in the design sheet) */
 export const LEAF_OFFSETS_PX = [11, 25] as const;
+/** Lv9+ violet breath lines are spread wider than the capsules (5 lines: ±32px) */
+export const CRESCENT_SPACING_PX = 16;
 export const RAPID_FIRE_INTERVAL_FACTOR = 0.6;
 export const PET_START_LEVEL = 17;
 /** from the 5-line piercing breath (Lv13) on, shots come faster */
@@ -51,8 +53,8 @@ function clampLevel(level: number): number {
 
 const round1 = (x: number): number => Math.round(x * 10) / 10;
 
-function lines(n: number): ShotSpec[] {
-  return Array.from({ length: n }, (_, i) => ({ offsetX: (i - (n - 1) / 2) * LINE_SPACING_PX }));
+function lines(n: number, spacing: number = LINE_SPACING_PX): ShotSpec[] {
+  return Array.from({ length: n }, (_, i) => ({ offsetX: (i - (n - 1) / 2) * spacing }));
 }
 
 /** Lv4-8: center capsule + 2 or 4 green leaves. Damage keeps volley power rising: 4.2, 5.1, 6, 7, 8. */
@@ -97,12 +99,12 @@ function buildSpec(lv: number): WeaponSpec {
   }
   if (lv <= 13) {
     const e = CRESCENT_EARLY[lv];
-    return { ...base, shots: lines(e.lines), look: e.look, damage: e.damage, pierce: true };
+    return { ...base, shots: lines(e.lines, CRESCENT_SPACING_PX), look: e.look, damage: e.damage, pierce: true };
   }
-  if (lv <= 16) return { ...base, shots: lines(5), ...CRESCENT_BY_LEVEL[lv], pierce: true };
+  if (lv <= 16) return { ...base, shots: lines(5, CRESCENT_SPACING_PX), ...CRESCENT_BY_LEVEL[lv], pierce: true };
   return {
     intervalMs,
-    shots: lines(5),
+    shots: lines(5, CRESCENT_SPACING_PX),
     look: 'crescentInferno',
     damage: round1(4.5 + (lv - 16) * 0.2),
     pierce: true,
