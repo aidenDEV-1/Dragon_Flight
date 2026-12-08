@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
 import { DRAGON_HITBOX_BOUNDS, hitboxAt, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, type Vec } from '../logic/playerHitbox';
@@ -276,6 +277,8 @@ export class GameScene extends Phaser.Scene {
   };
 
   create(): void {
+    useHdCamera(this);
+    this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT); // world stays 576x768 (the canvas is 2x)
     this.run = createRunState();
     // shop items: a bought ultimate is spent now (the run starts with ULT ×1); a bought shield waits for Q
     if (takeItem('ult')) this.run.ultCharges += 1;

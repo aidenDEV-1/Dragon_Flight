@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { useHdCamera } from './hdCamera';
 import { calculateScore } from '@shared/scoring';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys } from '../config/keys';
@@ -27,6 +28,7 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create(): void {
+    useHdCamera(this);
     const { kills, survivalMs, coins, bossScore } = this.data_;
     const cx = GAME_WIDTH / 2;
     const text = (y: number, value: string, size: number, color: string, bold = false) =>

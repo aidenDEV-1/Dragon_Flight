@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { SceneKeys } from '../config/keys';
 
@@ -9,6 +10,7 @@ export class PauseScene extends Phaser.Scene {
   }
 
   create(): void {
+    useHdCamera(this);
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setOrigin(0);
     this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, '일시정지', {

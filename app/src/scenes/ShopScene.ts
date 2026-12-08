@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_WIDTH } from '../config/constants';
 import { SceneKeys } from '../config/keys';
 import { loadCoinBank } from '../logic/coinBank';
@@ -25,6 +26,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   create(): void {
+    useHdCamera(this);
     const cx = GAME_WIDTH / 2;
     const text = (x: number, y: number, value: string, size: number, color: string, bold = false) =>
       this.add
