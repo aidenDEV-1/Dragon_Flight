@@ -155,5 +155,5 @@ Task: T03-enemy-art
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: f117c90
 - e2e 추가 갱신: weapon-powerups 아이템 판정은 한 물리 단계 뒤에 읽는다(Arcade가 scale 반영을 다음 step에 함). 같은 tick에 읽으면 56으로 나옴.

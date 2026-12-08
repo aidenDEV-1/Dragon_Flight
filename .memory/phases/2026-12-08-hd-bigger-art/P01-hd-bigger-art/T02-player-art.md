@@ -242,5 +242,5 @@ Task: T02-player-art
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 6355f44
 - e2e 추가 갱신: effects 'Lv9 muzzle flash'의 dy -20 → -28(섬광 위치 ×1.4, 의도한 변경).
