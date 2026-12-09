@@ -210,6 +210,21 @@ const met2 = await t.game((s) => {
 });
 t.check('after the 2nd boss: warning line first, then a slow fireball straight down',
   met0 === 1 && met1.tel === 1 && met1.vertical && met1.meteors === 0 && met2.length === 1 && Math.abs(met2[0].x - met1.x) <= 1 && met2[0].vx === 0 && met2[0].vy === 200, { met1, met2 });
+// every non-boss enemy is a UFO with a circle body
+const ufo = await t.page.evaluate(async () => {
+  const s = window.__SKY_GAME__.scene.getScene('Game');
+  const mod = await import('/src/entities/enemies.ts');
+  const out = {};
+  for (const kind of ['normal', 'charger', 'defender', 'sniper']) {
+    const e = mod.spawnShip(s.world, kind, { x: 300, y: 300 });
+    out[kind] = { key: e.texture.key, w: e.width, circle: e.body.isCircle, r: Math.round((e.body.width / 2) * 10) / 10, rot: e.rotation }; // body.halfWidth is floored by Phaser
+    e.disableBody(true, true);
+  }
+  return out;
+});
+t.check('non-boss enemies: UFO textures with circle bodies',
+  ufo.normal.w === 72 && ufo.defender.w === 84 && Object.values(ufo).every((u) => u.circle)
+  && Math.abs(ufo.normal.r - 28.8 * 0.65) < 0.2 && Math.abs(ufo.defender.r - 38.64 * 0.65) < 0.2, ufo);
 const fps = await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps));
 t.check('fps', fps >= 55, fps);
 await t.finish();

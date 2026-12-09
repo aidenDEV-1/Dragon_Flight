@@ -396,7 +396,7 @@ export class GameScene extends Phaser.Scene {
       (_b, e) => !isInvulnerableKind(getEnemyState(e as Sprite).kind),
       this,
     );
-    this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, this.playerHitsRect, this);
+    this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, this.playerHitsCircle, this); // UFO bodies are circles
     this.physics.add.overlap(this.player, this.enemyBullets, this.onPlayerHitBullet, this.playerHitsCircle, this);
     this.physics.add.overlap(this.player, this.powerups, this.onPlayerGetPowerup, undefined, this);
     this.physics.add.overlap(this.player, this.coins, this.onPlayerGetCoin, undefined, this);

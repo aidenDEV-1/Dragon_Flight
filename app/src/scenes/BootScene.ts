@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { RENDER_SCALE } from '../logic/artScale';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
-import { defenderRingAlpha } from '../logic/enemyStats';
+import { defenderRingAlpha, type ShipKind } from '../logic/enemyStats';
+import { UFO_DESIGN, UFO_PALETTE, UFO_SIZE } from '../logic/ufoArt';
 
 type Draw = (g: Phaser.GameObjects.Graphics) => void;
 
@@ -17,22 +18,108 @@ interface TextureSpec {
 
 const STAR_COUNT = 150; // ~same density on the 720px field
 
-/** Defender: steel body with a red core; the grey shield ring fades as blocks are used (ringAlpha 0 = broken). */
-function defenderTexture(key: string, ringAlpha: number): TextureSpec {
+/** Rotated ellipse as a polygon (Graphics.fillEllipse cannot rotate). */
+function ellipsePoints(cx: number, cy: number, rx: number, ry: number, rot: number, n = 16): Phaser.Types.Math.Vector2Like[] {
+  return Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    const x = Math.cos(a) * rx;
+    const y = Math.sin(a) * ry;
+    return { x: cx + x * Math.cos(rot) - y * Math.sin(rot), y: cy + x * Math.sin(rot) + y * Math.cos(rot) };
+  });
+}
+
+/** Green alien in the face window (design space; window = circle (50, 42) r 26). Photo faces cover it. */
+function drawAlienFace(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(0x1a237e);
+  g.fillCircle(50, 42, 26); // dark glass behind the head
+  g.fillStyle(0xa5d66f);
+  g.fillEllipse(50, 40, 34, 34);
+  g.fillTriangle(36, 46, 64, 46, 50, 64); // pointed chin
+  g.fillStyle(0x111111);
+  g.fillPoints(ellipsePoints(41, 44, 7, 4.5, 0.5), true);
+  g.fillPoints(ellipsePoints(59, 44, 7, 4.5, -0.5), true);
+  g.fillStyle(0xffffff);
+  g.fillCircle(39, 42.5, 1.5);
+  g.fillCircle(57, 42.5, 1.5);
+  g.lineStyle(1.5, 0x33691e);
+  g.lineBetween(47, 56, 53, 56);
+}
+
+/**
+ * "Little UFO" (design D) in the 100x100 design space: antenna, big face window on a chunky disc.
+ * shieldAlpha: defender bubble opacity (0 = no bubble). "Forward" is down: chargers/snipers/drones rotate by (angle - π/2) as before.
+ */
+function drawUfo(g: Phaser.GameObjects.Graphics, kind: ShipKind, shieldAlpha = 0): void {
+  const c = UFO_PALETTE[kind];
+  if (kind === 'charger') {
+    for (const x of [26, 74]) {
+      // thruster flames point up (it dives down)
+      g.fillStyle(0xffeb3b);
+      g.fillTriangle(x - 5, 50, x + 5, 50, x, 30);
+      g.fillStyle(0xffffff);
+      g.fillTriangle(x - 3, 50, x + 3, 50, x, 40);
+    }
+  }
+  g.lineStyle(3, c.light);
+  g.lineBetween(50, 14, 50, 6);
+  g.fillStyle(kind === 'sniper' ? 0xff1744 : c.light);
+  g.fillCircle(50, 6, 4.5);
+  g.fillStyle(c.dark);
+  g.fillEllipse(50, 70, 90, 34);
+  g.fillStyle(c.main);
+  g.fillEllipse(50, 66, 90, 30);
+  g.fillStyle(0xfff59d);
+  for (const x of [16, 33, 67, 84]) g.fillCircle(x, 70, 3.5);
+  if (kind === 'charger') {
+    g.fillStyle(c.main);
+    g.fillTriangle(8, 64, 2, 86, 22, 74);
+    g.fillTriangle(92, 64, 98, 86, 78, 74);
+    g.lineStyle(2, c.dark);
+    g.strokeTriangle(8, 64, 2, 86, 22, 74);
+    g.strokeTriangle(92, 64, 98, 86, 78, 74);
+  }
+  if (kind === 'defender') {
+    g.fillStyle(c.dark);
+    g.fillEllipse(50, 74, 86, 16); // armour band
+    g.fillStyle(c.light);
+    for (const x of [20, 35, 50, 65, 80]) g.fillCircle(x, 76, 2);
+  }
+  if (kind === 'sniper') {
+    g.fillStyle(c.light);
+    g.fillRect(45, 78, 10, 18);
+    g.fillStyle(0xff1744);
+    g.fillCircle(50, 95, 3.5);
+  } else {
+    g.fillStyle(c.light, 0.8);
+    g.fillRect(40, 80, 20, 5);
+  }
+  g.fillStyle(c.dark);
+  g.fillCircle(50, 42, 29); // window frame
+  drawAlienFace(g);
+  g.lineStyle(2, 0xffffff);
+  g.strokeCircle(50, 42, 26);
+  g.lineStyle(2.5, 0xffffff, 0.7);
+  g.beginPath();
+  g.arc(50, 42, 21, Phaser.Math.DegToRad(200), Phaser.Math.DegToRad(260));
+  g.strokePath();
+  if (shieldAlpha > 0) {
+    g.fillStyle(0x90caf9, 0.12 * (shieldAlpha / 0.9));
+    g.fillCircle(50, 50, 48);
+    g.lineStyle(2.5, 0x90caf9, shieldAlpha);
+    g.strokeCircle(50, 50, 48);
+  }
+}
+
+function ufoTexture(key: string, kind: ShipKind, shieldAlpha = 0): TextureSpec {
+  const size = UFO_SIZE[kind];
   return {
     key,
-    width: 40,
-    height: 34,
+    width: size,
+    height: size,
     density: RENDER_SCALE,
     draw: (g) => {
-      g.fillStyle(COLORS.defender);
-      g.fillRect(8, 8, 24, 18);
-      g.fillStyle(COLORS.defenderCore);
-      g.fillRect(16, 12, 8, 10);
-      if (ringAlpha > 0) {
-        g.lineStyle(3, COLORS.defenderShield, ringAlpha);
-        g.strokeEllipse(20, 17, 36, 30);
-      }
+      g.scaleCanvas(size / UFO_DESIGN, size / UFO_DESIGN); // stacks on create()'s density scale
+      drawUfo(g, kind, shieldAlpha);
     },
   };
 }
@@ -68,65 +155,10 @@ function burstPoints(cx: number, cy: number, outer: number, inner: number, n: nu
 }
 
 const TEXTURES: TextureSpec[] = [
-  {
-    key: TextureKeys.Enemy,
-    density: RENDER_SCALE,
-    width: 32,
-    height: 28,
-    draw: (g) => {
-      g.fillStyle(COLORS.enemy);
-      g.fillTriangle(0, 0, 32, 0, 16, 28);
-      g.fillStyle(COLORS.enemyCore);
-      g.fillCircle(16, 9, 4);
-    },
-  },
-  {
-    key: TextureKeys.EnemyCharger,
-    density: RENDER_SCALE,
-    width: 24,
-    height: 24,
-    draw: (g) => {
-      g.fillStyle(COLORS.charger);
-      g.fillTriangle(12, 24, 0, 0, 24, 0);
-      g.fillStyle(0xffffff);
-      g.fillTriangle(12, 16, 8, 4, 16, 4);
-    },
-  },
-  {
-    // barrel points down; rotate by (aim - π/2) to point at the aim direction
-    key: TextureKeys.EnemySniper,
-    density: RENDER_SCALE,
-    width: 28,
-    height: 28,
-    draw: (g) => {
-      g.fillStyle(0x26a69a);
-      g.fillCircle(14, 14, 11);
-      g.fillStyle(0xffffff);
-      g.fillRect(12, 14, 4, 14);
-    },
-  },
-  {
-    // fortress drone: small lime hexagon, barrel points down (rotate by aim - π/2)
-    key: TextureKeys.EnemyDrone,
-    density: RENDER_SCALE,
-    width: 18,
-    height: 18,
-    draw: (g) => {
-      const hex = (r: number) =>
-        Array.from({ length: 6 }, (_, i) => {
-          const a = -Math.PI / 2 + (i * Math.PI) / 3;
-          return { x: 9 + Math.cos(a) * r, y: 8 + Math.sin(a) * r };
-        });
-      g.fillStyle(0x33691e);
-      g.fillPoints(hex(7.5), true);
-      g.fillStyle(0x76ff03);
-      g.fillPoints(hex(5), true);
-      g.fillStyle(0xf1f8e9);
-      g.fillRect(7.5, 10, 3, 8);
-      g.fillStyle(0xffffff);
-      g.fillCircle(9, 8, 2);
-    },
-  },
+  ufoTexture(TextureKeys.Enemy, 'normal'),
+  ufoTexture(TextureKeys.EnemyCharger, 'charger'),
+  ufoTexture(TextureKeys.EnemySniper, 'sniper'), // barrel points down; rotate by (aim - π/2)
+  ufoTexture(TextureKeys.EnemyDrone, 'drone'), // faces down; rotate by (aim - π/2)
   {
     // drone shot: slightly larger lime orb so players know a drone fired it (violet is the player's breath)
     key: TextureKeys.EnemyBulletDrone,
@@ -142,10 +174,10 @@ const TEXTURES: TextureSpec[] = [
       g.fillCircle(6, 6, 2);
     },
   },
-  defenderTexture(TextureKeys.EnemyDefender, defenderRingAlpha(3)),
-  defenderTexture(TextureKeys.EnemyDefenderS2, defenderRingAlpha(2)),
-  defenderTexture(TextureKeys.EnemyDefenderS1, defenderRingAlpha(1)),
-  defenderTexture(TextureKeys.EnemyDefenderBroken, 0), // same size: swapping keeps the body
+  ufoTexture(TextureKeys.EnemyDefender, 'defender', defenderRingAlpha(3)),
+  ufoTexture(TextureKeys.EnemyDefenderS2, 'defender', defenderRingAlpha(2)),
+  ufoTexture(TextureKeys.EnemyDefenderS1, 'defender', defenderRingAlpha(1)),
+  ufoTexture(TextureKeys.EnemyDefenderBroken, 'defender', 0), // same size: swapping keeps the body
   {
     // defender shot: red, a bit thicker than other enemy bullets (14px vs 8px)
     key: TextureKeys.EnemyBulletLarge,

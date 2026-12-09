@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { ENEMY_SPRITE_SCALE } from '../logic/artScale';
+import { ENEMY_SPRITE_SCALE, RENDER_SCALE } from '../logic/artScale';
+import { ufoBodyCircle } from '../logic/ufoArt';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
 import { CHARGER, createDefenderShield, defenderFireAtOnBreak, defenderRingLevel, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, normalEnemyHp, steerHeading } from '../logic/enemyStats';
@@ -48,8 +49,9 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
   const pos = at ?? defaultPosition(kind);
   enemy.enableBody(true, pos.x, pos.y, true, true);
   enemy.setTexture(TEXTURES[kind]);
-  enemy.setScale(ENEMY_SPRITE_SCALE); // HD texture shown 1.3x; setBodySize below is in texture px (x scale)
-  enemy.setBodySize(enemy.width, enemy.height, true);
+  enemy.setScale(ENEMY_SPRITE_SCALE); // HD texture shown 1.3x; setCircle below is in texture px (x scale)
+  const hb = ufoBodyCircle(kind, RENDER_SCALE); // UFO dome + disc
+  enemy.setCircle(hb.radius, hb.offsetX, hb.offsetY);
   enemy.setRotation(0).setAngularVelocity(0).clearTint().setAlpha(1);
 
   const now = world.now();
