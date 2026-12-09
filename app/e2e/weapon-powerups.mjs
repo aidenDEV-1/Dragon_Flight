@@ -139,6 +139,39 @@ const evo0 = await t.game((s) => ({ lv: s.run.powerLevel, charges: s.run.ultChar
 await t.sleep(200);
 const evoMs = await t.game((s) => s.run.elapsedMs);
 t.check('Lv22: ult evolution applied at once (+1 ult, popup, no freeze)', evo0.lv === 22 && evo0.charges === 1 && evo0.flash === '궁극기 증강!' && !evo0.paused && evoMs > evo0.ms, { evo0, evoMs });
+// first Lv22 on this browser: the intro card opens and freezes the game; the button closes it, stores 'seen', popup follows
+const toLv22 = () => t.game((s) => {
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  s.run.powerLevel = 21; s.run.ultCharges = 0; s.player.setPosition(240, 700);
+  const orig = Math.random; Math.random = () => 0.1; s.dropPowerup(240, 670); Math.random = orig;
+  return 1;
+});
+await t.game((s) => { s.ultIntroSeen = false; localStorage.removeItem('skyadventure.ultIntroSeen'); return 1; });
+await toLv22();
+await t.sleep(400);
+const in0 = await t.game((s) => ({ open: s.ultIntroOpen, shown: s.ultIntroLayer.visible, lv: s.run.powerLevel, charges: s.run.ultCharges, paused: s.physics.world.isPaused, ms: s.run.elapsedMs }));
+await t.page.screenshot({ path: `${OUT}/ult-intro.png` });
+await t.sleep(200);
+const inFrozen = await t.game((s) => s.run.elapsedMs);
+await t.page.mouse.click(360, 532); // confirm button
+await t.sleep(150);
+const in1 = await t.game((s) => ({ open: s.ultIntroOpen, shown: s.ultIntroLayer.visible, seen: s.ultIntroSeen, stored: localStorage.getItem('skyadventure.ultIntroSeen'), paused: s.physics.world.isPaused, flash: s.hud.flashText.text }));
+t.check('first Lv22 opens the ult intro and freezes the game', in0.open && in0.shown && in0.lv === 22 && in0.charges === 1 && in0.paused && inFrozen === in0.ms, { in0, inFrozen });
+t.check('confirm closes it, stores seen, resumes, popup', !in1.open && !in1.shown && in1.seen && in1.stored === '1' && !in1.paused && in1.flash === '궁극기 증강!', in1);
+// Enter also closes it
+await t.game((s) => { s.ultIntroSeen = false; return 1; });
+await toLv22();
+await t.sleep(400);
+const inK0 = await t.game((s) => s.ultIntroOpen);
+await t.page.keyboard.press('Enter');
+await t.sleep(150);
+const inK1 = await t.game((s) => ({ open: s.ultIntroOpen, paused: s.physics.world.isPaused }));
+t.check('Enter closes the ult intro', inK0 && !inK1.open && !inK1.paused, { inK0, inK1 });
+// seen: next time only the popup
+await toLv22();
+await t.sleep(400);
+const inS = await t.game((s) => ({ open: s.ultIntroOpen, lv: s.run.powerLevel, flash: s.hud.flashText.text }));
+t.check('after it was seen, Lv22 shows only the popup', !inS.open && inS.lv === 22 && inS.flash === '궁극기 증강!', inS);
 // one ULT item is guaranteed before the 2nd boss: 20s after the 1st kill if none has dropped
 await t.game((s) => {
   s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));

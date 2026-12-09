@@ -37,6 +37,7 @@ import { loadInventory, takeItem } from '../logic/shop';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, DASH_SPEED_X, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
+import { loadUltIntroSeen, markUltIntroSeen, ULT_INTRO_TEXT } from '../logic/ultIntro';
 import { festivalCoinsDue, festivalOver, GOLD_FESTIVAL, isFinalBossKill } from '../logic/finale';
 import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame, ULT_FLAME, ultFlameFrame } from '../logic/effects';
 import {
@@ -158,6 +159,11 @@ export class GameScene extends Phaser.Scene {
   /** game time the gold festival started (null = not running) */
   private festivalStartMs!: number | null;
   private festivalSpawned!: number;
+  /** the Lv22 ult intro was closed on this browser (localStorage); e2e sets it in lib.start() */
+  private ultIntroSeen!: boolean;
+  /** true while the one-time Lv22 intro is shown (world frozen like the boss intro) */
+  private ultIntroOpen!: boolean;
+  private ultIntroLayer!: Phaser.GameObjects.Container;
   private volleyCounter!: number;
   /** defender charge orbs, redrawn each frame */
   private defenderCharge!: Phaser.GameObjects.Graphics;
@@ -222,7 +228,7 @@ export class GameScene extends Phaser.Scene {
   };
 
   private useUltimate = (): void => {
-    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.ultIntroOpen) return;
     const source = pickUltSource(this.run.ultGauge, this.run.ultCharges);
     if (!source) return;
     const now = this.run.elapsedMs;
@@ -256,7 +262,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Q: turn a shop shield into an active shield; kept when a shield is already on. */
   private useShopShield = (): void => {
-    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.ultIntroOpen) return;
     if (this.run.shopShield <= 0 || this.run.health.shield) return; // already shielded: keep the item
     this.run.shopShield -= 1;
     takeItem('shield');
@@ -265,7 +271,7 @@ export class GameScene extends Phaser.Scene {
   };
 
   private useDash = (): void => {
-    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.ultIntroOpen) return;
     const now = this.run.elapsedMs;
     const a = this.readAxes();
     const next = tryStartDash(this.run.dash, a.x, a.y, now);
@@ -401,6 +407,36 @@ export class GameScene extends Phaser.Scene {
       .setVisible(false);
 
 
+    this.ultIntroSeen = loadUltIntroSeen();
+    this.ultIntroOpen = false;
+    const ultColor = 0xb388ff;
+    const ultHex = '#b388ff';
+    const T = ULT_INTRO_TEXT;
+    const introBox = this.add.rectangle(GAME_WIDTH / 2, 400, 460, 340, 0x1a2340, 0.95).setStrokeStyle(2, ultColor, 0.9).setInteractive({ useHandCursor: true });
+    const introBtn = this.add.rectangle(GAME_WIDTH / 2, 532, 180, 38, ultColor, 1).setInteractive({ useHandCursor: true });
+    introBox.on('pointerdown', () => this.closeUltIntro());
+    introBtn.on('pointerdown', () => this.closeUltIntro());
+    introBtn.on('pointerover', () => introBtn.setFillStyle(0xd1c4e9, 1));
+    introBtn.on('pointerout', () => introBtn.setFillStyle(ultColor, 1));
+    const txt = (y: number, str: string, size: number, color: string, bold = false) =>
+      this.add.text(GAME_WIDTH / 2, y, str, { fontFamily: FONT_FAMILY, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal' }).setOrigin(0.5);
+    this.ultIntroLayer = this.add
+      .container(0, 0, [
+        this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setOrigin(0, 0).setInteractive(), // swallow clicks behind the card
+        txt(200, T.header, 32, COLORS.accent, true),
+        introBox,
+        this.add.image(GAME_WIDTH / 2, 268, TextureKeys.PowerupUlt).setScale(1.5 / RENDER_SCALE),
+        txt(310, T.title, 22, '#ffffff', true),
+        txt(338, T.lead, 13, '#90a4ae'),
+        ...T.how.map((line, i) => txt(372 + i * 20, line, 13, '#cfd8dc')),
+        ...T.levels.map((line, i) => txt(428 + i * 24, line, 14, i === 0 ? ultHex : '#cfd8dc', i === 0)),
+        introBtn,
+        txt(532, T.confirm, 16, '#0b1020', true),
+        txt(598, T.hint, 13, COLORS.muted),
+      ])
+      .setDepth(96)
+      .setVisible(false);
+
     this.hud = new Hud(this);
     this.bossBar = new BossBar(this);
     this.hud.update(this.run);
@@ -414,6 +450,8 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-SHIFT', (event: KeyboardEvent) => {
       if (!event.repeat) this.useDash();
     });
+    // Lv22 intro: Enter closes it (Space stays the ultimate key)
+    kb.on('keydown-ENTER', () => { if (this.ultIntroOpen) this.closeUltIntro(); });
     kb.on('keydown-Q', (event: KeyboardEvent) => {
       if (!event.repeat) this.useShopShield();
     });
@@ -430,6 +468,7 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (this.run.isOver) return;
+    if (this.ultIntroOpen) return; // world frozen while the Lv22 intro is shown
     if (this.bossIntroLeftMs > 0) {
       this.updateBossIntro(Math.min(delta, MAX_FRAME_DELTA_MS));
       return; // world frozen: no game time, spawns, firing or input-driven movement
@@ -985,7 +1024,7 @@ export class GameScene extends Phaser.Scene {
 
   private onPlayerGetPowerup(_playerObj: unknown, powerupObj: unknown): void {
     const powerup = powerupObj as Sprite;
-    if (!powerup.active) return;
+    if (!powerup.active || this.ultIntroOpen) return;
     powerup.disableBody(true, true);
     const kind = powerup.getData('kind') as PowerupKind;
     // safety net (normally unreachable: falling P already count toward the cap)
@@ -1006,12 +1045,33 @@ export class GameScene extends Phaser.Scene {
     this.run.powerLevel = result.powerLevel;
     if (reachedEvolution(prevLevel, result.powerLevel)) {
       this.run.ultCharges += 1; // ult evolution: one stored use right away
+      if (!this.ultIntroSeen) {
+        this.openUltIntro(); // first time on this browser: explain, the popup follows on close
+        return;
+      }
       this.hud.flash(EVOLUTION_FLASH);
       return;
     }
     this.hud.flash(result.message);
     const banner = result.powerLevel > prevLevel ? evolutionBanner(result.powerLevel) : null;
     if (banner) this.hud.banner(banner, this.run.elapsedMs);
+  }
+
+  private openUltIntro(): void {
+    this.ultIntroOpen = true;
+    this.ultIntroLayer.setVisible(true);
+    this.physics.pause();
+  }
+
+  /** Click / Enter: remember it on this browser, resume, then the usual popup. */
+  private closeUltIntro(): void {
+    if (!this.ultIntroOpen) return;
+    this.ultIntroOpen = false;
+    this.ultIntroLayer.setVisible(false);
+    this.ultIntroSeen = true;
+    markUltIntroSeen();
+    this.physics.resume();
+    this.hud.flash(EVOLUTION_FLASH);
   }
 
   private onPlayerHitEnemy(_playerObj: unknown, enemyObj: unknown): void {
@@ -1050,6 +1110,8 @@ export class GameScene extends Phaser.Scene {
     this.defenderCharge.clear();
     this.bossIntroLeftMs = 0;
     this.bossIntroLayer.setVisible(false);
+    this.ultIntroOpen = false;
+    this.ultIntroLayer.setVisible(false);
     if (!cleared) this.player.setTint(0xff0000);
     this.player.setAlpha(1);
 
