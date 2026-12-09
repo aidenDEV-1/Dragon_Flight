@@ -6,6 +6,8 @@ export type PowerupKind = 'power' | 'shield' | 'heal' | 'ult';
 
 export const POWERUP_DROP_CHANCE = 0.12;
 export const POWERUP_WEIGHTS = { power: 60, shield: 15, heal: 25, ult: 3 } as const;
+/** at max level (Lv32): fewer P rolls (they become diamonds); shield / heal / ult keep their 15:25:3 ratio */
+export const MAX_LEVEL_WEIGHTS = { power: 35, shield: 23, heal: 37, ult: 5 } as const;
 export const RAPID_FIRE_MS = 5000;
 
 /** Bonus powerups drop on a game-time timer, independent of kills. */
@@ -34,8 +36,9 @@ export function shouldForceUltDrop(bossesDefeated: number, bossAlive: boolean, s
 }
 
 /** random ∈ [0, 1): power → shield → heal → ult over a total of 103 ([.9709, 1) is ult) */
-export function pickPowerupKind(random: number): PowerupKind {
-  const w = POWERUP_WEIGHTS;
+/** random ∈ [0, 1): power → shield → heal → ult (normal 60/15/25/3, max level 35/23/37/5) */
+export function pickPowerupKind(random: number, atMaxLevel = false): PowerupKind {
+  const w = atMaxLevel ? MAX_LEVEL_WEIGHTS : POWERUP_WEIGHTS;
   const t = random * (w.power + w.shield + w.heal + w.ult);
   if (t < w.power) return 'power';
   if (t < w.power + w.shield) return 'shield';

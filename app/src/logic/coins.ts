@@ -6,6 +6,8 @@ export const COIN = {
   /** charger, defender */
   eliteCount: 2,
   bossCount: 30,
+  /** max-level P roll: one diamond worth this many coins */
+  diamondValue: 5,
   fallSpeed: 90, // px/s
   magnetRadius: 60, // px
   magnetSpeed: 420, // px/s

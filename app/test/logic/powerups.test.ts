@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createHealth } from '../../src/logic/playerHealth';
 import { MAX_POWER_LEVEL } from '../../src/logic/weapon';
-import { applyPowerup, nextBonusDelayMs, pickPowerupKind, POWERUP_WEIGHTS, PowerupKind, RICH_DROP, shouldDropPowerup, shouldForceUltDrop, ULT_GUARANTEE } from '../../src/logic/powerups';
+import { applyPowerup, MAX_LEVEL_WEIGHTS, nextBonusDelayMs, pickPowerupKind, POWERUP_WEIGHTS, PowerupKind, RICH_DROP, shouldDropPowerup, shouldForceUltDrop, ULT_GUARANTEE } from '../../src/logic/powerups';
 
 const target = (powerLevel = 1, hp = 3) => ({
   powerLevel,
@@ -118,4 +118,18 @@ describe('nextBonusDelayMs', () => {
     expect(nextBonusDelayMs(0, true)).toBe(8000);
     expect(nextBonusDelayMs(0.5, true)).toBe(10000);
   });
+
+it.each<[number, PowerupKind]>([
+  [0.345, 'power'], [0.355, 'shield'], [0.575, 'shield'], [0.585, 'heal'], [0.945, 'heal'], [0.955, 'ult'],
+])('at max level pickPowerupKind(%d) = %s', (r, kind) => {
+  expect(pickPowerupKind(r, true)).toBe(kind);
+});
+
+it('max level: P is 35%, the rest keep roughly the 15:25:3 ratio', () => {
+  const w = MAX_LEVEL_WEIGHTS;
+  expect(w.power + w.shield + w.heal + w.ult).toBe(100);
+  expect(w.power).toBe(35);
+  expect(w.heal / w.shield).toBeCloseTo(25 / 15, 0);
+  expect(w.ult).toBeGreaterThan(POWERUP_WEIGHTS.ult);
+});
 });

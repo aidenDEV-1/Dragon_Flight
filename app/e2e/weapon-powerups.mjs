@@ -47,7 +47,7 @@ await t.sleep(1200);
 const pet2 = await t.game((s) => ({ visible: s.pet2.visible, dx: Math.round(s.pet2.x - s.player.x) }));
 await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet2.png` });
 t.check('pet evolution adds a second pet on the right', pet2.visible && Math.abs(pet2.dx - 34) < 8, pet2);
-await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); s.run.powerLevel = 32; s.run.spawnAccumulatorMs = 0; return 1; }); // back to max for the pickup checks
+await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); s.run.powerLevel = 31; s.run.spawnAccumulatorMs = 0; return 1; }); // one below max: P icons and normal weights (the diamond check sets Lv32)
 // item icons: 28px boxes for every kind, upright (no spin)
 const icons = await t.game((s) => {
   // stray drops (enemy kills earlier in the suite) would add bodies to the count below
@@ -84,11 +84,11 @@ const mag = await t.game((s) => {
 t.check('near items are pulled in, far items keep falling', mag.n === 1 && mag.rest[0].x === 60 && mag.rest[0].vx === 0 && mag.rest[0].magnet === false, mag);
 await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); return 1; });
 // powerups: drop each kind on the player
-for (const [kind, check] of [['shield', (s) => s.run.health.shield === true], ['heal', (s) => s.run.health.hp === 3], ['power', (s) => s.run.rapidFireUntilMs > s.run.elapsedMs]]) {
+for (const [kind, check] of [['shield', (s) => s.run.health.shield === true], ['heal', (s) => s.run.health.hp === 3], ['power', (s) => s.run.powerLevel === 32]]) {
   await t.game((s, kind) => { const orig = Math.random; Math.random = () => ({ power: 0.1, shield: 0.7, heal: 0.9 })[kind]; s.dropPowerup(s.player.x, s.player.y - 30); Math.random = orig; return 1; }, kind);
   await t.sleep(500);
   const st = await t.game((s) => ({ shield: s.run.health.shield, hp: s.run.health.hp, rapid: s.run.rapidFireUntilMs - s.run.elapsedMs, flash: s.hud.flashText.text, power: s.hud.powerText.text, ring: s.shieldRing.visible }));
-  t.check(`pickup ${kind}`, kind === 'shield' ? st.shield && st.ring && st.flash === 'SHIELD!' : kind === 'heal' ? st.flash === 'HP FULL' : st.rapid > 4000 && st.flash === 'RAPID FIRE!' && st.power === 'Lv MAX ⚡', st);
+  t.check(`pickup ${kind}`, kind === 'shield' ? st.shield && st.ring && st.flash === 'SHIELD!' : kind === 'heal' ? st.flash === 'HP FULL' : st.flash === 'POWER UP!' && st.power === 'Lv MAX', st);
 }
 await t.page.screenshot({ path: `${OUT}/weapon-powerups-shield.png` });
 // ULT item: stores one charge
@@ -102,6 +102,24 @@ const after = await t.game((s) => ({ hp: s.run.health.hp, shield: s.run.health.s
 await t.sleep(50);
 const ring = await t.game((s) => s.shieldRing.visible);
 t.check('shield absorbs hit', after.hp === 3 && !after.shield && !ring, after);
+// max level (Lv32): a P roll drops a coin-sized diamond worth 5 coins instead of P
+const dia = await t.game((s) => {
+  s.coins.getChildren().forEach((c) => c.active && c.disableBody(true, true));
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  s.run.powerLevel = 32;
+  const c0 = s.run.coins;
+  const orig = Math.random; Math.random = () => 0.1;
+  s.dropPowerup(120, 200); // far away: stays for the screenshot
+  s.dropPowerup(s.player.x, s.player.y - 30);
+  Math.random = orig;
+  const far = s.coins.getChildren().find((c) => c.active && Math.abs(c.x - 120) < 10);
+  return { c0, key: far?.texture.key, w: far?.width, h: far?.height, value: far?.getData('value'), p: s.powerups.countActive(true) };
+});
+await t.page.screenshot({ path: `${OUT}/items-diamond.png` });
+await t.sleep(500);
+const dia2 = await t.game((s) => ({ coins: s.run.coins, flash: s.hud.flashText.text }));
+t.check('Lv32 P roll drops a coin-sized diamond worth 5', dia.key === 'diamond' && dia.w === 36 && dia.h === 36 && dia.value === 5 && dia.p === 0 && dia2.coins - dia.c0 === 5 && dia2.flash === 'DIAMOND +5', { ...dia, ...dia2 });
+await t.game((s) => { s.coins.getChildren().forEach((c) => c.active && c.disableBody(true, true)); return 1; });
 // P level caps: Lv6 before the first boss; falling P count toward the cap; the extra P becomes one coin
 const capped = await t.game((s) => {
   s.powerCapOn = true;

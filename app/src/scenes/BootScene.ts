@@ -224,6 +224,26 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    // diamond (max-level P roll, worth COIN.diamondValue): brilliant cut, coin-sized
+    key: TextureKeys.Diamond,
+    density: RENDER_SCALE,
+    width: 18,
+    height: 18,
+    draw: (g) => {
+      const L = { x: 1, y: 7 }, R = { x: 17, y: 7 }, TL = { x: 5, y: 2 }, TR = { x: 13, y: 2 };
+      const CL = { x: 6.5, y: 7 }, CR = { x: 11.5, y: 7 }, B = { x: 9, y: 17 };
+      g.fillStyle(0x81d4fa); g.fillPoints([TL, CL, L], true); // left crown
+      g.fillStyle(0xe1f5fe); g.fillPoints([TL, TR, CR, CL], true); // table
+      g.fillStyle(0x4fc3f7); g.fillPoints([TR, R, CR], true); // right crown
+      g.fillStyle(0x4fc3f7); g.fillPoints([L, CL, B], true); // left pavilion
+      g.fillStyle(0xb3e5fc); g.fillPoints([CL, CR, B], true); // center pavilion
+      g.fillStyle(0x0288d1); g.fillPoints([CR, R, B], true); // right pavilion (shade)
+      g.lineStyle(1, 0x01579b, 1); g.strokePoints([TL, TR, R, B, L], true, true); // outline
+      g.lineStyle(0.6, 0xffffff, 0.7); g.lineBetween(L.x, L.y, R.x, R.y); // girdle
+      g.fillStyle(0xffffff, 1); g.fillPoints(burstPoints(6.5, 4, 2.4, 0.6, 4), true); // sparkle
+    },
+  },
+  {
     // pet shot: slim cyan bolt pointing up; rotate by (angle + π/2)
     key: TextureKeys.PetShot,
     density: RENDER_SCALE,

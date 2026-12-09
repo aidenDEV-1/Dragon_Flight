@@ -942,12 +942,13 @@ export class GameScene extends Phaser.Scene {
     if (n) this.dropCoins(x, y, n, false);
   }
 
-  private dropCoins(x: number, y: number, n: number, scatter: boolean): void {
+  private dropCoins(x: number, y: number, n: number, scatter: boolean, value = 1): void {
     for (let i = 0; i < n; i += 1) {
       const coin = this.coins.get() as Sprite | null;
       if (!coin) return;
       coin.enableBody(true, x + Phaser.Math.Between(-6, 6), y, true, true);
-      coin.setScale(ENEMY_SPRITE_SCALE);
+      // pooled: texture and value are reset every time (a diamond sprite may come back as a coin)
+      coin.setTexture(value > 1 ? TextureKeys.Diamond : TextureKeys.Coin).setScale(ENEMY_SPRITE_SCALE).setData('value', value);
       // pooled: reset gravity, spin and magnet state every time
       (coin.body as Phaser.Physics.Arcade.Body).setGravityY(scatter ? COIN.bossGravity : 0);
       coin.setAngularVelocity(0).setData('magnet', false);
@@ -985,7 +986,9 @@ export class GameScene extends Phaser.Scene {
     const coin = coinObj as Sprite;
     if (!coin.active) return;
     coin.disableBody(true, true);
-    this.run.coins += 1;
+    const value = (coin.getData('value') as number | undefined) ?? 1;
+    this.run.coins += value;
+    if (value > 1) this.hud.flash(`DIAMOND +${value}`);
   }
 
   /** P level cap for the current boss stage; falling P items count toward it. */
@@ -996,7 +999,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private dropPowerup(x: number, y: number, forced?: PowerupKind): void {
-    const kind = forced ?? pickPowerupKind(Math.random());
+    const atMax = this.run.powerLevel >= MAX_POWER_LEVEL;
+    const kind = forced ?? pickPowerupKind(Math.random(), atMax);
+    if (kind === 'power' && atMax) {
+      this.dropCoins(x, y, 1, false, COIN.diamondValue); // max level: a diamond instead of P
+      return;
+    }
     if (kind === 'power' && this.powerCapOn && !this.canDropPower()) {
       this.dropCoins(x, y, 1, false); // capped P becomes one coin
       return;
