@@ -100,5 +100,5 @@ Task: T04-remove-early-pet
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 0b148c3
 - 메모: weapon-powerups의 아이템 아이콘 검사가 앞서 떨어진 아이템 때문에 간헐 실패(5개)해서, 검사 직전에 아이템을 비우고 스폰을 잠시 멈추도록 고쳤다(검사 뒤 스폰 복구).

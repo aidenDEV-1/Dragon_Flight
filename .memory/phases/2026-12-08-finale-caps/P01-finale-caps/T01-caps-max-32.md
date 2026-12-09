@@ -141,4 +141,4 @@ Task: T01-caps-max-32
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 33766ca

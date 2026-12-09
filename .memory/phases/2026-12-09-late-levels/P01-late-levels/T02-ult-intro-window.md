@@ -285,4 +285,4 @@ Task: T02-ult-intro-window
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: ecd9213

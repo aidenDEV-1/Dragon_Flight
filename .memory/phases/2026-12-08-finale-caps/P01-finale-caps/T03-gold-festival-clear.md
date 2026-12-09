@@ -240,5 +240,5 @@ Task: T03-gold-festival-clear
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: bcc9bc8
 - 메모: finale.mjs 접촉 검사에서 먹힌 코인이 풀로 돌아가 곧바로 축제 코인으로 재사용되어 `active`가 true로 보였다. 검사하는 동안만 비를 멈추고(`festivalSpawned = 1e9`) 끝나면 되돌리도록 e2e를 고쳤다.

@@ -188,4 +188,4 @@ Task: T02-max-level-diamond
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 52403f2

@@ -287,4 +287,4 @@ Task: T03-dragon-breath-17-21
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 139e530

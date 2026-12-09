@@ -92,4 +92,4 @@ Task: T01-pending-tweaks
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: dc31fcf
