@@ -341,4 +341,4 @@ Task: T02-ufo-sprites
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 13935d1

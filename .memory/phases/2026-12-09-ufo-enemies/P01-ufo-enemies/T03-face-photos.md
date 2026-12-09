@@ -187,4 +187,4 @@ Task: T03-face-photos
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: bc542fb

@@ -240,4 +240,4 @@ Task: T04-drone-wifi-wave
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 11fa3a0
