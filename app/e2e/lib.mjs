@@ -42,7 +42,7 @@ export async function open() {
       await page.keyboard.press('Enter');
       await page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
       // bonus drops are random and the boss intro freezes time: both off by default so timing checks stay deterministic
-      await page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('Game'); s.run.nextBonusAtMs = Infinity; s.bossIntroMs = 0; s.powerCapOn = false; s.ultGuaranteeOn = false; s.finaleOn = false; s.ultIntroSeen = true; }); // P level caps off too: many checks set the weapon level directly // guaranteed ULT drop off too (one e2e check turns it on) // finale off too: several suites kill bosses repeatedly
+      await page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('Game'); s.run.nextBonusAtMs = Infinity; s.bossIntroMs = 0; s.powerCapOn = false; s.ultGuaranteeOn = false; s.finaleOn = false; s.meteorOn = false; s.ultIntroSeen = true; }); // P level caps off too: many checks set the weapon level directly // guaranteed ULT drop off too (one e2e check turns it on) // finale off too: several suites kill bosses repeatedly
       await page.waitForTimeout(200);
     },
     finish: async () => {

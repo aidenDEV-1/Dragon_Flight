@@ -160,16 +160,24 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
-    // nose points down; rotate by (heading - π/2)
-    key: TextureKeys.EnemyMissile,
+    // falls straight down: flame tail on top, ball at (14, 26) r 13
+    key: TextureKeys.Meteor,
     density: RENDER_SCALE,
-    width: 10,
-    height: 18,
+    width: 28,
+    height: 40,
     draw: (g) => {
-      g.fillStyle(0xff7043);
-      g.fillTriangle(5, 18, 0, 4, 10, 4);
-      g.fillStyle(0xffffff);
-      g.fillRect(3, 0, 4, 5);
+      g.fillStyle(0xff6d00, 0.45);
+      g.fillTriangle(3, 24, 25, 24, 14, 0);
+      g.fillStyle(0xffab00, 0.7);
+      g.fillTriangle(7, 24, 21, 24, 14, 6);
+      g.fillStyle(0xbf360c);
+      g.fillCircle(14, 26, 13);
+      g.fillStyle(0xff6d00);
+      g.fillCircle(14, 27, 10.5);
+      g.fillStyle(0xffd54f);
+      g.fillCircle(14, 28, 6.5);
+      g.fillStyle(0xffffff, 0.9);
+      g.fillCircle(14, 29, 3);
     },
   },
   {

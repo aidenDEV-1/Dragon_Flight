@@ -6,7 +6,7 @@ import { spawnShip } from './enemies';
 import { spawnMines } from './mines';
 import { spawnDrones } from './drones';
 import { DRONE } from '../logic/drones';
-import { angleTo, World } from './world';
+import { World } from './world';
 
 const BOSS_B = {
   // ±100 around the center (was fixed to the old 480px field)
@@ -18,13 +18,9 @@ const BOSS_B = {
   minesCount: 3,
   summonDefenderMs: 7000,
   crossMs: 3500,
-  missileMs: 1800,
-  missileSpeed: 150,
-  missileHomingMs: 3000,
-  missileTurnRadPerSec: 1.5,
 } as const;
 
-/** Fortress: telegraphed area attacks (lasers, eye laser sweep, mine volleys, cross sweeps, homing missiles). */
+/** Fortress: telegraphed area attacks (lasers, eye laser sweep, mine volleys, cross sweeps). */
 export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
   const now = world.now();
   const s = boss.sprite;
@@ -57,7 +53,7 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
   const column = (x: number) => laser({ x1: x, y1: 0, x2: x, y2: GAME_HEIGHT });
 
   // eye laser (every phase): telegraph both ends of the sweep, then a thick beam from the eye sweeps across.
-  // The fortress's other attacks (columns, mines, summons, cross, missiles) wait while it runs.
+  // The fortress's other attacks (columns, mines, summons, cross) wait while it runs.
   const eye = BOSS_B_EYE_LASER;
   if (boss.timers.eye === undefined) boss.timers.eye = now + eye.firstDelayMs; // also after each phase change
   if (!eyeBusy && now >= boss.timers.eye) {
@@ -90,16 +86,6 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
     if (boss.due('cross', BOSS_B.crossMs, now)) {
       laser({ x1: 0, y1: player.y, x2: GAME_WIDTH, y2: player.y });
       column(player.x);
-    }
-    if (boss.due('missile', BOSS_B.missileMs, now)) {
-      const from = { x: s.x, y: s.y + 39 };
-      world.fireEnemyBullet({
-        ...from,
-        angleRad: angleTo(from, player),
-        speed: BOSS_B.missileSpeed,
-        size: 'missile',
-        homing: { durationMs: BOSS_B.missileHomingMs, turnRadPerSec: BOSS_B.missileTurnRadPerSec },
-      });
     }
   }
 }

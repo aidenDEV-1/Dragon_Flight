@@ -1,4 +1,4 @@
-// Fortress boss: column/cross lasers, eye laser sweep, mines, homing missiles, pending lasers cancelled on death, sniper drones.
+// Fortress boss: column/cross lasers, eye laser sweep, mines, pending lasers cancelled on death, sniper drones.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -17,10 +17,10 @@ const d0 = await drones();
 t.check('fortress: two drones beside the boss', d0.length === 2 && d0.some((d) => d.dx < 0) && d0.some((d) => d.dx > 0), d0);
 let ds = [];
 for (let i = 0; i < 30 && ds.length === 0; i++) {
-  ds = await t.game((s) => s.enemyBullets.getChildren().filter((b) => b.active && b.texture.key === 'bullet-enemy-drone').map((b) => ({ v: Math.round(Math.hypot(b.body.velocity.x, b.body.velocity.y)), homing: b.getData('homing') })));
+  ds = await t.game((s) => s.enemyBullets.getChildren().filter((b) => b.active && b.texture.key === 'bullet-enemy-drone').map((b) => ({ v: Math.round(Math.hypot(b.body.velocity.x, b.body.velocity.y)) })));
   if (ds.length === 0) await t.sleep(100);
 }
-t.check('drones fire single magenta shots, straight', ds.length >= 1 && ds.every((b) => Math.abs(b.v - 330) <= 2 && b.homing === null), ds);
+t.check('drones fire single magenta shots, straight', ds.length >= 1 && ds.every((b) => Math.abs(b.v - 330) <= 2), ds);
 await t.game((s) => { s.boss.nextDroneAtMs = s.run.elapsedMs; return 1; });
 await t.sleep(100);
 const d1 = await drones();
@@ -81,19 +81,10 @@ await t.page.screenshot({ path: `${OUT}/boss-fortress-p2.png` });
 await t.game((s) => { s.onBossDamaged(s.boss.hit(s.boss.health.hp - s.boss.health.maxHp * 0.25 + 1, s.run.elapsedMs, true)); s.enemyBullets.getChildren().forEach((x) => x.active && x.disableBody(true, true)); return 1; });
 await t.sleep(900);
 const fin = await t.game((s) => {
-  const missiles = s.enemyBullets.getChildren().filter((x) => x.active && x.texture.key === 'bullet-enemy-missile');
-  return { phase: s.boss.health.phase, tel: s.hazards.telegraphs.length, missiles: missiles.length, homing: missiles.every((m) => m.getData('homing')), snipers: s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'sniper').length };
+  return { phase: s.boss.health.phase, tel: s.hazards.telegraphs.length, missileTimer: 'missile' in s.boss.timers, snipers: s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'sniper').length };
 });
-t.check('FINAL: cross lasers + homing missile, no sniper summons', fin.phase === 'FINAL' && fin.tel >= 2 && fin.missiles >= 1 && fin.homing && fin.snipers === 0, fin);
+t.check('FINAL: cross lasers, no missiles, no sniper summons', fin.phase === 'FINAL' && fin.tel >= 2 && !fin.missileTimer && fin.snipers === 0, fin);
 await t.page.screenshot({ path: `${OUT}/boss-fortress-final.png` });
-// missile follows the player
-const m0 = await t.game((s) => { const m = s.enemyBullets.getChildren().find((x) => x.active && x.texture.key === 'bullet-enemy-missile'); s.player.setPosition(60, 650); return { vx: m.body.velocity.x }; });
-await t.sleep(700);
-const m1 = await t.game((s) => { const m = s.enemyBullets.getChildren().find((x) => x.active && x.texture.key === 'bullet-enemy-missile'); return m ? { vx: m.body.velocity.x } : null; });
-t.check('missile steers toward the player', m1 && m1.vx < m0.vx, { m0, m1 });
-// pooled normal bullets have no homing
-const normals = await t.game((s) => s.enemyBullets.getChildren().filter((x) => x.active && x.texture.key === 'bullet-enemy').every((x) => x.getData('homing') === null));
-t.check('normal bullets never inherit homing', normals);
 // kill during telegraph → pending lasers cancelled
 await t.sleep(1500);
 await t.game((s) => { s.boss.timers.cross = 0; return 1; });

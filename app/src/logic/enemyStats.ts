@@ -51,35 +51,52 @@ export function steerHeading(heading: number, target: number, maxTurn: number): 
 export const DEFENDER = {
   shieldHits: 3,
   bodyHits: 1,
-  /** spawned after this many boss kills (2nd boss down), the body takes 2 hits and fires 5 at once when the shield breaks */
-  toughAfterBosses: 2,
-  toughBodyHits: 2,
   /** holds fire while shielded; once the shield breaks it charges rageChargeMs before each 5-way volley */
   rageChargeMs: 1100,
   rageShots: 5,
   spreadDeg: 20,
   bulletSpeedMul: 1.1,
+  /**
+   * Spawned after this many boss kills (2nd boss down): a tough defender. Its shield blocks 6 volleys, it fires
+   * slow 5-way volleys while shielded, never rages, and dies the moment the shield breaks.
+   */
+  toughAfterBosses: 2,
+  toughShieldHits: 6,
+  toughFireMs: 2000,
+  toughSpreadDeg: 36,
+  toughBulletSpeedMul: 0.6,
 } as const;
 
 export interface DefenderShield {
   up: boolean;
-  /** shield blocks left (3 → 0) */
+  /** shield blocks left (max → 0) */
   hitsLeft: number;
-  /** body hits left once the shield is gone (1 → 0; 2 → 0 for tough defenders) */
+  /** shield blocks at spawn (3, or 6 when tough) */
+  maxHits: number;
+  /** body hits left once the shield is gone (1 → 0; tough defenders have 0: they die when the shield breaks) */
   bodyHitsLeft: number;
+  /** spawned after the 2nd boss: fires while shielded, no rage */
+  tough: boolean;
   /** last counted volley; hits from the same volley count once */
   lastVolleyId: number | null;
 }
 
-/** bossesDefeated at spawn: until the 2nd boss dies the body takes 1 hit, afterwards 2. */
+/** bossesDefeated at spawn: from the 2nd boss kill on, defenders are tough. */
 export function createDefenderShield(bossesDefeated = 0): DefenderShield {
-  const bodyHits = bossesDefeated >= DEFENDER.toughAfterBosses ? DEFENDER.toughBodyHits : DEFENDER.bodyHits;
-  return { up: true, hitsLeft: DEFENDER.shieldHits, bodyHitsLeft: bodyHits, lastVolleyId: null };
+  const tough = bossesDefeated >= DEFENDER.toughAfterBosses;
+  const maxHits = tough ? DEFENDER.toughShieldHits : DEFENDER.shieldHits;
+  return { up: true, hitsLeft: maxHits, maxHits, bodyHitsLeft: tough ? 0 : DEFENDER.bodyHits, tough, lastVolleyId: null };
 }
 
-/** Shield just broke: tough defenders (2 body hits left) fire their 5-way volley right away; others charge 1.1s first. */
-export function defenderFireAtOnBreak(nowMs: number, nextFireAtMs: number, bodyHitsLeft: number): number {
-  return bodyHitsLeft >= DEFENDER.toughBodyHits ? nowMs : Math.min(nextFireAtMs, nowMs + DEFENDER.rageChargeMs);
+/** Shield just broke (normal defenders only): charge 1.1s before the first 5-way volley. */
+export function defenderFireAtOnBreak(nowMs: number, nextFireAtMs: number): number {
+  return Math.min(nextFireAtMs, nowMs + DEFENDER.rageChargeMs);
+}
+
+/** Shield texture level 3..0 (3 = full ring, 0 = broken) for the remaining blocks; 6 blocks map 2 per level. */
+export function defenderRingLevel(hitsLeft: number, maxHits: number): number {
+  if (hitsLeft <= 0) return 0;
+  return Math.min(3, Math.ceil((hitsLeft * 3) / maxHits));
 }
 
 export interface DefenderHitResult {
@@ -92,7 +109,8 @@ export interface DefenderHitResult {
 
 /**
  * One volley = one hit, whatever the weapon (lines, piercing, beams). volleyId undefined = always a new volley
- * (direct calls in tests). The shield blocks 3 volleys; afterwards the body dies after bodyHitsLeft hits (1, or 2 when tough).
+ * (direct calls in tests). The shield blocks 3 volleys (6 when tough); afterwards the body dies after bodyHitsLeft hits
+ * (1; tough defenders have none, so they die on the volley that breaks the shield).
  */
 export function defenderVolleyHit(shield: DefenderShield, volleyId?: number): DefenderHitResult {
   if (volleyId !== undefined && shield.lastVolleyId === volleyId) return { shield, counted: false, shieldBroke: false, dead: false };
@@ -100,7 +118,7 @@ export function defenderVolleyHit(shield: DefenderShield, volleyId?: number): De
   if (shield.up) {
     const hitsLeft = shield.hitsLeft - 1;
     const up = hitsLeft > 0;
-    return { shield: { ...shield, up, hitsLeft, lastVolleyId }, counted: true, shieldBroke: !up, dead: false };
+    return { shield: { ...shield, up, hitsLeft, lastVolleyId }, counted: true, shieldBroke: !up, dead: !up && shield.bodyHitsLeft <= 0 };
   }
   const bodyHitsLeft = shield.bodyHitsLeft - 1;
   return { shield: { ...shield, bodyHitsLeft, lastVolleyId }, counted: true, shieldBroke: false, dead: bodyHitsLeft <= 0 };

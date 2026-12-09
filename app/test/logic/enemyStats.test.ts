@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NORMAL_HP, normalEnemyHp, createDefenderShield, defenderChargeProgress, defenderFireAtOnBreak, defenderRingAlpha, defenderVolleyHit, enemyHp, fanAngles, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
+import { NORMAL_HP, normalEnemyHp, createDefenderShield, defenderChargeProgress, defenderFireAtOnBreak, defenderRingAlpha, defenderRingLevel, defenderVolleyHit, enemyHp, fanAngles, isInvulnerableKind, steerHeading } from '../../src/logic/enemyStats';
 
 describe('enemyHp', () => {
   it('scales base HP per kind with a minimum of 1 (charger capped at 2)', () => {
@@ -30,7 +30,7 @@ describe('steerHeading', () => {
 
 describe('defender shield', () => {
   it('starts with 3 blocks and 1 body hit', () => {
-    expect(createDefenderShield()).toEqual({ up: true, hitsLeft: 3, bodyHitsLeft: 1, lastVolleyId: null });
+    expect(createDefenderShield()).toEqual({ up: true, hitsLeft: 3, maxHits: 3, bodyHitsLeft: 1, tough: false, lastVolleyId: null });
   });
 
   it('blocks 3 different volleys, breaking on the 3rd', () => {
@@ -64,22 +64,34 @@ describe('defender shield', () => {
     expect(defenderVolleyHit(shield, 4).dead).toBe(true);
   });
 
-  it('take 1 body hit until the 2nd boss dies, 2 afterwards', () => {
-    expect(createDefenderShield(0).bodyHitsLeft).toBe(1);
-    expect(createDefenderShield(1).bodyHitsLeft).toBe(1); // during the 2nd boss fight
-    expect(createDefenderShield(2).bodyHitsLeft).toBe(2);
-    expect(createDefenderShield(5).bodyHitsLeft).toBe(2);
-    let shield = createDefenderShield(2);
-    for (let v = 1; v <= 3; v += 1) shield = defenderVolleyHit(shield, v).shield;
-    const b1 = defenderVolleyHit(shield, 4);
-    expect(b1.dead).toBe(false);
-    expect(defenderVolleyHit(b1.shield, 5).dead).toBe(true);
+  it('is normal until the 2nd boss dies, tough afterwards', () => {
+    expect(createDefenderShield(0).tough).toBe(false);
+    expect(createDefenderShield(1).tough).toBe(false); // during the 2nd boss fight
+    expect(createDefenderShield(2)).toEqual({ up: true, hitsLeft: 6, maxHits: 6, bodyHitsLeft: 0, tough: true, lastVolleyId: null });
+    expect(createDefenderShield(5).tough).toBe(true);
   });
 
-  it('fires at once on break only when tough', () => {
-    expect(defenderFireAtOnBreak(1000, 5000, 2)).toBe(1000);
-    expect(defenderFireAtOnBreak(1000, Infinity, 1)).toBe(2100); // shielded defenders never had a shot queued
-    expect(defenderFireAtOnBreak(1000, 1500, 1)).toBe(1500);
+  it('tough: blocks 6 volleys and dies on the one that breaks the shield', () => {
+    let shield = createDefenderShield(2);
+    for (let v = 1; v <= 5; v += 1) {
+      const r = defenderVolleyHit(shield, v);
+      expect(r.dead).toBe(false);
+      expect(r.shieldBroke).toBe(false);
+      shield = r.shield;
+    }
+    const last = defenderVolleyHit(shield, 6);
+    expect(last.shieldBroke).toBe(true);
+    expect(last.dead).toBe(true);
+  });
+
+  it('normal defenders charge 1.1s after the break', () => {
+    expect(defenderFireAtOnBreak(1000, Infinity)).toBe(2100); // shielded defenders never had a shot queued
+    expect(defenderFireAtOnBreak(1000, 1500)).toBe(1500);
+  });
+
+  it('maps blocks left to ring textures', () => {
+    expect([3, 2, 1, 0].map((h) => defenderRingLevel(h, 3))).toEqual([3, 2, 1, 0]);
+    expect([6, 5, 4, 3, 2, 1, 0].map((h) => defenderRingLevel(h, 6))).toEqual([3, 3, 2, 2, 1, 1, 0]);
   });
 
   it('fades the ring as blocks are used', () => {

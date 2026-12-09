@@ -18,6 +18,8 @@ export const SNIPER = {
   edgeInset: 24,
   /** laser snipers allowed on screen at once until the 2nd boss appears */
   earlyMaxOnScreen: 3,
+  /** from the 2nd boss on: never more than this many laser snipers at once */
+  lateMaxOnScreen: 4,
   /** bottom snipers sit higher so they clear the DASH/ULT gauges */
   bottomInset: 40,
 } as const;

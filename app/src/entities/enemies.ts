@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ENEMY_SPRITE_SCALE } from '../logic/artScale';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
-import { CHARGER, createDefenderShield, defenderFireAtOnBreak, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, normalEnemyHp, steerHeading } from '../logic/enemyStats';
+import { CHARGER, createDefenderShield, defenderFireAtOnBreak, defenderRingLevel, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, normalEnemyHp, steerHeading } from '../logic/enemyStats';
 import { initSniper, updateSniper } from './sniper';
 import { updateDrone } from './drones';
 import { angleTo, EnemyState, getEnemyState, Sprite, World } from './world';
@@ -12,7 +12,7 @@ export type SpawnableShip = ShipKind;
 
 let spawnCounter = 0;
 
-/** index = shield blocks left (0 = broken) */
+/** index = defenderRingLevel (3 = full ring, 0 = broken) */
 const DEFENDER_TEXTURES = [
   TextureKeys.EnemyDefenderBroken, TextureKeys.EnemyDefenderS1, TextureKeys.EnemyDefenderS2, TextureKeys.EnemyDefender,
 ] as const;
@@ -81,8 +81,9 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     enemy.setVelocity(0, 0); // follows its fortress slot in updateDrone
   } else {
     enemy.setVelocity(0, d.enemySpeed * ENEMY_STATS.defender.speedMul);
-    state.shield = createDefenderShield(world.bossesDefeated()); // after the 2nd boss: 2 body hits + instant 5-way on break
-    // nextFireAtMs stays Infinity: no shots until the shield breaks (onEnemyBulletHit sets it)
+    state.shield = createDefenderShield(world.bossesDefeated()); // after the 2nd boss: tough (6 blocks, fires while shielded)
+    // nextFireAtMs stays Infinity: normal defenders hold fire until the shield breaks (onEnemyBulletHit sets it);
+    // tough ones start their timer once on screen (updateEnemy)
   }
 
   enemy.setData('state', state);
@@ -113,8 +114,25 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
       break;
     }
     case 'defender': {
+      const sh = st.shield;
+      if (!sh) break;
+      if (sh.tough) {
+        // after the 2nd boss: slow 5-way volleys while shielded; it dies when the shield breaks, so it never rages
+        if (enemy.y < 0) {
+          st.nextFireAtMs = now + DEFENDER.toughFireMs; // the timer only starts once it is on screen
+          break;
+        }
+        if (now >= st.nextFireAtMs) {
+          const aim = angleTo(enemy, world.player);
+          for (const a of fanAngles(DEFENDER.rageShots, aim, DEFENDER.toughSpreadDeg)) {
+            world.fireEnemyBullet({ x: enemy.x, y: enemy.y + 26, angleRad: a, speed: d.enemyBulletSpeed * DEFENDER.toughBulletSpeedMul, size: 'large' });
+          }
+          st.nextFireAtMs = now + DEFENDER.toughFireMs;
+        }
+        break;
+      }
       // shielded: holds fire. Shield broken: enraged 5-way volleys
-      if (!st.shield || st.shield.up) break;
+      if (sh.up) break;
       if (enemy.y < 0) {
         st.nextFireAtMs = now + DEFENDER.rageChargeMs; // the charge only starts once it is on screen
         break;
@@ -147,9 +165,9 @@ export function onEnemyBulletHit(world: World, enemy: Sprite, baseDamage = 1, vo
     const r = defenderVolleyHit(st.shield, volleyId);
     if (!r.counted) return false;
     st.shield = r.shield;
-    enemy.setTexture(DEFENDER_TEXTURES[st.shield.hitsLeft]); // ring fades per block; same size keeps the body
-    if (r.shieldBroke) st.nextFireAtMs = defenderFireAtOnBreak(world.now(), st.nextFireAtMs, st.shield.bodyHitsLeft); // tough: 5-way right away
-    if (r.dead) return true;
+    if (r.dead) return true; // tough defenders die on the volley that breaks the shield
+    enemy.setTexture(DEFENDER_TEXTURES[defenderRingLevel(st.shield.hitsLeft, st.shield.maxHits)]); // ring fades; same size keeps the body
+    if (r.shieldBroke) st.nextFireAtMs = defenderFireAtOnBreak(world.now(), st.nextFireAtMs);
     enemy.setTintFill(0xffffff);
     world.scene.time.delayedCall(50, () => {
       if (enemy.active) enemy.clearTint();

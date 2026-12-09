@@ -68,4 +68,7 @@ describe('sniperCapApplies', () => {
   it('allows 3 at once', () => {
     expect(SNIPER.earlyMaxOnScreen).toBe(3);
   });
+  it('allows 4 at once after the 2nd boss', () => {
+    expect(SNIPER.lateMaxOnScreen).toBe(4);
+  });
 });

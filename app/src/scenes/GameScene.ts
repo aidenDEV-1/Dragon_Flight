@@ -25,8 +25,8 @@ import { BOSS_BAR, BossBar } from '../ui/BossBar';
 import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
 import { spawnMines } from '../entities/mines';
 import { HazardLayer } from '../entities/hazards';
-import { angleTo, type EnemyBulletSpec, getEnemyState, type HomingData, type World } from '../entities/world';
-import { DEFENDER, defenderChargeProgress, isInvulnerableKind, type ShipKind, steerHeading } from '../logic/enemyStats';
+import { type EnemyBulletSpec, getEnemyState, type World } from '../entities/world';
+import { DEFENDER, defenderChargeProgress, isInvulnerableKind, type ShipKind } from '../logic/enemyStats';
 import { SNIPER, sniperCapApplies } from '../logic/sniper';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
@@ -38,6 +38,7 @@ import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, DASH_SPEED_X, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { loadUltIntroSeen, markUltIntroSeen, ULT_INTRO_TEXT } from '../logic/ultIntro';
+import { METEOR, meteorsActive, meteorX, nextMeteorDelayMs } from '../logic/meteor';
 import { festivalCoinsDue, festivalOver, GOLD_FESTIVAL, isFinalBossKill } from '../logic/finale';
 import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame, ULT_FLAME, ultFlameFrame } from '../logic/effects';
 import {
@@ -159,6 +160,11 @@ export class GameScene extends Phaser.Scene {
   private powerCapOn!: boolean;
   /** guaranteed ULT item before the 2nd boss (e2e turns it off for deterministic checks) */
   private ultGuaranteeOn!: boolean;
+  /** e2e switch: meteors after the 2nd boss */
+  private meteorOn!: boolean;
+  private nextMeteorAtMs!: number;
+  /** warned columns: the fireball drops at atMs */
+  private pendingMeteors!: { x: number; atMs: number }[];
   /** e2e switch: the final boss kill starts the festival and ends the run */
   private finaleOn!: boolean;
   /** game time the gold festival started (null = not running) */
@@ -301,6 +307,9 @@ export class GameScene extends Phaser.Scene {
     this.powerCapOn = true;
     this.ultGuaranteeOn = true;
     this.finaleOn = true;
+    this.meteorOn = true;
+    this.nextMeteorAtMs = 0;
+    this.pendingMeteors = [];
     this.festivalStartMs = null;
     this.festivalSpawned = 0;
     this.volleyCounter = 0;
@@ -518,6 +527,7 @@ export class GameScene extends Phaser.Scene {
       if (this.ultGuaranteeOn && shouldForceUltDrop(this.run.bossesDefeated, this.boss !== null, now - this.run.lastBossKillAtMs, this.run.ultDropped)) {
         this.dropBonusPowerup('ult'); // one ULT item before the 2nd boss, guaranteed
       }
+      this.updateMeteors(now);
     }
 
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
@@ -528,7 +538,6 @@ export class GameScene extends Phaser.Scene {
       this.boss.update(this.world, dt);
       if (this.boss) this.bossBar.update(this.boss.health, dt);
     }
-    this.updateHomingBullets(dt);
     this.hazards.update(now, this.player, (seg, hw) => polygonHitsBeam(this.playerHitbox(), seg, hw), () => this.damagePlayer());
 
     this.recycleOffscreen(this.playerBullets);
@@ -630,7 +639,6 @@ export class GameScene extends Phaser.Scene {
       }
       const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color: shotColor, volleyId };
       bullet.setData('shot', data);
-      bullet.setData('homing', null); // never inherit homing data from a pooled sprite
       bullet.setVelocity(0, -spec.speed);
     }
   }
@@ -643,7 +651,7 @@ export class GameScene extends Phaser.Scene {
       if (!e.active || e.y < 0) continue;
       const st = getEnemyState(e);
       if (st.kind !== 'defender') continue;
-      if (!st.shield || st.shield.up) continue; // shielded defenders do not shoot
+      if (!st.shield || (st.shield.up && !st.shield.tough)) continue; // normal shielded defenders do not shoot
       const p = defenderChargeProgress(now, st.nextFireAtMs, DEFENDER.rageChargeMs);
       if (p <= 0) continue;
       g.fillStyle(COLORS.defenderCore, 0.5 + 0.5 * p);
@@ -690,8 +698,9 @@ export class GameScene extends Phaser.Scene {
 
   private spawnByKind(ct: CycleTime, ctx: { bossAlive: boolean }): void {
     let available = unlockedKinds(ct, ctx);
-    // until the 2nd boss: at most 3 laser snipers on screen (one laser each)
-    if (sniperCapApplies(this.run.bossesDefeated, ctx.bossAlive) && this.countActiveKind('sniper') >= SNIPER.earlyMaxOnScreen) {
+    // laser snipers on screen: at most 3 until the 2nd boss, 4 afterwards (one laser each)
+    const sniperMax = sniperCapApplies(this.run.bossesDefeated, ctx.bossAlive) ? SNIPER.earlyMaxOnScreen : SNIPER.lateMaxOnScreen;
+    if (this.countActiveKind('sniper') >= sniperMax) {
       available = available.filter((k) => k !== 'sniper');
     }
     // no snipers while the fortress eye laser runs
@@ -865,9 +874,9 @@ export class GameScene extends Phaser.Scene {
     if (spec.size === 'large') {
       bullet.setTexture(TextureKeys.EnemyBulletLarge).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
       body.setCircle(12, 2, 2);
-    } else if (spec.size === 'missile') {
-      bullet.setTexture(TextureKeys.EnemyMissile).setRotation(spec.angleRad - Math.PI / 2).setScale(ENEMY_SPRITE_SCALE);
-      body.setCircle(10, 0, 8);
+    } else if (spec.size === 'meteor') {
+      bullet.setTexture(TextureKeys.Meteor).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
+      body.setCircle(22, 6, 30); // texture px (HD): ball at (28, 52), world radius ~14
     } else if (spec.size === 'drone') {
       bullet.setTexture(TextureKeys.EnemyBulletDrone).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
       body.setCircle(10, 2, 2);
@@ -875,26 +884,34 @@ export class GameScene extends Phaser.Scene {
       bullet.setTexture(TextureKeys.EnemyBullet).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
       body.setCircle(8, 2, 2); // texture px (HD): world radius 5.2
     }
-    // pooled bullets must never inherit a previous missile's homing data
-    const homing: HomingData | null = spec.homing
-      ? { untilMs: this.run.elapsedMs + spec.homing.durationMs, turnRadPerSec: spec.homing.turnRadPerSec, heading: spec.angleRad, speed: spec.speed }
-      : null;
-    bullet.setData('homing', homing);
     const v = this.physics.velocityFromRotation(spec.angleRad, spec.speed);
     bullet.setVelocity(v.x, v.y);
     return bullet;
   }
 
-  private updateHomingBullets(dt: number): void {
-    const now = this.run.elapsedMs;
-    for (const bullet of this.enemyBullets.getChildren() as Sprite[]) {
-      if (!bullet.active) continue;
-      const h = bullet.getData('homing') as HomingData | null;
-      if (!h || now >= h.untilMs) continue; // after homing ends it keeps flying straight
-      h.heading = steerHeading(h.heading, angleTo(bullet, this.player), (h.turnRadPerSec * dt) / 1000);
-      bullet.setVelocity(Math.cos(h.heading) * h.speed, Math.sin(h.heading) * h.speed);
-      bullet.setRotation(h.heading - Math.PI / 2);
+  /** After the 2nd boss: warning line, then a slow fireball straight down (it is an enemy bullet, so it cannot be shot). */
+  private updateMeteors(now: number): void {
+    if (!this.meteorOn || !meteorsActive(this.run.bossesDefeated, this.boss !== null)) {
+      this.nextMeteorAtMs = now + nextMeteorDelayMs(Math.random()); // the first one comes a while after it turns on
+      this.pendingMeteors.length = 0;
+      return;
     }
+    if (now >= this.nextMeteorAtMs) {
+      this.nextMeteorAtMs = now + nextMeteorDelayMs(Math.random());
+      this.warnMeteor(meteorX(Math.random(), GAME_WIDTH), now);
+    }
+    for (let i = this.pendingMeteors.length - 1; i >= 0; i -= 1) {
+      const m = this.pendingMeteors[i];
+      if (now < m.atMs) continue;
+      this.pendingMeteors.splice(i, 1);
+      this.fireEnemyBullet({ x: m.x, y: METEOR.startY, angleRad: Math.PI / 2, speed: METEOR.speed, size: 'meteor' });
+    }
+  }
+
+  private warnMeteor(x: number, now: number): void {
+    const atMs = now + METEOR.telegraphMs;
+    this.pendingMeteors.push({ x, atMs });
+    this.hazards.addTelegraph({ x1: x, y1: 0, x2: x, y2: GAME_HEIGHT }, atMs, undefined, METEOR.color);
   }
 
   private recycleOffscreen(group: Phaser.Physics.Arcade.Group): void {

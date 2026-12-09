@@ -40,7 +40,7 @@ const def = await t.page.evaluate(async () => {
 t.check('defender: 3 volleys on the shield (ring fades), then dies on the 1st body hit', def.afterSame === 2 && def.same.every((x) => x === false)
   && def.texes.join() === 'enemy-defender,enemy-defender-s1,enemy-defender-broken'
   && !def.broken.up && def.body1 === true, def);
-// pressure >= 4.0: the body takes 2 hits and the 5-way volley fires the moment the shield breaks
+// after the 2nd boss: shield blocks 6 volleys, slow 5-way volleys while shielded, dies when the shield breaks
 const tough = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
   s.enemies.getChildren().forEach((x) => x.active && x.disableBody(true, true));
@@ -55,24 +55,27 @@ const tough = await t.page.evaluate(async () => {
   s.run.bossesDefeated = def0;
   e.setVelocity(0, 0);
   const st = e.getData('state');
-  st.nextFireAtMs = s.run.elapsedMs + 60000; // not charging yet
-  const bodyHits = st.shield.bodyHitsLeft;
-  for (let v = 1; v <= 3; v++) mod.onEnemyBulletHit(s.world, e, 99, 1000 + v);
+  st.nextFireAtMs = s.run.elapsedMs; // fire now, still shielded
   window.__tough = e;
-  return { bodyHits, fireIn: Math.round(st.nextFireAtMs - s.run.elapsedMs) };
+  return { hits: st.shield.hitsLeft, tough: st.shield.tough };
 });
 await t.sleep(150);
-const toughShot = await t.game((s) => ({ big: s.enemyBullets.getChildren().filter((b) => b.active && b.texture.key === 'bullet-enemy-large').length, alive: window.__tough.active }));
+const toughShot = await t.game((s) => {
+  const big = s.enemyBullets.getChildren().filter((b) => b.active && b.texture.key === 'bullet-enemy-large');
+  return { big: big.length, maxSpeed: Math.max(...big.map((b) => Math.hypot(b.body.velocity.x, b.body.velocity.y))), bulletSpeed: s.diff.enemyBulletSpeed, up: window.__tough.getData('state').shield.up };
+});
 const toughHits = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
   const mod = await import('/src/entities/enemies.ts');
   const e = window.__tough;
-  const b1 = mod.onEnemyBulletHit(s.world, e, 1, 1004);
-  const b2 = mod.onEnemyBulletHit(s.world, e, 1, 1005);
+  const r = [];
+  for (let v = 1; v <= 6; v++) r.push(mod.onEnemyBulletHit(s.world, e, 99, 2000 + v));
   e.disableBody(true, true);
-  return { b1, b2 };
+  return r;
 });
-t.check('after the 2nd boss, defender: 5-way right when the shield breaks, body takes 2 hits', tough.bodyHits === 2 && tough.fireIn <= 0 && toughShot.big === 5 && toughShot.alive && toughHits.b1 === false && toughHits.b2 === true, { tough, toughShot, toughHits });
+t.check('after the 2nd boss, defender: slow 5-way while shielded, 6 blocks, dies when the shield breaks',
+  tough.tough && tough.hits === 6 && toughShot.big === 5 && toughShot.up && toughShot.maxSpeed < toughShot.bulletSpeed * 0.7
+  && toughHits.join() === 'false,false,false,false,false,true', { tough, toughShot, toughHits });
 // real weapon: Lv13 five piercing crescents per volley still need 3 + 1 volleys
 await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
@@ -183,6 +186,30 @@ const chHp = await t.page.evaluate(async () => {
   return hp;
 });
 t.check('charger HP capped at 2', chHp === 2, chHp);
+// after the 2nd boss: an orange warning line, then a slow fireball straight down that player shots pass through
+const met0 = await t.game((s) => {
+  s.enemies.getChildren().forEach((x) => x.active && x.disableBody(true, true));
+  s.enemyBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true));
+  s.hazards.telegraphs.length = 0;
+  s.run.spawnAccumulatorMs = -1e12; s.run.health.invincibleUntilMs = 1e12; s.run.nextFireAtMs = 1e12;
+  s.meteorOn = true; s.run.bossesDefeated = 2; s.nextMeteorAtMs = s.run.elapsedMs;
+  return 1;
+});
+await t.sleep(120);
+const met1 = await t.game((s) => {
+  const tel = s.hazards.telegraphs.filter((x) => x.color === 0xff9100);
+  return { tel: tel.length, vertical: tel.every((x) => x.seg.x1 === x.seg.x2 && x.seg.y1 === 0), x: tel[0]?.seg.x1, meteors: s.enemyBullets.getChildren().filter((b) => b.active && b.texture.key === 'bullet-meteor').length };
+});
+await t.sleep(1000);
+const met2 = await t.game((s) => {
+  const m = s.enemyBullets.getChildren().filter((b) => b.active && b.texture.key === 'bullet-meteor');
+  const r = m.map((b) => ({ x: Math.round(b.x), vx: Math.round(b.body.velocity.x), vy: Math.round(b.body.velocity.y) }));
+  s.meteorOn = false; s.run.bossesDefeated = 0;
+  m.forEach((b) => b.disableBody(true, true));
+  return r;
+});
+t.check('after the 2nd boss: warning line first, then a slow fireball straight down',
+  met0 === 1 && met1.tel === 1 && met1.vertical && met1.meteors === 0 && met2.length === 1 && Math.abs(met2[0].x - met1.x) <= 1 && met2[0].vx === 0 && met2[0].vy === 200, { met1, met2 });
 const fps = await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps));
 t.check('fps', fps >= 55, fps);
 await t.finish();
