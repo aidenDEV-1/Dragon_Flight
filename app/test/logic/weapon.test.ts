@@ -68,10 +68,10 @@ describe('getWeaponSpec', () => {
   it('puts green leaves around the center capsule at Lv4-8', () => {
     const leaves = (lv: number) => getWeaponSpec(lv).shots.filter((s) => s.look === 'leaf').map((s) => s.offsetX);
     expect(leaves(3)).toEqual([]);
-    expect(leaves(4)).toEqual([-11, 11]);
-    expect(leaves(5)).toEqual([-11, 11]);
-    expect(leaves(6)).toEqual([-11, 11, -25, 25]);
-    expect(leaves(8)).toEqual([-11, 11, -25, 25]);
+    expect(leaves(4)).toEqual([-7, 7]);
+    expect(leaves(5)).toEqual([-7, 7]);
+    expect(leaves(6)).toEqual([-7, 7, -19, 19]);
+    expect(leaves(8)).toEqual([-7, 7, -19, 19]);
     expect(leaves(9)).toEqual([]);
     expect(getWeaponSpec(6).shots[0]).toEqual({ offsetX: 0 }); // center capsule uses the spec look
   });

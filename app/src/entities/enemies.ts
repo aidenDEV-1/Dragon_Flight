@@ -81,8 +81,8 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     enemy.setVelocity(0, 0); // follows its fortress slot in updateDrone
   } else {
     enemy.setVelocity(0, d.enemySpeed * ENEMY_STATS.defender.speedMul);
-    state.shield = createDefenderShield(d.pressure); // spawn pressure >= 4.0: 2 body hits + instant 5-way on break
-    state.nextFireAtMs = now + DEFENDER.chargeMs;
+    state.shield = createDefenderShield(world.bossesDefeated()); // after the 2nd boss: 2 body hits + instant 5-way on break
+    // nextFireAtMs stays Infinity: no shots until the shield breaks (onEnemyBulletHit sets it)
   }
 
   enemy.setData('state', state);
@@ -113,18 +113,18 @@ export function updateEnemy(world: World, enemy: Sprite, dtMs: number): void {
       break;
     }
     case 'defender': {
-      const enraged = !!st.shield && !st.shield.up;
-      const chargeMs = enraged ? DEFENDER.rageChargeMs : DEFENDER.chargeMs;
+      // shielded: holds fire. Shield broken: enraged 5-way volleys
+      if (!st.shield || st.shield.up) break;
       if (enemy.y < 0) {
-        st.nextFireAtMs = now + chargeMs; // the charge only starts once it is on screen
+        st.nextFireAtMs = now + DEFENDER.rageChargeMs; // the charge only starts once it is on screen
         break;
       }
       if (now >= st.nextFireAtMs) {
         const aim = angleTo(enemy, world.player);
-        for (const a of fanAngles(enraged ? DEFENDER.rageShots : DEFENDER.shots, aim, DEFENDER.spreadDeg)) {
+        for (const a of fanAngles(DEFENDER.rageShots, aim, DEFENDER.spreadDeg)) {
           world.fireEnemyBullet({ x: enemy.x, y: enemy.y + 26, angleRad: a, speed: d.enemyBulletSpeed * DEFENDER.bulletSpeedMul, size: 'large' });
         }
-        st.nextFireAtMs = now + chargeMs;
+        st.nextFireAtMs = now + DEFENDER.rageChargeMs;
       }
       break;
     }

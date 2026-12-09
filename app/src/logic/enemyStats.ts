@@ -51,13 +51,11 @@ export function steerHeading(heading: number, target: number, maxTurn: number): 
 export const DEFENDER = {
   shieldHits: 3,
   bodyHits: 1,
-  /** from this spawn pressure on, the body takes 2 hits and fires 5 at once when the shield breaks */
-  toughPressure: 4.0,
+  /** spawned after this many boss kills (2nd boss down), the body takes 2 hits and fires 5 at once when the shield breaks */
+  toughAfterBosses: 2,
   toughBodyHits: 2,
-  /** attack (T02): charge time before each volley; shorter once the shield is gone */
-  chargeMs: 1800,
+  /** holds fire while shielded; once the shield breaks it charges rageChargeMs before each 5-way volley */
   rageChargeMs: 1100,
-  shots: 3,
   rageShots: 5,
   spreadDeg: 20,
   bulletSpeedMul: 1.1,
@@ -73,13 +71,13 @@ export interface DefenderShield {
   lastVolleyId: number | null;
 }
 
-/** pressure = difficulty at spawn: from DEFENDER.toughPressure on the body takes 2 hits. */
-export function createDefenderShield(pressure = 0): DefenderShield {
-  const bodyHits = pressure >= DEFENDER.toughPressure ? DEFENDER.toughBodyHits : DEFENDER.bodyHits;
+/** bossesDefeated at spawn: until the 2nd boss dies the body takes 1 hit, afterwards 2. */
+export function createDefenderShield(bossesDefeated = 0): DefenderShield {
+  const bodyHits = bossesDefeated >= DEFENDER.toughAfterBosses ? DEFENDER.toughBodyHits : DEFENDER.bodyHits;
   return { up: true, hitsLeft: DEFENDER.shieldHits, bodyHitsLeft: bodyHits, lastVolleyId: null };
 }
 
-/** Shield just broke: tough defenders (2 body hits left) fire their 5-way volley right away; others charge 1.1s as before. */
+/** Shield just broke: tough defenders (2 body hits left) fire their 5-way volley right away; others charge 1.1s first. */
 export function defenderFireAtOnBreak(nowMs: number, nextFireAtMs: number, bodyHitsLeft: number): number {
   return bodyHitsLeft >= DEFENDER.toughBodyHits ? nowMs : Math.min(nextFireAtMs, nowMs + DEFENDER.rageChargeMs);
 }

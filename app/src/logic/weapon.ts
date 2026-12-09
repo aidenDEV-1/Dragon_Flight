@@ -36,8 +36,12 @@ export const EVOLUTION_LEVEL = 22;
 export const BEAM_SPEED = 900; // px/s
 export const PLAYER_BULLET_SPEED = 600; // px/s
 export const LINE_SPACING_PX = 10;
-/** Lv4-8 leaf centers: inner pair, outer pair (px from the ship; the 16px leaves overlap a little, as in the design sheet) */
-export const LEAF_OFFSETS_PX = [11, 25] as const;
+/**
+ * Lv4-8 leaf centers: inner pair, outer pair (px from the ship, x PLAYER_ART_SCALE in the world). As in the odd-evolution
+ * sheet (leaf width w): the inner leaves sit ~0.5w out so they meet behind the capsule, the outer ones ~1.35w out so
+ * they overlap the inner ones a little. The capsule is drawn in front, then the inner leaves (GameScene depths).
+ */
+export const LEAF_OFFSETS_PX = [7, 19] as const;
 /** Lv9+ violet breath lines are spread wider than the capsules (5 lines: ±32px) */
 export const CRESCENT_SPACING_PX = 16;
 export const RAPID_FIRE_INTERVAL_FACTOR = 0.6;

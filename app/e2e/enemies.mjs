@@ -49,10 +49,10 @@ const tough = await t.page.evaluate(async () => {
   s.run.nextFireAtMs = 1e12; s.run.spawnAccumulatorMs = -1e12; // only the scripted hits below
   s.run.health.invincibleUntilMs = 1e12;
   const mod = await import('/src/entities/enemies.ts');
-  const orig = s.world.difficulty;
-  s.world.difficulty = () => ({ ...orig(), pressure: 4.2 });
+  const def0 = s.run.bossesDefeated;
+  s.run.bossesDefeated = 2; // spawned after the 2nd boss
   const e = mod.spawnShip(s.world, 'defender', { x: 240, y: 200 });
-  s.world.difficulty = orig;
+  s.run.bossesDefeated = def0;
   e.setVelocity(0, 0);
   const st = e.getData('state');
   st.nextFireAtMs = s.run.elapsedMs + 60000; // not charging yet
@@ -72,7 +72,7 @@ const toughHits = await t.page.evaluate(async () => {
   e.disableBody(true, true);
   return { b1, b2 };
 });
-t.check('pressure >= 4.0 defender: 5-way right when the shield breaks, body takes 2 hits', tough.bodyHits === 2 && tough.fireIn <= 0 && toughShot.big === 5 && toughShot.alive && toughHits.b1 === false && toughHits.b2 === true, { tough, toughShot, toughHits });
+t.check('after the 2nd boss, defender: 5-way right when the shield breaks, body takes 2 hits', tough.bodyHits === 2 && tough.fireIn <= 0 && toughShot.big === 5 && toughShot.alive && toughHits.b1 === false && toughHits.b2 === true, { tough, toughShot, toughHits });
 // real weapon: Lv13 five piercing crescents per volley still need 3 + 1 volleys
 await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
@@ -93,7 +93,7 @@ await t.sleep(1500);
 const endDef = await t.game(() => ({ alive: window.__def.active }));
 t.check('Lv13 needs several volleys (alive at 0.7s, dead by 2.2s)', midDef.alive && midDef.left > 0 && endDef.alive === false, { midDef, endDef });
 await t.game((s) => { s.run.nextFireAtMs = 1e12; s.run.spawnAccumulatorMs = 0; return 1; });
-// attack: 1.8s charge (orb grows) → three red 14px shots; enraged after the shield breaks → five shots
+// attack: silent while shielded; once the shield breaks → 1.1s charge (orb grows) → five red big shots
 const atk = async (breakShield) => {
   await t.page.evaluate(async (breakShield) => {
     const s = window.__SKY_GAME__.scene.getScene('Game');
@@ -114,10 +114,10 @@ const atk = async (breakShield) => {
   return { charging, n: shots.length, w: shots[0]?.w };
 };
 const calm = await atk(false);
-await t.page.screenshot({ path: `${OUT}/enemies-defender-shot.png` });
-t.check('defender charges 1.8s, then fires 3 red big shots (28px HD)', calm.charging.bullets === 0 && calm.charging.orb && calm.n === 3 && calm.w === 28, calm);
+t.check('shielded defender holds fire (no orb, no shots for 2.1s)', calm.charging.bullets === 0 && !calm.charging.orb && calm.n === 0, calm);
 const rage = await atk(true);
-t.check('enraged defender (no shield) fires 5 shots after 1.1s', rage.charging.bullets === 0 && rage.n === 5, rage);
+await t.page.screenshot({ path: `${OUT}/enemies-defender-shot.png` });
+t.check('enraged defender (shield broken) charges 1.1s, then fires 5 red big shots (28px HD)', rage.charging.bullets === 0 && rage.charging.orb && rage.n === 5 && rage.w === 28, rage);
 await t.game((s) => { s.enemies.getChildren().forEach((x) => x.active && x.disableBody(true, true)); s.enemyBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.spawnAccumulatorMs = 0; return 1; });
 // charger ram / shoot-down in isolation (no spawns, no stray bullets)
 await t.game((s) => { s.run.elapsedMs = 40000; return 1; });

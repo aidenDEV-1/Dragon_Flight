@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ENEMY_SPRITE_SCALE } from '../logic/artScale';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
-import { applyBossDamage, BOSS, BossDamageResult, BossHealth, BossKind, bossIntervalFactor, bossMaxHp } from '../logic/boss';
+import { applyBossDamage, BOSS, BossDamageResult, BossHealth, BossKind, bossIntervalFactor, bossMaxHp, eyeLaserBusy } from '../logic/boss';
 import { updateBossA } from './bossA';
 import { updateBossB } from './bossB';
 import type { Sprite, World } from './world';
@@ -25,6 +25,9 @@ export class Boss {
   patrolDir: 1 | -1 = 1;
   /** fortress drones: next spawn time (null until the first wave) */
   nextDroneAtMs: number | null = null;
+  /** fortress eye laser: start time of the current/last skill (null = never), and which edge it starts from */
+  eyeLaserAtMs: number | null = null;
+  eyeFromLeft = true;
   /** false after destroy(): pending telegraphs/beams check this */
   alive = true;
 
@@ -41,6 +44,11 @@ export class Boss {
     (this.sprite.body as Phaser.Physics.Arcade.Body).setImmovable(true);
     this.sprite.setBodySize(this.sprite.width * 0.8, this.sprite.height * 0.7, true);
     this.sprite.setVelocity(0, (BOSS.fightY - BOSS.startY) / (BOSS.enterMs / 1000));
+  }
+
+  /** fortress eye laser telegraphing or sweeping: no snipers or drones spawn meanwhile */
+  eyeLaserBusy(nowMs: number): boolean {
+    return this.alive && eyeLaserBusy(this.eyeLaserAtMs, nowMs);
   }
 
   isEntering(nowMs: number): boolean {

@@ -15,6 +15,9 @@ const BOSS_A = {
   ringMs: 2500,
   ringCount: 16,
   ringSpeedMul: 0.8,
+  /** FINAL (rage): the small ring plus a ring of big bullets, slower so the two rings separate */
+  bigRingCount: 8,
+  bigRingSpeedMul: 0.6,
   spiralMs: 120,
   spiralStepDeg: 17,
   spiralSpeedMul: 0.9,
@@ -36,8 +39,11 @@ export function updateBossA(world: World, boss: Boss, _dtMs: number): void {
   const phase = boss.health.phase;
   const spd = world.difficulty().enemyBulletSpeed;
   const muzzle = { x: s.x, y: s.y + BOSS_A.muzzleY };
-  const fire = (angleRad: number, speed: number) =>
-    world.fireEnemyBullet({ x: muzzle.x, y: muzzle.y, angleRad, speed, size: 'small' });
+  const fire = (angleRad: number, speed: number, size: 'small' | 'large' = 'small') =>
+    world.fireEnemyBullet({ x: muzzle.x, y: muzzle.y, angleRad, speed, size });
+  const ring = (count: number, speed: number, size: 'small' | 'large', offset = Math.random() * ((2 * Math.PI) / count)) => {
+    for (let i = 0; i < count; i += 1) fire(offset + i * ((2 * Math.PI) / count), speed, size);
+  };
 
   // patrol left/right
   const speed = phase === 'FINAL' ? BOSS_A.finalPatrolSpeed : BOSS_A.patrolSpeed;
@@ -54,10 +60,7 @@ export function updateBossA(world: World, boss: Boss, _dtMs: number): void {
   }
 
   if (phase === 'P2') {
-    if (boss.due('ring', BOSS_A.ringMs, now)) {
-      const offset = Math.random() * (360 / BOSS_A.ringCount) * DEG;
-      for (let i = 0; i < BOSS_A.ringCount; i += 1) fire(offset + i * ((2 * Math.PI) / BOSS_A.ringCount), spd * BOSS_A.ringSpeedMul);
-    }
+    if (boss.due('ring', BOSS_A.ringMs, now)) ring(BOSS_A.ringCount, spd * BOSS_A.ringSpeedMul, 'small');
     if (boss.due('summon', BOSS_A.summonMs.P2, now)) {
       spawnShip(world, 'normal', { x: s.x - BOSS_A.summonOffsetX, y: s.y + 39 });
       spawnShip(world, 'normal', { x: s.x + BOSS_A.summonOffsetX, y: s.y + 39 });
@@ -65,6 +68,10 @@ export function updateBossA(world: World, boss: Boss, _dtMs: number): void {
   }
 
   if (phase === 'FINAL') {
+    if (boss.due('ring', BOSS_A.ringMs, now)) {
+      ring(BOSS_A.ringCount, spd * BOSS_A.ringSpeedMul, 'small');
+      ring(BOSS_A.bigRingCount, spd * BOSS_A.bigRingSpeedMul, 'large');
+    }
     if (boss.due('spiral', BOSS_A.spiralMs, now)) {
       fire(boss.spiralAngle, spd * BOSS_A.spiralSpeedMul);
       fire(boss.spiralAngle + Math.PI, spd * BOSS_A.spiralSpeedMul);

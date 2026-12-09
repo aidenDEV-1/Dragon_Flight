@@ -42,22 +42,22 @@ def fit(im, w, h):
 def leaf_from_odd_sheet(sheet):
     """Green leaf (the 'ellipse' shot) from the odd-evolution sheet, whose panels have an opaque navy background.
 
-    The left leaf of panel 2 is cropped left of the capsule; its left half is mirrored so the capsule never shows.
-    Alpha comes from brightness: navy background -> 0, the pale leaf -> 255.
+    Panel 2's two leaves are the same shape 186px apart, each partly hidden behind the capsule: the left leaf gives
+    the part left of x=770, the right leaf the rest (including the curl at the bottom), so the whole asymmetric leaf
+    with its curl survives. Alpha comes from brightness with a soft ramp so the green glow stays: navy -> 0, leaf -> 255.
     """
-    c = sheet.convert('RGBA').crop((690, 170, 850, 530))
+    x0, x1, y0, y1, cut, dx = 690, 895, 165, 545, 770, 186
+    src = sheet.convert('RGBA')
+    c = Image.new('RGBA', (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    c.paste(src.crop((x0, y0, cut, y1)), (0, 0))
+    c.paste(src.crop((cut + dx, y0, x1 + dx, y1)), (cut - x0, 0))
     px = c.load()
     for y in range(c.height):
         for x in range(c.width):
             r, g, b, _ = px[x, y]
             m = (r + g + b) / 3
-            px[x, y] = (r, g, b, 0 if m < 110 else min(255, int((m - 110) * 255 / 70)))
-    c = trim(c)
-    half = c.crop((0, 0, c.width // 2 + c.width % 2, c.height))
-    leaf = Image.new('RGBA', (half.width * 2, c.height), (0, 0, 0, 0))
-    leaf.paste(half, (0, 0))
-    leaf.paste(half.transpose(Image.FLIP_LEFT_RIGHT), (half.width, 0))
-    return leaf
+            px[x, y] = (r, g, b, 0 if m < 95 else min(255, int((m - 95) * 255 / 80)))
+    return trim(c)
 
 
 def boost(im, brightness, contrast, saturation):

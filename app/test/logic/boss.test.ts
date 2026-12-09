@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toCycleTime } from '../../src/logic/difficulty';
-import { applyBossDamage, bossKillScore, bossKindForCycle, bossMaxHp, bossPhaseFor, shouldSpawnBoss } from '../../src/logic/boss';
+import { applyBossDamage, BOSS_B_EYE_LASER, eyeLaserBusy, eyeSweepX, bossKillScore, bossKindForCycle, bossMaxHp, bossPhaseFor, shouldSpawnBoss } from '../../src/logic/boss';
 
 describe('boss rotation and HP', () => {
   it('alternates A and B by cycle', () => {
@@ -88,5 +88,30 @@ describe('bossKillScore', () => {
     expect(bossKillScore(0)).toBe(0);
     expect(bossKillScore(1)).toBe(5000);
     expect(bossKillScore(3)).toBe(15000);
+  });
+});
+
+describe('fortress eye laser', () => {
+  it('sweeps 2/3 of the 720px field from the starting edge', () => {
+    expect(eyeSweepX(true, 0)).toBe(24);
+    expect(eyeSweepX(true, 1)).toBe(480);
+    expect(eyeSweepX(true, 0.5)).toBe(252);
+    expect(eyeSweepX(false, 0)).toBe(696);
+    expect(eyeSweepX(false, 1)).toBe(240);
+  });
+
+  it('clamps progress and treats NaN as the start', () => {
+    expect(eyeSweepX(true, -1)).toBe(24);
+    expect(eyeSweepX(true, 2)).toBe(480);
+    expect(eyeSweepX(false, Number.NaN)).toBe(696);
+  });
+
+  it('is busy through the telegraph and the sweep only', () => {
+    const total = BOSS_B_EYE_LASER.telegraphMs + BOSS_B_EYE_LASER.sweepMs;
+    expect(eyeLaserBusy(null, 5000)).toBe(false);
+    expect(eyeLaserBusy(1000, 999)).toBe(false);
+    expect(eyeLaserBusy(1000, 1000)).toBe(true);
+    expect(eyeLaserBusy(1000, 1000 + total - 1)).toBe(true);
+    expect(eyeLaserBusy(1000, 1000 + total)).toBe(false);
   });
 });

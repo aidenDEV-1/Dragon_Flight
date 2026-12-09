@@ -8,6 +8,8 @@ interface Telegraph {
   color: number;
   /** owner check: the line disappears as soon as its owner dies or its sprite is reused */
   alive?: () => boolean;
+  /** moving line (fortress eye laser): recomputed every frame */
+  follow?: (nowMs: number) => Segment;
 }
 
 interface Beam {
@@ -17,8 +19,10 @@ interface Beam {
   untilMs: number;
   color: number;
   hit: boolean;
-  /** cancels the beam if its owner dies before it fires */
+  /** cancels the beam if its owner dies before it fires (a moving beam stops even while firing) */
   alive?: () => boolean;
+  /** moving beam (fortress eye laser): recomputed every frame */
+  follow?: (nowMs: number) => Segment;
 }
 
 interface Mine {
@@ -52,12 +56,12 @@ export class HazardLayer {
     this.g = scene.add.graphics().setDepth(HAZARD_DEPTH);
   }
 
-  addTelegraph(seg: Segment, untilMs: number, alive?: () => boolean, color = 0xff1744): void {
-    this.telegraphs.push({ seg, untilMs, color, alive });
+  addTelegraph(seg: Segment, untilMs: number, alive?: () => boolean, color = 0xff1744, follow?: (nowMs: number) => Segment): void {
+    this.telegraphs.push({ seg, untilMs, color, alive, follow });
   }
 
-  addBeam(seg: Segment, halfWidth: number, fromMs: number, untilMs: number, color = 0xff5252, alive?: () => boolean): void {
-    this.beams.push({ seg, halfWidth, fromMs, untilMs, color, hit: false, alive });
+  addBeam(seg: Segment, halfWidth: number, fromMs: number, untilMs: number, color = 0xff5252, alive?: () => boolean, follow?: (nowMs: number) => Segment): void {
+    this.beams.push({ seg, halfWidth, fromMs, untilMs, color, hit: false, alive, follow });
   }
 
   addMine(x: number, y: number, radius: number, explodeAtMs: number): void {
@@ -67,7 +71,9 @@ export class HazardLayer {
   update(nowMs: number, player: { x: number; y: number }, beamHitsPlayer: (seg: Segment, halfWidth: number) => boolean, onPlayerHit: () => void): void {
     this.telegraphs = this.telegraphs.filter((t) => nowMs < t.untilMs && (t.alive?.() ?? true));
     // a scheduled beam whose owner died is cancelled; a beam already firing finishes
-    this.beams = this.beams.filter((b) => nowMs < b.untilMs && !(nowMs < b.fromMs && b.alive && !b.alive()));
+    this.beams = this.beams.filter((b) => nowMs < b.untilMs && !((nowMs < b.fromMs || b.follow) && b.alive && !b.alive()));
+    for (const t of this.telegraphs) if (t.follow) t.seg = t.follow(nowMs);
+    for (const b of this.beams) if (b.follow && nowMs >= b.fromMs) b.seg = b.follow(nowMs);
 
     for (const b of this.beams) {
       if (b.hit || nowMs < b.fromMs) continue;

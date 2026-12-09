@@ -31,7 +31,7 @@ import { SNIPER, sniperCapApplies } from '../logic/sniper';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup, shouldForceUltDrop } from '../logic/powerups';
-import { type BulletLook, CRESCENT_SPACING_PX, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL } from '../logic/weapon';
+import { type BulletLook, CRESCENT_SPACING_PX, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, LEAF_OFFSETS_PX, MAX_POWER_LEVEL } from '../logic/weapon';
 import { EVOLUTION_CARDS, evolutionBanner, isUltFinal, ULT_FINAL_BOSS_RATIO, ultChargeMultiplier, ultClearsBullets } from '../logic/evolution';
 import { loadInventory, takeItem } from '../logic/shop';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
@@ -596,6 +596,8 @@ export class GameScene extends Phaser.Scene {
       bullet.enableBody(true, this.player.x + shot.offsetX * PLAYER_ART_SCALE, this.player.y - 18 * PLAYER_ART_SCALE, true, true);
       // pooled: reset texture, body, rotation and per-shot data every time
       bullet.setTexture(shotTexture).setRotation(0).setScale(PLAYER_SPRITE_SCALE);
+      // overlap like the design sheet: outer leaves at the back, inner leaves over them, the capsule in front
+      bullet.setDepth(look !== 'leaf' ? 0.2 : Math.abs(shot.offsetX) > LEAF_OFFSETS_PX[0] ? 0 : 0.1);
       const body = bullet.body as Phaser.Physics.Arcade.Body;
       const hb = BULLET_BODIES[look];
       if (hb) {
@@ -614,7 +616,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Red orb under each on-screen defender, growing until it fires. */
+  /** Red orb under each on-screen defender whose shield broke, growing until it fires. */
   private drawDefenderCharges(): void {
     const g = this.defenderCharge.clear();
     const now = this.run.elapsedMs;
@@ -622,8 +624,8 @@ export class GameScene extends Phaser.Scene {
       if (!e.active || e.y < 0) continue;
       const st = getEnemyState(e);
       if (st.kind !== 'defender') continue;
-      const enraged = !!st.shield && !st.shield.up;
-      const p = defenderChargeProgress(now, st.nextFireAtMs, enraged ? DEFENDER.rageChargeMs : DEFENDER.chargeMs);
+      if (!st.shield || st.shield.up) continue; // shielded defenders do not shoot
+      const p = defenderChargeProgress(now, st.nextFireAtMs, DEFENDER.rageChargeMs);
       if (p <= 0) continue;
       g.fillStyle(COLORS.defenderCore, 0.5 + 0.5 * p);
       g.fillCircle(e.x, e.y + 26, (3 + 4 * p) * ENEMY_ART_SCALE);
@@ -693,7 +695,7 @@ export class GameScene extends Phaser.Scene {
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
       bullet.enableBody(true, pet.x + dx * PLAYER_ART_SCALE, pet.y - 6 * PLAYER_ART_SCALE, true, true);
-      bullet.setTexture(TextureKeys.PetShot).setRotation(0).setScale(PLAYER_SPRITE_SCALE);
+      bullet.setTexture(TextureKeys.PetShot).setRotation(0).setScale(PLAYER_SPRITE_SCALE).setDepth(0); // pooled: clear a leaf/capsule depth
       // round hitbox (fireWeapon's setSize clears isCircle on reuse)
       (bullet.body as Phaser.Physics.Arcade.Body).setCircle(6, 0, 8);
       const shot: ShotData = { damage: PET.shotDamage, pierce: false, hitIds: null, hitBoss: false, color: COLORS.pet, volleyId };
@@ -716,6 +718,8 @@ export class GameScene extends Phaser.Scene {
     if (sniperCapApplies(this.run.bossesDefeated, ctx.bossAlive) && this.countActiveKind('sniper') >= SNIPER.earlyMaxOnScreen) {
       available = available.filter((k) => k !== 'sniper');
     }
+    // no snipers while the fortress eye laser runs
+    if (this.boss?.eyeLaserBusy(this.run.elapsedMs)) available = available.filter((k) => k !== 'sniper');
     const kind: EnemyKind = available.length ? pickKind(kindWeights(this.diff.pressure, available), Math.random()) : 'normal';
     if (kind === 'mine') spawnMines(this.world);
     else spawnShip(this.world, kind);

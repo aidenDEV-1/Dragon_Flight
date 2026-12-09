@@ -32,6 +32,27 @@ export function bossIntervalFactor(cycle: number): number {
 
 export const BOSS_B_LASER = { telegraphMs: 700, beamMs: 400, halfWidth: 12, minColumnGap: 80, minX: 40, maxX: GAME_WIDTH - 40 } as const;
 
+/**
+ * Fortress eye laser: after a telegraph, a thick beam from the eye sweeps its bottom end across coverFrac of the
+ * field, starting at the edge on the player's side, so the far third stays safe. No snipers or drones appear meanwhile.
+ */
+export const BOSS_B_EYE_LASER = { firstDelayMs: 4000, everyMs: 11000, telegraphMs: 1000, sweepMs: 2400, halfWidth: 26, coverFrac: 2 / 3, edgePx: 24 } as const;
+
+/** Bottom-end x of the eye beam at sweep progress t (0..1, clamped; NaN → 0). */
+export function eyeSweepX(fromLeft: boolean, t: number): number {
+  const { coverFrac, edgePx } = BOSS_B_EYE_LASER;
+  const k = Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0;
+  const span = GAME_WIDTH * coverFrac - edgePx;
+  return fromLeft ? edgePx + k * span : GAME_WIDTH - edgePx - k * span;
+}
+
+/** True from the skill's start through its telegraph and sweep. */
+export function eyeLaserBusy(startedAtMs: number | null, nowMs: number): boolean {
+  if (startedAtMs === null) return false;
+  const { telegraphMs, sweepMs } = BOSS_B_EYE_LASER;
+  return nowMs >= startedAtMs && nowMs < startedAtMs + telegraphMs + sweepMs;
+}
+
 /** Second laser column at least minColumnGap away from firstX. `rand` is called up to 5 times. */
 export function pickSecondColumn(rand: () => number, firstX: number): number {
   const { minX, maxX, minColumnGap } = BOSS_B_LASER;

@@ -1,5 +1,5 @@
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
-import { BOSS_B_LASER, pickSecondColumn } from '../logic/boss';
+import { BOSS_B_EYE_LASER, BOSS_B_LASER, eyeSweepX, pickSecondColumn } from '../logic/boss';
 import type { Segment } from '../logic/geometry';
 import type { Boss } from './boss';
 import { spawnShip } from './enemies';
@@ -9,8 +9,9 @@ import { DRONE } from '../logic/drones';
 import { angleTo, World } from './world';
 
 const BOSS_B = {
-  driftMinX: 140,
-  driftMaxX: 340,
+  // ±100 around the center (was fixed to the old 480px field)
+  driftMinX: GAME_WIDTH / 2 - 100,
+  driftMaxX: GAME_WIDTH / 2 + 100,
   driftSpeed: 30,
   columnsMs: 3000,
   minesMs: 4000,
@@ -23,7 +24,7 @@ const BOSS_B = {
   missileTurnRadPerSec: 1.5,
 } as const;
 
-/** Fortress: telegraphed area attacks (lasers, mine volleys, cross sweeps, homing missiles). */
+/** Fortress: telegraphed area attacks (lasers, eye laser sweep, mine volleys, cross sweeps, homing missiles). */
 export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
   const now = world.now();
   const s = boss.sprite;
@@ -35,11 +36,14 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
   else if (s.x >= BOSS_B.driftMaxX) boss.patrolDir = -1;
   s.setVelocity(boss.patrolDir * BOSS_B.driftSpeed, 0);
 
-  // sniper drones: 2 at the start, then +1 every 8s while the fortress lives (max 6, exact 8s — not cycle-scaled)
+  const eyeBusy = boss.eyeLaserBusy(now);
+
+  // sniper drones: 2 at the start, then +1 every 8s while the fortress lives (max 6, exact 8s — not cycle-scaled);
+  // a wave due during the eye laser waits until it ends
   if (boss.nextDroneAtMs === null) {
     spawnDrones(world, boss, DRONE.initialCount);
     boss.nextDroneAtMs = now + DRONE.spawnIntervalMs;
-  } else if (now >= boss.nextDroneAtMs) {
+  } else if (now >= boss.nextDroneAtMs && !eyeBusy) {
     spawnDrones(world, boss, 1);
     boss.nextDroneAtMs = now + DRONE.spawnIntervalMs;
   }
@@ -51,6 +55,23 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
     world.hazards.addBeam(seg, BOSS_B_LASER.halfWidth, now + BOSS_B_LASER.telegraphMs, now + BOSS_B_LASER.telegraphMs + BOSS_B_LASER.beamMs, undefined, alive);
   };
   const column = (x: number) => laser({ x1: x, y1: 0, x2: x, y2: GAME_HEIGHT });
+
+  // eye laser (every phase): telegraph both ends of the sweep, then a thick beam from the eye sweeps across.
+  // The fortress's other attacks (columns, mines, summons, cross, missiles) wait while it runs.
+  const eye = BOSS_B_EYE_LASER;
+  if (boss.timers.eye === undefined) boss.timers.eye = now + eye.firstDelayMs; // also after each phase change
+  if (!eyeBusy && now >= boss.timers.eye) {
+    boss.timers.eye = now + eye.everyMs;
+    boss.eyeLaserAtMs = now;
+    const fromLeft = player.x < GAME_WIDTH / 2; // start on the player's side: run to the far third, or dash through
+    boss.eyeFromLeft = fromLeft;
+    const fireAt = now + eye.telegraphMs;
+    const beamTo = (t: number): Segment => ({ x1: s.x, y1: s.y, x2: eyeSweepX(fromLeft, t), y2: GAME_HEIGHT });
+    world.hazards.addTelegraph(beamTo(0), fireAt, alive, undefined, () => beamTo(0));
+    world.hazards.addTelegraph(beamTo(1), fireAt, alive, undefined, () => beamTo(1));
+    world.hazards.addBeam(beamTo(0), eye.halfWidth, fireAt, fireAt + eye.sweepMs, 0xff1744, alive, (t) => beamTo((t - fireAt) / eye.sweepMs));
+  }
+  if (boss.eyeLaserBusy(now)) return; // nothing else fires while the eye laser runs
 
   if (phase === 'P1' || phase === 'P2') {
     if (boss.due('columns', BOSS_B.columnsMs, now)) {

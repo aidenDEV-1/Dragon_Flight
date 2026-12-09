@@ -1,4 +1,4 @@
-// Fortress boss: column/cross lasers, mines, homing missiles, pending lasers cancelled on death, sniper drones.
+// Fortress boss: column/cross lasers, eye laser sweep, mines, homing missiles, pending lasers cancelled on death, sniper drones.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -10,6 +10,7 @@ t.check('cycle 2 boss is the fortress (525 HP)', b.kind === 'B' && b.max === 525
 await t.sleep(2800); // entering 2s + first shot delay
 const p1 = await t.game((s) => ({ tel: s.hazards.telegraphs.length, beams: s.hazards.beams.length }));
 t.check('P1: two column lasers telegraphed', p1.tel === 2 && p1.beams === 2, p1);
+await t.game((s) => { s.boss.timers.eye = 1e12; return 1; }); // eye laser off until its own check below
 // drones: two beside the fortress at the start, magenta straight shots without telegraphs
 const drones = () => t.game((s) => s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'drone').map((e) => ({ slot: e.getData('state').drone.slot, dx: Math.round(e.x - s.boss.sprite.x) })));
 const d0 = await drones();
@@ -32,6 +33,44 @@ t.check('drones cap at 6 and can be killed', d2.length === 6 && kill.k1 === kill
 await t.page.screenshot({ path: `${OUT}/boss-fortress-drones.png` });
 await t.sleep(800);
 await t.page.screenshot({ path: `${OUT}/boss-fortress-columns.png` });
+// eye laser: telegraph both sweep ends, then a thick beam sweeps from the player's side; no snipers / drones meanwhile
+await t.sleep(1200); // let pending column beams finish
+await t.game((s) => {
+  s.player.setPosition(200, 650); // left half → sweep starts at the left edge
+  s.enemies.getChildren().forEach((e) => e.active && e.getData('state').kind === 'sniper' && e.disableBody(true, true));
+  s.boss.timers.eye = s.run.elapsedMs;
+  return 1;
+});
+await t.sleep(100);
+const eyeTel = await t.game((s) => {
+  const busy = s.boss.eyeLaserBusy(s.run.elapsedMs);
+  const drones0 = s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'drone').length;
+  s.boss.nextDroneAtMs = s.run.elapsedMs; // due, but must wait
+  let snipers = 0;
+  for (let i = 0; i < 60; i++) {
+    const before = s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'sniper').length;
+    s.spawnByKind({ cycle: 1, inCycleMs: 100000 }, { bossAlive: true });
+    snipers += s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'sniper').length - before;
+  }
+  s.enemies.getChildren().forEach((e) => e.active && !['drone'].includes(e.getData('state').kind) && e.disableBody(true, true));
+  s.hazards.mines.length = 0;
+  return { busy, fromLeft: s.boss.eyeFromLeft, tel: s.hazards.telegraphs.length, drones0, snipers };
+});
+await t.sleep(100);
+const eyeDrones = await t.game((s) => s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'drone').length);
+await t.sleep(1300); // telegraph 1s → sweeping
+const sweep = async () => t.game((s) => { const b = s.hazards.beams.find((x) => x.halfWidth === 26 && s.run.elapsedMs >= x.fromMs); return b ? { x2: Math.round(b.seg.x2), y1: Math.round(b.seg.y1), bossY: Math.round(s.boss.sprite.y) } : null; });
+const sw1 = await sweep();
+await t.page.screenshot({ path: `${OUT}/boss-fortress-eye.png` });
+await t.sleep(800);
+const sw2 = await sweep();
+t.check('eye laser: telegraphs both ends, starts on the player side (left) and sweeps right from the eye',
+  eyeTel.busy && eyeTel.fromLeft && eyeTel.tel >= 2 && sw1 && sw2 && sw2.x2 > sw1.x2 + 80 && sw1.y1 === sw1.bossY, { eyeTel, sw1, sw2 });
+t.check('eye laser: no snipers or new drones while it runs', eyeTel.snipers === 0 && eyeDrones === eyeTel.drones0, { eyeTel, eyeDrones });
+await t.sleep(1600); // sweep over
+const eyeAfter = await t.game((s) => ({ busy: s.boss.eyeLaserBusy(s.run.elapsedMs), drones: s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'drone').length }));
+t.check('eye laser ends, then the waiting drone arrives', !eyeAfter.busy && eyeAfter.drones === Math.min(6, eyeTel.drones0 + 1), { eyeAfter, drones0: eyeTel.drones0 });
+await t.game((s) => { s.boss.timers.eye = 1e12; return 1; });
 // P2
 await t.game((s) => { s.onBossDamaged(s.boss.hit(s.boss.health.hp - s.boss.health.maxHp * 0.6 + 1, s.run.elapsedMs, true)); return 1; });
 await t.sleep(1000);

@@ -64,11 +64,12 @@ describe('defender shield', () => {
     expect(defenderVolleyHit(shield, 4).dead).toBe(true);
   });
 
-  it('tough defenders (pressure >= 4.0) take 2 body hits', () => {
-    expect(createDefenderShield(4.0).bodyHitsLeft).toBe(2);
-    expect(createDefenderShield(3.99).bodyHitsLeft).toBe(1);
-    expect(createDefenderShield().bodyHitsLeft).toBe(1);
-    let shield = createDefenderShield(4.7);
+  it('take 1 body hit until the 2nd boss dies, 2 afterwards', () => {
+    expect(createDefenderShield(0).bodyHitsLeft).toBe(1);
+    expect(createDefenderShield(1).bodyHitsLeft).toBe(1); // during the 2nd boss fight
+    expect(createDefenderShield(2).bodyHitsLeft).toBe(2);
+    expect(createDefenderShield(5).bodyHitsLeft).toBe(2);
+    let shield = createDefenderShield(2);
     for (let v = 1; v <= 3; v += 1) shield = defenderVolleyHit(shield, v).shield;
     const b1 = defenderVolleyHit(shield, 4);
     expect(b1.dead).toBe(false);
@@ -77,7 +78,7 @@ describe('defender shield', () => {
 
   it('fires at once on break only when tough', () => {
     expect(defenderFireAtOnBreak(1000, 5000, 2)).toBe(1000);
-    expect(defenderFireAtOnBreak(1000, 5000, 1)).toBe(2100);
+    expect(defenderFireAtOnBreak(1000, Infinity, 1)).toBe(2100); // shielded defenders never had a shot queued
     expect(defenderFireAtOnBreak(1000, 1500, 1)).toBe(1500);
   });
 

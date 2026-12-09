@@ -36,9 +36,11 @@ await t.game((s) => { s.run.nextFireAtMs = 1e12; s.boss.health = { ...s.boss.hea
 await t.sleep(400);
 await t.game((s) => { s.run.nextFireAtMs = 1e12; s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); return 1; }); // hold fire so the boss survives the observation
 await t.sleep(2600);
-const fin = await t.game((s) => ({ phase: s.boss.health.phase, bullets: s.enemyBullets.countActive(true), label: s.bossBar.label.text }));
+const fin = await t.game((s) => ({ phase: s.boss.health.phase, bullets: s.enemyBullets.countActive(true), label: s.bossBar.label.text,
+  big: s.enemyBullets.getChildren().filter((b) => b.active && b.texture.key === 'bullet-enemy-large').length }));
 await t.page.screenshot({ path: `${OUT}/boss-gunship-final.png` });
 t.check('FINAL spiral', fin.phase === 'FINAL' && fin.bullets > 20 && fin.label.endsWith('FINAL'), fin);
+t.check('FINAL ring adds a ring of big bullets (8; the upper ones have left the screen by now)', fin.big >= 3, fin);
 const fps = [];
 for (let i = 0; i < 8; i++) { await t.sleep(1000); fps.push(await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps))); }
 t.check('FINAL fps', Math.min(...fps) >= 55, fps.join(','));
