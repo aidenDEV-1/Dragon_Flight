@@ -1,12 +1,14 @@
 """Turn the design assets (design-assets/, not committed) into game sprites (app/public/assets/sprites/).
 
 Run from the repository root:  python3 -I app/scripts/prepare-sprites.py
-Needs Pillow. Outputs are committed so the game build never needs Python.
+Needs Pillow and numpy. Outputs are committed so the game build never needs Python.
 - near-transparent noise (alpha < 40) becomes fully transparent
 - frames / projectiles are trimmed and sized in 1x units, saved at DENSITY (2x) pixels
 - the dragon frames get a small brightness/contrast/saturation lift (DRAGON_BOOST) to read on the dark background
+- enemy UFOs are cut from design-assets/ufo-ref/ufo-reference*.png (navy background keyed out), each dome aligned to the game's face window
 """
 from pathlib import Path
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageStat
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -166,6 +168,50 @@ def save(name, im):
     print(f'{name:28s} {im.size}  alpha1-39={sum(hist[1:ALPHA_MIN])}')
 
 
+# enemy UFOs: cut from two illustrations. Each crop is the game's 100x100 design square (app/src/logic/ufoArt.ts):
+# the dome's inner glass (outer radius x UFO_GLASS) maps onto the kind's face window, so photos fit the dome later.
+UFO_SOURCES = {  # name: (file, background colour, first label row)
+    'A': (SRC / 'ufo-ref' / 'ufo-reference.png', (10, 16, 47), 615),
+    'B': (SRC / 'ufo-ref' / 'ufo-reference-2.png', (4, 10, 44), 605),
+}
+UFO_KEY = (14, 60)  # colour distance from the background: <= 14 transparent, >= 60 opaque, soft in between
+UFO_GLASS = 160 / 176  # inner glass radius / outer dome radius
+# sprite: (source, dome centre px, dome outer radius px, face window (cx, cy, r) in design units = ufoArt.ts UFO_FACE)
+UFO_SHIPS = {
+    'normal': ('A', (381, 290), 176, (50, 42, 26)),
+    'charger': ('A', (1086, 290), 176, (50, 42, 26)),
+    'sniper': ('A', (1787, 290), 176, (50, 42, 26)),
+    'drone': ('B', (395.5, 318), 114.5, (50, 44, 26)),
+    'defender': ('B', (1057.5, 270), 170.5, (51, 45, 24)),  # with the shield bubble
+    'defender-broken': ('B', (1736.5, 270), 173.5, (51, 45, 24)),  # same face window: no jump when the shield breaks
+}
+UFO_SIZE = {'normal': 36, 'charger': 36, 'sniper': 36, 'drone': 26, 'defender': 42, 'defender-broken': 42}  # 1x units (= UFO_SIZE)
+
+
+def ufo_keyed(path, bg, labels_y):
+    """Whole illustration as RGBA: background keyed out, edge colours un-mixed from it, labels removed."""
+    im = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
+    bg = np.array(bg, np.float32)
+    d = np.sqrt(((im - bg) ** 2).sum(-1))
+    lo, hi = UFO_KEY
+    alpha = np.clip((d - lo) / (hi - lo), 0, 1)
+    a3 = alpha[..., None]
+    rgb = np.clip(np.where(a3 > 0.01, (im - bg * (1 - a3)) / np.maximum(a3, 0.01), 0), 0, 255)
+    rgba = np.dstack([rgb, alpha * 255]).astype(np.uint8)
+    rgba[labels_y:] = 0
+    return Image.fromarray(rgba, 'RGBA')
+
+
+def ufo_sprites():
+    full = {name: ufo_keyed(*src) for name, src in UFO_SOURCES.items()}
+    for kind, (src, (cx, cy), r_out, (fx, fy, fr)) in UFO_SHIPS.items():
+        unit = r_out * UFO_GLASS / fr  # source px per design unit
+        x0, y0 = cx - fx * unit, cy - fy * unit
+        im = full[src].crop((round(x0), round(y0), round(x0 + 100 * unit), round(y0 + 100 * unit)))  # outside = transparent
+        px = UFO_SIZE[kind] * DENSITY
+        save(f'enemy-ufo-{kind}.png', finalize(im.resize((px, px), Image.LANCZOS)))
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
 
@@ -226,6 +272,8 @@ def main():
     flame = trim(clean(Image.open(SRC / 'dragon-breath-projectile.png')))
     fh = 320 * DENSITY
     save('ult-dragon-flame.png', flame.resize((round(flame.width * fh / flame.height), fh), Image.LANCZOS))
+
+    ufo_sprites()
 
 
 if __name__ == '__main__':

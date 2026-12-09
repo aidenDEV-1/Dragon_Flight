@@ -225,6 +225,25 @@ const ufo = await t.page.evaluate(async () => {
 t.check('non-boss enemies: UFO textures with circle bodies',
   ufo.normal.w === 72 && ufo.defender.w === 84 && Object.values(ufo).every((u) => u.circle)
   && Math.abs(ufo.normal.r - 28.8 * 0.65) < 0.2 && Math.abs(ufo.defender.r - 38.64 * 0.65) < 0.2, ufo);
+const art = await t.game((s) => {
+  const tm = s.textures;
+  const p = (key, x, y) => tm.getPixel(x, y, key) ?? { r: 0, g: 0, b: 0, a: 0 };
+  const pick = (c) => ({ r: c.r, g: c.g, b: c.b, a: c.alpha ?? c.a });
+  const names = ['normal', 'charger', 'sniper', 'drone', 'defender', 'defender-broken'];
+  return {
+    face: pick(p('enemy', 36, 32)),
+    bubble: pick(p('enemy-defender', 4, 42)),
+    bubbleS1: pick(p('enemy-defender-s1', 4, 42)),
+    broken: pick(p('enemy-defender-broken', 4, 42)),
+    alienShield: pick(p('enemy-defender', 43, 40)),
+    alienBroken: pick(p('enemy-defender-broken', 43, 40)),
+    srcLoaded: names.every((n) => tm.exists(`ufo-sprite-${n}`) && tm.get(`ufo-sprite-${n}`).getSourceImage().width > 0),
+  };
+});
+const green = (c) => c.g > c.r && c.g > c.b && c.a > 200;
+t.check('reference-art UFOs: alien in the window, defender bubble fades by stage and is gone when broken',
+  art.srcLoaded && green(art.face) && art.bubble.a > 200 && art.bubbleS1.a > 0 && art.bubbleS1.a < art.bubble.a
+  && art.broken.a === 0 && green(art.alienShield) && green(art.alienBroken), art);
 const fps = await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps));
 t.check('fps', fps >= 55, fps);
 await t.finish();

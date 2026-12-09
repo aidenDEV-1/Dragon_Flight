@@ -33,15 +33,23 @@ describe('ufoArt', () => {
   it('drone face window in texture px', () => {
     const f = ufoFaceCircle('drone', 2);
     expect(f.cx).toBeCloseTo(26);
-    expect(f.cy).toBeCloseTo(21.84);
+    expect(f.cy).toBeCloseTo(22.88);
     expect(f.r).toBeCloseTo(13.52);
+  });
+
+  it('defender face window is smaller (the bubble fits the square)', () => {
+    const f = ufoFaceCircle('defender', 2);
+    expect(f.cx).toBeCloseTo(42.84);
+    expect(f.cy).toBeCloseTo(37.8);
+    expect(f.r).toBeCloseTo(20.16);
   });
 
   it('the face window sits inside the hit circle', () => {
     for (const kind of KINDS) {
       const b = UFO_BODY[kind];
-      const d = Math.hypot(UFO_FACE.cx - b.cx, UFO_FACE.cy - b.cy);
-      expect(d + UFO_FACE.r).toBeLessThanOrEqual(b.r + 1e-9);
+      const f = UFO_FACE[kind];
+      const d = Math.hypot(f.cx - b.cx, f.cy - b.cy);
+      expect(d + f.r).toBeLessThanOrEqual(b.r + 1e-9);
     }
   });
 });
