@@ -14,6 +14,8 @@ export interface GameOverData {
   coins: number;
   /** boss damage × 10 + kill rewards */
   bossScore: number;
+  /** the final boss fell and the gold festival ended */
+  cleared?: boolean;
 }
 
 export class GameOverScene extends Phaser.Scene {
@@ -24,19 +26,19 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   init(data: GameOverData): void {
-    this.data_ = { kills: data.kills, survivalMs: data.survivalMs, coins: data.coins ?? 0, bossScore: data.bossScore ?? 0 };
+    this.data_ = { kills: data.kills, survivalMs: data.survivalMs, coins: data.coins ?? 0, bossScore: data.bossScore ?? 0, cleared: data.cleared === true };
   }
 
   create(): void {
     useHdCamera(this);
-    const { kills, survivalMs, coins, bossScore } = this.data_;
+    const { kills, survivalMs, coins, bossScore, cleared } = this.data_;
     const cx = GAME_WIDTH / 2;
     const text = (y: number, value: string, size: number, color: string, bold = false) =>
       this.add
         .text(cx, y, value, { fontFamily: FONT_FAMILY, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal' })
         .setOrigin(0.5);
 
-    text(80, 'GAME OVER', 44, COLORS.danger, true);
+    text(80, cleared ? 'CLEAR!' : 'GAME OVER', 44, cleared ? COLORS.accent : COLORS.danger, true);
     text(140, `처치 ${kills}   생존 ${formatClock(survivalMs, true)}   보스 ${bossScore}`, 20, COLORS.text);
     text(175, `점수 ${calculateScore(kills, survivalMs, bossScore)}`, 30, COLORS.text, true);
 

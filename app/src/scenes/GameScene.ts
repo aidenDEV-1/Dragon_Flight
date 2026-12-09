@@ -37,6 +37,7 @@ import { loadInventory, takeItem } from '../logic/shop';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, DASH_SPEED_X, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
+import { festivalCoinsDue, festivalOver, GOLD_FESTIVAL, isFinalBossKill } from '../logic/finale';
 import { PET, petFollow, petLineOffsets } from '../logic/pet';
 import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame, ULT_FLAME, ultFlameFrame } from '../logic/effects';
 import {
@@ -162,6 +163,11 @@ export class GameScene extends Phaser.Scene {
   private powerCapOn!: boolean;
   /** guaranteed ULT item before the 2nd boss (e2e turns it off for deterministic checks) */
   private ultGuaranteeOn!: boolean;
+  /** e2e switch: the final boss kill starts the festival and ends the run */
+  private finaleOn!: boolean;
+  /** game time the gold festival started (null = not running) */
+  private festivalStartMs!: number | null;
+  private festivalSpawned!: number;
   private volleyCounter!: number;
   /** defender charge orbs, redrawn each frame */
   private defenderCharge!: Phaser.GameObjects.Graphics;
@@ -297,6 +303,9 @@ export class GameScene extends Phaser.Scene {
     this.run.shopShield = loadInventory().shield;
     this.powerCapOn = true;
     this.ultGuaranteeOn = true;
+    this.finaleOn = true;
+    this.festivalStartMs = null;
+    this.festivalSpawned = 0;
     this.volleyCounter = 0;
     this.run.nextBonusAtMs = nextBonusDelayMs(Math.random(), false);
     this.boss = null;
@@ -312,7 +321,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies = this.physics.add.group({ defaultKey: TextureKeys.Enemy, maxSize: 60 });
     this.enemyBullets = this.physics.add.group({ defaultKey: TextureKeys.EnemyBullet, maxSize: ENEMY_BULLET_POOL });
     this.powerups = this.physics.add.group({ defaultKey: TextureKeys.Powerup, maxSize: 20 });
-    this.coins = this.physics.add.group({ defaultKey: TextureKeys.Coin, maxSize: 80 });
+    this.coins = this.physics.add.group({ defaultKey: TextureKeys.Coin, maxSize: 160 });
 
     this.player = this.physics.add.sprite(GAME_WIDTH / 2, PLAYER_START_Y, TextureKeys.Player);
     this.player.setCollideWorldBounds(true).setDepth(10).setScale(PLAYER_SPRITE_SCALE);
@@ -483,7 +492,7 @@ export class GameScene extends Phaser.Scene {
     const now = this.run.elapsedMs;
     this.cycleClock = advanceCycleClock(this.cycleClock, now, this.boss !== null);
     const ct = cycleTimeOf(this.cycleClock, now);
-    if (shouldSpawnBoss(this.prevCycleTime, ct, this.boss !== null)) this.spawnBoss(ct.cycle);
+    if (this.festivalStartMs === null && shouldSpawnBoss(this.prevCycleTime, ct, this.boss !== null)) this.spawnBoss(ct.cycle);
     this.prevCycleTime = ct;
     const ctx = { bossAlive: this.boss !== null, bossesDefeated: this.run.bossesDefeated, sinceBossKillMs: now - this.run.lastBossKillAtMs };
     this.diff = getDifficulty(ct, ctx);
@@ -503,17 +512,21 @@ export class GameScene extends Phaser.Scene {
     this.updateMuzzleFlash();
     this.drawUltWave();
 
-    this.run.spawnAccumulatorMs += dt;
-    if (this.run.spawnAccumulatorMs >= diff.spawnIntervalMs) {
-      this.run.spawnAccumulatorMs -= diff.spawnIntervalMs;
-      this.spawnByKind(ct, ctx);
-    }
-    if (now >= this.run.nextBonusAtMs) {
-      this.dropBonusPowerup();
-      this.run.nextBonusAtMs = now + nextBonusDelayMs(Math.random(), this.boss !== null, diff.pressure);
-    }
-    if (this.ultGuaranteeOn && shouldForceUltDrop(this.run.bossesDefeated, this.boss !== null, now - this.run.lastBossKillAtMs, this.run.ultDropped)) {
-      this.dropBonusPowerup('ult'); // one ULT item before the 2nd boss, guaranteed
+    if (this.festivalStartMs !== null) {
+      if (this.updateFestival(now)) return; // CLEAR: the run just ended
+    } else {
+      this.run.spawnAccumulatorMs += dt;
+      if (this.run.spawnAccumulatorMs >= diff.spawnIntervalMs) {
+        this.run.spawnAccumulatorMs -= diff.spawnIntervalMs;
+        this.spawnByKind(ct, ctx);
+      }
+      if (now >= this.run.nextBonusAtMs) {
+        this.dropBonusPowerup();
+        this.run.nextBonusAtMs = now + nextBonusDelayMs(Math.random(), this.boss !== null, diff.pressure);
+      }
+      if (this.ultGuaranteeOn && shouldForceUltDrop(this.run.bossesDefeated, this.boss !== null, now - this.run.lastBossKillAtMs, this.run.ultDropped)) {
+        this.dropBonusPowerup('ult'); // one ULT item before the 2nd boss, guaranteed
+      }
     }
 
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
@@ -833,12 +846,15 @@ export class GameScene extends Phaser.Scene {
     if (!this.boss) return;
     this.run.bossesDefeated += 1;
     this.run.lastBossKillAtMs = this.run.elapsedMs;
+    const finale = this.finaleOn && isFinalBossKill(this.run.bossesDefeated);
     const reward = bossKillScore(this.run.bossesDefeated);
     this.run.bossScore += reward;
     this.dropCoins(this.boss.sprite.x, this.boss.sprite.y, COIN.bossCount, true);
     // the next cycle starts at its 35s mark: its boss (75s) comes 40s after this kill
-    this.cycleClock = restartCycleAfterBoss(this.cycleClock, this.run.elapsedMs);
-    this.prevCycleTime = cycleTimeOf(this.cycleClock, this.run.elapsedMs);
+    if (!finale) {
+      this.cycleClock = restartCycleAfterBoss(this.cycleClock, this.run.elapsedMs);
+      this.prevCycleTime = cycleTimeOf(this.cycleClock, this.run.elapsedMs);
+    }
     this.cameras.main.flash(400, 255, 200, 120);
     this.cameras.main.shake(400, 0.01);
     this.bossColliders.forEach((c) => c.destroy());
@@ -852,6 +868,43 @@ export class GameScene extends Phaser.Scene {
     this.bossBar.hide();
     this.hud.setTopOffset(0);
     this.hud.flash(`BOSS DEFEATED +${reward}`);
+    if (finale) this.startFestival();
+  }
+
+  /** Final boss down: clear the field and start the gold festival (no spawns, no damage). */
+  private startFestival(): void {
+    this.festivalStartMs = this.run.elapsedMs;
+    this.festivalSpawned = 0;
+    // no kill credit, no coins
+    for (const e of this.enemies.getChildren() as Sprite[]) if (e.active) e.disableBody(true, true);
+    for (const b of this.enemyBullets.getChildren() as Sprite[]) if (b.active) b.disableBody(true, true);
+    this.hud.banner('GOLD FESTIVAL!', this.run.elapsedMs);
+  }
+
+  /** Fast coins from the top, no magnet; true once the festival is over and the run ended (CLEAR). */
+  private updateFestival(now: number): boolean {
+    const since = now - this.festivalStartMs!;
+    const due = festivalCoinsDue(since);
+    while (this.festivalSpawned < due) {
+      this.festivalSpawned += 1;
+      this.dropFestivalCoin();
+    }
+    if (!festivalOver(since)) return false;
+    this.endRun(true);
+    return true;
+  }
+
+  /** One festival coin at a random x above the screen (y=-20 is inside the recycle margin). */
+  private dropFestivalCoin(): Sprite | null {
+    const coin = this.coins.get() as Sprite | null;
+    if (!coin) return null;
+    const m = GOLD_FESTIVAL.edgeMarginPx;
+    coin.enableBody(true, Phaser.Math.Between(m, GAME_WIDTH - m), -20, true, true);
+    coin.setTexture(TextureKeys.Coin).setScale(ENEMY_SPRITE_SCALE).setData('value', 1);
+    (coin.body as Phaser.Physics.Arcade.Body).setGravityY(0);
+    coin.setAngularVelocity(0).setData('magnet', false).setData('noMagnet', true).setData('autoCollectAtMs', Infinity);
+    coin.setVelocity(0, GOLD_FESTIVAL.fallSpeed);
+    return coin;
   }
 
   private fireEnemyBullet(spec: EnemyBulletSpec): Sprite | null {
@@ -951,7 +1004,7 @@ export class GameScene extends Phaser.Scene {
       coin.setTexture(value > 1 ? TextureKeys.Diamond : TextureKeys.Coin).setScale(ENEMY_SPRITE_SCALE).setData('value', value);
       // pooled: reset gravity, spin and magnet state every time
       (coin.body as Phaser.Physics.Arcade.Body).setGravityY(scatter ? COIN.bossGravity : 0);
-      coin.setAngularVelocity(0).setData('magnet', false);
+      coin.setAngularVelocity(0).setData('magnet', false).setData('noMagnet', false);
       // pooled: always overwrite; Infinity = normal coin (60px magnet only)
       coin.setData('autoCollectAtMs', scatter ? this.run.elapsedMs + COIN.bossAutoCollectDelayMs : Infinity);
       if (scatter) {
@@ -968,7 +1021,7 @@ export class GameScene extends Phaser.Scene {
   /** Pickups (coins, powerups) within the magnet radius home in on the ship; once caught they keep following (e.g. after a dash). */
   private updateMagnet(group: Phaser.Physics.Arcade.Group): void {
     for (const item of group.getChildren() as Sprite[]) {
-      if (!item.active) continue;
+      if (!item.active || item.getData('noMagnet') === true) continue; // festival coins: touch only
       const autoAt = item.getData('autoCollectAtMs') as number | undefined;
       // powerups never set autoCollectAtMs (undefined → never auto)
       const caught = item.getData('magnet') === true || (autoAt !== undefined && this.run.elapsedMs >= autoAt);
@@ -1091,7 +1144,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private damagePlayer(): void {
-    if (this.run.isOver) return;
+    if (this.run.isOver || this.festivalStartMs !== null) return; // the festival is safe
     const result = applyHit(this.run.health, this.run.elapsedMs);
     this.run.health = result.state;
     if (result.damaged) this.cameras.main.shake(120, 0.008);
@@ -1102,7 +1155,7 @@ export class GameScene extends Phaser.Scene {
     if (result.dead) this.endRun();
   }
 
-  private endRun(): void {
+  private endRun(cleared = false): void {
     this.run.isOver = true;
     this.physics.pause();
     this.muzzleFlash.setVisible(false); // update() stops after game over: don't leave a frozen flash
@@ -1113,7 +1166,8 @@ export class GameScene extends Phaser.Scene {
     this.bossIntroLayer.setVisible(false);
     this.evolutionPicking = false;
     this.evoLayer.setVisible(false);
-    this.player.setTint(0xff0000).setAlpha(1);
+    if (!cleared) this.player.setTint(0xff0000);
+    this.player.setAlpha(1);
 
     const data: GameOverData = {
       kills: this.run.kills,
@@ -1121,6 +1175,7 @@ export class GameScene extends Phaser.Scene {
       survivalMs: Math.floor(this.run.elapsedMs),
       coins: this.run.coins,
       bossScore: this.run.bossScore,
+      cleared,
     };
     this.time.delayedCall(GAME_OVER_DELAY_MS, () => this.scene.start(SceneKeys.GameOver, data));
   }
