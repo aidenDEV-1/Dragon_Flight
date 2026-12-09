@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ENEMY_SPRITE_SCALE, RENDER_SCALE } from '../logic/artScale';
 import { ufoBodyCircle } from '../logic/ufoArt';
+import { FACE_COUNT_KEY, faceTextureKey, pickFaceIndex } from '../logic/faces';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
 import { CHARGER, createDefenderShield, defenderFireAtOnBreak, defenderRingLevel, type ShipKind, defenderVolleyHit, DEFENDER, enemyHp, ENEMY_STATS, fanAngles, normalEnemyHp, steerHeading } from '../logic/enemyStats';
@@ -48,7 +49,11 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
   // Pooled sprites keep the previous enemy's texture/rotation/tint/data: reset everything.
   const pos = at ?? defaultPosition(kind);
   enemy.enableBody(true, pos.x, pos.y, true, true);
-  enemy.setTexture(TEXTURES[kind]);
+  // registry is game-wide: BootScene stores how many photo faces it baked
+  // no photos: no random draw, so the spawn's random sequence is the same as before photos existed
+  const faceCount = (world.scene.registry.get(FACE_COUNT_KEY) as number | undefined) ?? 0;
+  const face = faceCount > 0 ? pickFaceIndex(Math.random(), faceCount) : 0;
+  enemy.setTexture(faceTextureKey(TEXTURES[kind], face));
   enemy.setScale(ENEMY_SPRITE_SCALE); // HD texture shown 1.3x; setCircle below is in texture px (x scale)
   const hb = ufoBodyCircle(kind, RENDER_SCALE); // UFO dome + disc
   enemy.setCircle(hb.radius, hb.offsetX, hb.offsetY);
@@ -67,6 +72,7 @@ export function spawnShip(world: World, kind: SpawnableShip, at?: { x: number; y
     shield: null,
     sniper: null,
     drone: null,
+    face,
   };
 
   if (kind === 'normal') {
@@ -168,7 +174,7 @@ export function onEnemyBulletHit(world: World, enemy: Sprite, baseDamage = 1, vo
     if (!r.counted) return false;
     st.shield = r.shield;
     if (r.dead) return true; // tough defenders die on the volley that breaks the shield
-    enemy.setTexture(DEFENDER_TEXTURES[defenderRingLevel(st.shield.hitsLeft, st.shield.maxHits)]); // ring fades; same size keeps the body
+    enemy.setTexture(faceTextureKey(DEFENDER_TEXTURES[defenderRingLevel(st.shield.hitsLeft, st.shield.maxHits)], st.face)); // ring fades; same size keeps the body
     if (r.shieldBroke) st.nextFireAtMs = defenderFireAtOnBreak(world.now(), st.nextFireAtMs);
     enemy.setTintFill(0xffffff);
     world.scene.time.delayedCall(50, () => {

@@ -69,6 +69,8 @@ export interface EnemyState {
   shield: DefenderShield | null;
   sniper: SniperState | null;
   drone: DroneState | null;
+  /** photo face index (0 = alien), picked at spawn */
+  face: number;
 }
 
 export function getEnemyState(enemy: Sprite): EnemyState {

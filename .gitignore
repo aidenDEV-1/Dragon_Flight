@@ -12,3 +12,7 @@ app/e2e/out/
 
 design-assets/
 dragon-preview.png
+
+# employee profile photos (Entra ID): never commit
+app/src/assets/faces/*
+!app/src/assets/faces/README.md

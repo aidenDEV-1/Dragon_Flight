@@ -244,6 +244,30 @@ const green = (c) => c.g > c.r && c.g > c.b && c.a > 200;
 t.check('reference-art UFOs: alien in the window, defender bubble fades by stage and is gone when broken',
   art.srcLoaded && green(art.face) && art.bubble.a > 200 && art.bubbleS1.a > 0 && art.bubbleS1.a < art.bubble.a
   && art.broken.a === 0 && green(art.alienShield) && green(art.alienBroken), art);
+// photo faces: bake a solid test "photo" into every UFO, spawned enemies pick it and defenders keep it
+const faces = await t.page.evaluate(async () => {
+  const s = window.__SKY_GAME__.scene.getScene('Game');
+  const boot = await import('/src/scenes/BootScene.ts');
+  const mod = await import('/src/entities/enemies.ts');
+  const cv = s.textures.createCanvas('face-test', 40, 60); // non-square: cover crop
+  cv.context.fillStyle = '#00ff00'; cv.context.fillRect(0, 0, 40, 60); cv.refresh();
+  const c0 = s.registry.get('faceCount');
+  boot.bakeFaces(s, ['face-test']);
+  const base = s.textures.get('enemy').getSourceImage();
+  const baked = s.textures.get('enemy@1').getSourceImage();
+  const mid = s.textures.getPixel(36, 30, 'enemy@1'); // face window center (50, 42) x 0.72
+  const corner = s.textures.getPixel(1, 1, 'enemy@1');
+  const e = mod.spawnShip(s.world, 'defender', { x: 300, y: 300 });
+  const k0 = e.texture.key;
+  mod.onEnemyBulletHit(s.world, e, 1, 9001);
+  const k1 = e.texture.key;
+  e.disableBody(true, true);
+  s.registry.set('faceCount', c0 ?? 0);
+  return { c0: c0 ?? 0, same: base.width === baked.width && base.height === baked.height, mid: mid && [mid.r, mid.g, mid.b], cornerA: corner ? corner.alpha : 0, k0, k1 };
+});
+t.check('photo faces are baked into the face window and kept by defenders',
+  faces.c0 === 0 && faces.same && faces.mid && faces.mid[1] > 200 && faces.mid[0] < 60 && faces.cornerA === 0
+  && faces.k0 === 'enemy-defender@1' && faces.k1 === 'enemy-defender-s2@1', faces);
 const fps = await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps));
 t.check('fps', fps >= 55, fps);
 await t.finish();

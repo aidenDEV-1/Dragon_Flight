@@ -5,6 +5,7 @@ import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
 import { defenderRingAlpha, type ShipKind } from '../logic/enemyStats';
 import { UFO_FACE, UFO_SIZE } from '../logic/ufoArt';
 import { composeUfo, type FaceDrawer } from '../art/ufoCanvas';
+import { coverCrop, FACE_COUNT_KEY, faceTextureKey } from '../logic/faces';
 
 type Draw = (g: Phaser.GameObjects.Graphics) => void;
 
@@ -18,6 +19,13 @@ interface TextureSpec {
 }
 
 const STAR_COUNT = 150; // ~same density on the 720px field
+
+/** Photos dropped into src/assets/faces (gitignored), collected at build time; sorted for a stable order. */
+const FACE_URLS: string[] = Object.entries(
+  import.meta.glob('../assets/faces/*.{png,jpg,jpeg,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
+)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([, url]) => url);
 
 /** UFO sprites cut from design-assets/ufo-ref by prepare-sprites.py (face window aligned to UFO_FACE[kind]) */
 const UFO_SPRITES = ['normal', 'charger', 'sniper', 'drone', 'defender', 'defender-broken'] as const;
@@ -53,6 +61,33 @@ export function createUfoTexture(
   const shield = defender ? img('defender') : undefined;
   composeUfo(tex.context, px, UFO_FACE[kind], base, shield, shieldOpacity, face);
   tex.refresh();
+}
+
+/**
+ * Composes the `kind` UFO again into `outKey` (UFO_TEXTURES key + `@n`) with `faceKey` (any loaded texture) in the
+ * face window instead of the alien: centered square crop covering the window square. createUfoTexture clips it to
+ * the window (UFO_FACE[kind]) and draws the glass on top; defender stages keep their shield layer under the face.
+ */
+export function bakeFaceTexture(
+  textures: Phaser.Textures.TextureManager,
+  kind: ShipKind,
+  shieldOpacity: number,
+  faceKey: string,
+  outKey: string,
+): void {
+  const photo = textures.get(faceKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  const c = coverCrop(photo.width, photo.height);
+  createUfoTexture(textures, outKey, kind, shieldOpacity, (ctx, win) => {
+    ctx.drawImage(photo, c.sx, c.sy, c.size, c.size, win.cx - win.r, win.cy - win.r, win.r * 2, win.r * 2);
+  });
+}
+
+/** Bakes every base texture for each face key (face i+1 = faceKeys[i]) and stores the count in the registry. */
+export function bakeFaces(scene: Phaser.Scene, faceKeys: string[]): void {
+  faceKeys.forEach((faceKey, i) => {
+    for (const [baseKey, kind, op] of UFO_TEXTURES) bakeFaceTexture(scene.textures, kind, op, faceKey, faceTextureKey(baseKey, i + 1));
+  });
+  scene.registry.set(FACE_COUNT_KEY, faceKeys.length);
 }
 
 const ITEM_SIZE = 28;
@@ -369,6 +404,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image(TextureKeys.WingL, `${base}breath-wing-l.png`);
     this.load.image(TextureKeys.WingR, `${base}breath-wing-r.png`);
     for (const name of UFO_SPRITES) this.load.image(spriteKey(name), `${base}enemy-ufo-${name}.png`);
+    FACE_URLS.forEach((url, i) => this.load.image(`face-photo-${i + 1}`, url));
   }
 
   create(): void {
@@ -382,6 +418,8 @@ export class BootScene extends Phaser.Scene {
       g.destroy();
     }
     for (const [key, kind, op] of UFO_TEXTURES) createUfoTexture(this.textures, key, kind, op);
+    // photos that failed to load are skipped (Phaser logs the load error)
+    bakeFaces(this, FACE_URLS.map((_, i) => `face-photo-${i + 1}`).filter((k) => this.textures.exists(k)));
     if (!this.anims.exists(AnimKeys.DragonFly)) {
       this.anims.create({
         key: AnimKeys.DragonFly,
