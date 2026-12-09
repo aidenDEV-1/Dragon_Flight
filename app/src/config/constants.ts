@@ -9,7 +9,6 @@ export const COLORS = {
   player: 0x4dd0e1,
   playerBullet: 0x80d8ff,
   pet: 0x80deea,
-  beam: 0x40c4ff,
   leaf: 0x86efac,
   coin: 0xffca28,
   enemy: 0xef5350,

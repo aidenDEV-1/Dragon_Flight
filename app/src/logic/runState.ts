@@ -2,7 +2,7 @@
 import { createDash, DashState } from './dash';
 import { createHealth, HealthState } from './playerHealth';
 import { BONUS_DROP } from './powerups';
-import { type Evolution, MIN_POWER_LEVEL } from './weapon';
+import { MIN_POWER_LEVEL } from './weapon';
 
 export interface RunState {
   /** accumulated game time; stops while the scene is paused */
@@ -30,8 +30,6 @@ export interface RunState {
   shopShield: number;
   /** a ULT item has dropped this run (the guarantee before the 2nd boss then stays off) */
   ultDropped: boolean;
-  /** Lv22-24 branch chosen this run (null until the picker) */
-  evolution: Evolution | null;
   dash: DashState;
   nextFireAtMs: number;
   spawnAccumulatorMs: number;
@@ -56,7 +54,6 @@ export function createRunState(): RunState {
     ultCharges: 0,
     shopShield: 0,
     ultDropped: false,
-    evolution: null,
     dash: createDash(),
     nextFireAtMs: 0,
     spawnAccumulatorMs: 0,

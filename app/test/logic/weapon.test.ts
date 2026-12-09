@@ -27,8 +27,7 @@ describe('getWeaponSpec', () => {
     expect(offsets(17)).toEqual([-37.5, -12.5, 12.5, 37.5]); // 4 lines as wide as Lv16's 5
     expect(offsets(18)).toEqual([-42, -21, 0, 21, 42]);
     expect(offsets(21)).toEqual([-44, -22, 0, 22, 44]);
-    expect(getWeaponSpec(22, 'pet').shots.map((s) => s.offsetX)).toEqual([-44, -22, 0, 22, 44]);
-    expect(getWeaponSpec(22, 'beam').shots.map((s) => s.offsetX)).toEqual([-8, 8]);
+    expect(getWeaponSpec(22).shots.map((s) => s.offsetX)).toEqual([-44, -22, 0, 22, 44]);
     for (let lv = 1; lv <= MAX_POWER_LEVEL; lv += 1) {
       expect(offsets(lv).reduce((a, b) => a + b, 0)).toBeCloseTo(0);
     }
@@ -101,14 +100,6 @@ describe('getWeaponSpec', () => {
     expect(getWeaponSpec(21).pierce).toBe(true);
   });
 
-  it('has no pet before the Lv22 pet evolution', () => {
-    for (let lv = 1; lv <= 21; lv += 1) expect(getWeaponSpec(lv).petShots).toBe(0);
-    expect(getWeaponSpec(22, 'pet').petShots).toBe(5);
-    expect(getWeaponSpec(24, 'pet').petShots).toBe(5);
-    expect(getWeaponSpec(22, 'beam').petShots).toBe(0);
-    expect(getWeaponSpec(24, 'ult').petShots).toBe(0);
-  });
-
   it('shortens the interval from 250ms to 119ms (x0.85 from Lv13)', () => {
     expect(getWeaponSpec(1).intervalMs).toBe(250);
     expect(getWeaponSpec(12).intervalMs).toBe(190);
@@ -127,20 +118,16 @@ describe('getWeaponSpec', () => {
     expect(getWeaponSpec(99)).toBe(getWeaponSpec(32));
   });
 
-  it('Lv25-32 keep the Lv24 weapon of each evolution with +4% damage per level (provisional)', () => {
+  it('Lv25-32 keep the Lv24 weapon with +4% damage per level (provisional)', () => {
     expect(MAX_POWER_LEVEL).toBe(32);
     expect(LATE_DAMAGE_STEP).toBe(0.04);
-    for (const evo of ['pet', 'beam', 'ult'] as const) {
-      const top = getWeaponSpec(24, evo);
-      for (let lv = 25; lv <= 32; lv += 1) {
-        const s = getWeaponSpec(lv, evo);
-        expect(s.shots).toEqual(top.shots);
-        expect(s.look).toBe(top.look);
-        expect(s.petShots).toBe(top.petShots);
-        expect(s.pet2Shots).toBe(top.pet2Shots);
-        expect(s.speed).toBe(top.speed);
-        expect(s.damage).toBeCloseTo(top.damage * (1 + 0.04 * (lv - 24)), 2);
-      }
+    const top = getWeaponSpec(24);
+    for (let lv = 25; lv <= 32; lv += 1) {
+      const s = getWeaponSpec(lv);
+      expect(s.shots).toEqual(top.shots);
+      expect(s.look).toBe(top.look);
+      expect(s.speed).toBe(top.speed);
+      expect(s.damage).toBeCloseTo(top.damage * (1 + 0.04 * (lv - 24)), 2);
     }
   });
 
@@ -163,39 +150,11 @@ describe('nextPowerLevel / fireIntervalMs', () => {
   });
 });
 
-describe('Lv22-24 evolutions', () => {
-  it('beam: two fast piercing beams that thicken', () => {
-    const s = getWeaponSpec(23, 'beam');
-    expect(s.look).toBe('beam11');
-    expect(s.shots.map((x) => x.offsetX)).toEqual([-8, 8]);
-    expect(s.damage).toBe(19.25);
-    expect(s.pierce).toBe(true);
-    expect(s.speed).toBe(900);
+describe('Lv22-24 (ult evolution)', () => {
+  it('keep the Lv21 weapon: the ult evolution grows instead', () => {
+    for (const lv of [22, 23, 24]) expect(getWeaponSpec(lv)).toEqual(getWeaponSpec(21));
   });
-
-  it('pet: second pet shots 3/4/5, none for other branches', () => {
-    expect(getWeaponSpec(22, 'pet').pet2Shots).toBe(3);
-    expect(getWeaponSpec(24, 'pet').pet2Shots).toBe(5);
-    expect(getWeaponSpec(24, 'beam').pet2Shots).toBe(0);
-  });
-
-  it('ult keeps the Lv21 weapon', () => {
-    const a = getWeaponSpec(24, 'ult');
-    const b = getWeaponSpec(21);
-    expect(a.look).toBe(b.look);
-    expect(a.damage).toBe(b.damage);
-    expect(a.intervalMs).toBe(119);
-  });
-
-  it('caches each evolution separately', () => {
-    expect(getWeaponSpec(22, 'beam')).not.toBe(getWeaponSpec(22, 'pet'));
-  });
-
-  it('beam firepower is 1.2x / 1.4x / 1.6x of Lv21', () => {
-    const base = getWeaponSpec(21).shots.length * getWeaponSpec(21).damage;
-    [22, 23, 24].forEach((lv, i) => {
-      const s = getWeaponSpec(lv, 'beam');
-      expect((s.shots.length * s.damage) / base).toBeCloseTo(1.2 + 0.2 * i, 6);
-    });
+  it('caches one spec per level', () => {
+    expect(getWeaponSpec(23)).toBe(getWeaponSpec(23));
   });
 });

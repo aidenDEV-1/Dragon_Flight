@@ -17,26 +17,6 @@ interface TextureSpec {
 
 const STAR_COUNT = 150; // ~same density on the 720px field
 
-/** Rectangular light beam (beam evolution): soft outer glow, bright inner band, white core. */
-function beamTexture(key: string, w: number): TextureSpec {
-  const h = 40;
-  const band = Math.max(2, Math.round(w / 2));
-  return {
-    key,
-    width: w,
-    height: h,
-    density: RENDER_SCALE,
-    draw: (g) => {
-      g.fillStyle(COLORS.beam, 0.35);
-      g.fillRect(0, 0, w, h);
-      g.fillStyle(0x80d8ff, 1);
-      g.fillRect((w - band) / 2, 0, band, h);
-      g.fillStyle(0xffffff, 1);
-      g.fillRect(w / 2 - 1, 0, 2, h);
-    },
-  };
-}
-
 /** Defender: steel body with a red core; the grey shield ring fades as blocks are used (ringAlpha 0 = broken). */
 function defenderTexture(key: string, ringAlpha: number): TextureSpec {
   return {
@@ -192,21 +172,6 @@ const TEXTURES: TextureSpec[] = [
       g.fillRect(3, 0, 4, 5);
     },
   },
-  beamTexture(TextureKeys.Beam8, 8),
-  beamTexture(TextureKeys.Beam11, 11),
-  beamTexture(TextureKeys.Beam14, 14),
-  {
-    key: TextureKeys.Pet,
-    density: RENDER_SCALE,
-    width: 14,
-    height: 14,
-    draw: (g) => {
-      g.fillStyle(COLORS.pet);
-      g.fillCircle(7, 7, 7);
-      g.fillStyle(0xffffff);
-      g.fillCircle(7, 5, 2);
-    },
-  },
   {
     key: TextureKeys.Coin,
     density: RENDER_SCALE,
@@ -241,19 +206,6 @@ const TEXTURES: TextureSpec[] = [
       g.lineStyle(1, 0x01579b, 1); g.strokePoints([TL, TR, R, B, L], true, true); // outline
       g.lineStyle(0.6, 0xffffff, 0.7); g.lineBetween(L.x, L.y, R.x, R.y); // girdle
       g.fillStyle(0xffffff, 1); g.fillPoints(burstPoints(6.5, 4, 2.4, 0.6, 4), true); // sparkle
-    },
-  },
-  {
-    // pet shot: slim cyan bolt pointing up; rotate by (angle + π/2)
-    key: TextureKeys.PetShot,
-    density: RENDER_SCALE,
-    width: 6,
-    height: 14,
-    draw: (g) => {
-      g.fillStyle(COLORS.pet, 1);
-      g.fillRect(1, 0, 4, 14);
-      g.fillStyle(0xffffff, 0.9);
-      g.fillRect(2.5, 1, 1, 12);
     },
   },
   {

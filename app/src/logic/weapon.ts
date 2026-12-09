@@ -1,10 +1,7 @@
 // Pure rules: must not import phaser.
 
 /** Visual id of a player bullet; GameScene maps it to a texture key. */
-export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'leaf' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'dragon17' | 'dragon18' | 'dragon19' | 'dragon20' | 'dragon21' | 'beam8' | 'beam11' | 'beam14';
-
-/** Lv22+ branch, chosen once per run when the weapon first reaches EVOLUTION_LEVEL. */
-export type Evolution = 'pet' | 'beam' | 'ult';
+export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'leaf' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'dragon17' | 'dragon18' | 'dragon19' | 'dragon20' | 'dragon21';
 
 /** All shots fly straight up; offsetX is relative to the player's x. */
 export interface ShotSpec {
@@ -22,24 +19,20 @@ export interface WeaponSpec {
   damage: number;
   /** crescent bullets pass through enemies, hitting each target once */
   pierce: boolean;
-  /** left pet's shots per volley (pet evolution only; 0 otherwise) */
-  petShots: number;
-  /** bullet speed px/s (PLAYER_BULLET_SPEED unless the beam evolution) */
+  /** bullet speed px/s */
   speed: number;
-  /** second pet's shots per volley (pet evolution only, 0 otherwise) */
-  pet2Shots: number;
 }
 
 export const MIN_POWER_LEVEL = 1;
 export const MAX_POWER_LEVEL = 32;
 /**
- * Lv25-32 (provisional until the Lv22-32 direction is decided): the chosen evolution's Lv24 weapon,
+ * Lv25-32 (provisional until the Lv22-32 direction is decided): the Lv24 weapon,
  * damage +4% per level (Lv32 = x1.32).
  */
 export const LATE_BASE_LEVEL = 24;
 export const LATE_DAMAGE_STEP = 0.04;
+/** Lv22: the ult evolution starts (ult boost + move speed, app/src/logic/evolution.ts); Lv22-24 keep the Lv21 weapon */
 export const EVOLUTION_LEVEL = 22;
-export const BEAM_SPEED = 900; // px/s
 export const PLAYER_BULLET_SPEED = 600; // px/s
 export const LINE_SPACING_PX = 10;
 /**
@@ -51,8 +44,6 @@ export const LEAF_OFFSETS_PX = [7, 19] as const;
 /** Lv9+ violet breath lines: line spacing = breath width (20), so the lines touch like the design sheet (5 lines: ±40px) */
 export const CRESCENT_SPACING_PX = 20;
 export const RAPID_FIRE_INTERVAL_FACTOR = 0.6;
-/** pet evolution (Lv22-24): the left pet fires this many per volley, the right pet 3/4/5 (pet2Shots) */
-export const PET_EVOLUTION_LEFT_SHOTS = 5;
 /** from the 5-line piercing breath (Lv13) on, shots come faster */
 export const FAST_FIRE_LEVEL = 13;
 export const FAST_FIRE_INTERVAL_FACTOR = 0.85;
@@ -112,7 +103,7 @@ const DRAGON_BREATH: Record<number, { look: BulletLook; lines: number; spacing: 
 function buildSpec(lv: number): WeaponSpec {
   const factor = lv >= FAST_FIRE_LEVEL ? FAST_FIRE_INTERVAL_FACTOR : 1;
   const intervalMs = Math.round((250 - ((lv - 1) * 110) / 20) * factor);
-  const base = { intervalMs, petShots: 0, speed: PLAYER_BULLET_SPEED, pet2Shots: 0 };
+  const base = { intervalMs, speed: PLAYER_BULLET_SPEED };
   if (lv <= 3) return { ...base, shots: lines(lv), look: 'bolt4', damage: 1, pierce: false };
   if (lv <= 8) {
     const e = LEAF_STAGE[lv];
@@ -130,42 +121,26 @@ function buildSpec(lv: number): WeaponSpec {
     look: d.look,
     damage: d.damage,
     pierce: true,
-    petShots: 0, // no pet before the Lv22 pet evolution
     speed: PLAYER_BULLET_SPEED,
-    pet2Shots: 0,
   };
 }
 
-const BEAMS: Record<number, { look: BulletLook; damage: number }> = {
-  22: { look: 'beam8', damage: 16.5 },
-  23: { look: 'beam11', damage: 19.25 },
-  24: { look: 'beam14', damage: 22 },
-};
-
-/** Lv22-24: Lv21 weapon, modified by the chosen evolution (null is treated like 'ult': plain Lv21 weapon). */
-function buildEvolvedSpec(lv: number, evolution: Evolution | null): WeaponSpec {
-  if (lv > LATE_BASE_LEVEL) {
-    const top = buildEvolvedSpec(LATE_BASE_LEVEL, evolution);
-    return { ...top, damage: Math.round(top.damage * (1 + LATE_DAMAGE_STEP * (lv - LATE_BASE_LEVEL)) * 100) / 100 };
-  }
+/** Lv22-24 keep the Lv21 weapon (the ult evolution grows instead); Lv25-32 provisional: damage +4% per level over Lv24. */
+function buildLateSpec(lv: number): WeaponSpec {
   const base = buildSpec(21);
-  if (evolution === 'pet') return { ...base, petShots: PET_EVOLUTION_LEFT_SHOTS, pet2Shots: lv - 19 }; // left 5, right 3/4/5
-  if (evolution === 'beam') {
-    return { ...base, shots: [{ offsetX: -8 }, { offsetX: 8 }], ...BEAMS[lv], pierce: true, speed: BEAM_SPEED };
-  }
-  return base;
+  if (lv <= LATE_BASE_LEVEL) return base;
+  return { ...base, damage: Math.round(base.damage * (1 + LATE_DAMAGE_STEP * (lv - LATE_BASE_LEVEL)) * 100) / 100 };
 }
 
-const cache = new Map<string, WeaponSpec>();
+const cache = new Map<number, WeaponSpec>();
 
-/** Memoized per level (and evolution above Lv21) so firing does not allocate. */
-export function getWeaponSpec(level: number, evolution: Evolution | null = null): WeaponSpec {
+/** Memoized per level so firing does not allocate. */
+export function getWeaponSpec(level: number): WeaponSpec {
   const lv = clampLevel(level);
-  const key = lv <= 21 ? String(lv) : `${lv}:${evolution ?? 'none'}`;
-  let spec = cache.get(key);
+  let spec = cache.get(lv);
   if (!spec) {
-    spec = lv <= 21 ? buildSpec(lv) : buildEvolvedSpec(lv, evolution);
-    cache.set(key, spec);
+    spec = lv <= 21 ? buildSpec(lv) : buildLateSpec(lv);
+    cache.set(lv, spec);
   }
   return spec;
 }

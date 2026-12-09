@@ -17,7 +17,7 @@ for (const [lv, key, tw, th, hbw] of [[9, 'bullet-crescent', 40, 88, 32], [10, '
   await fireAt(lv);
   await t.sleep(40);
   const st = await t.game((s) => {
-    const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('pet'));
+    const b = s.playerBullets.getChildren().find((x) => x.active);
     return { key: b.texture.key, w: b.width, h: b.height, bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y };
   });
   t.check(`Lv${lv} breath texture + ${(hbw * 0.7).toFixed(1)}x16.8 hitbox`, st.key === key && st.w === tw && st.h === th && Math.abs(st.bw - hbw * 0.7) < 0.01 && Math.abs(st.bh - 16.8) < 0.01 && st.ox === (tw - hbw) / 2 && st.oy === 4, st);
@@ -26,7 +26,7 @@ for (const [lv, key, tw, th, hbw] of [[9, 'bullet-crescent', 40, 88, 32], [10, '
 // a bolt fired after a crescent must not keep the crescent's offset (pooled sprite)
 await fireAt(5);
 await t.sleep(40);
-const bolt = await t.game((s) => { const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('pet')); return { bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y }; });
+const bolt = await t.game((s) => { const b = s.playerBullets.getChildren().find((x) => x.active); return { bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y }; });
 t.check('bolt hitbox reset after crescents', Math.abs(bolt.bw - 5.6) < 0.01 && Math.abs(bolt.bh - 19.6) < 0.01 && bolt.ox === 4 && bolt.oy === 4, bolt);
 // muzzle flash: none for bolts, Lv9 one-line width, Lv13 five-line width, fades within 75ms
 const flashAfterFire = async (lv) => {

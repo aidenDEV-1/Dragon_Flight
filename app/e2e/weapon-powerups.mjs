@@ -7,7 +7,7 @@ for (const lv of [1, 4, 6, 9, 14, 17, 21]) {
   await t.game((s, lv) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return 1; }, lv);
   await t.sleep(60);
   const st = await t.game((s) => {
-    const bs = s.playerBullets.getChildren().filter((b) => b.active && !b.getData('pet'));
+    const bs = s.playerBullets.getChildren().filter((b) => b.active);
     return { n: bs.length, straight: bs.every((b) => b.body.velocity.x === 0), keys: [...new Set(bs.map((b) => b.texture.key))], leaves: bs.filter((b) => b.texture.key === 'bullet-leaf').length, spread: bs.length ? Math.round(Math.max(...bs.map((b) => b.x)) - Math.min(...bs.map((b) => b.x))) : 0 };
   });
   const expected = { 1: 1, 4: 3, 6: 5, 9: 3, 14: 5, 17: 4, 21: 5 }[lv];
@@ -20,33 +20,19 @@ for (const lv of [1, 4, 6, 9, 14, 17, 21]) {
   await t.sleep(250);
   await t.page.screenshot({ path: `${OUT}/weapon-powerups-lv${lv}.png` });
 }
-await t.game((s) => { s.run.powerLevel = 21; return 1; });
-// no pet before the pet evolution (the Lv17-21 pet was removed)
-await t.sleep(1200);
-const noPet = await t.game((s) => ({ pet: s.pet.visible, shots: s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).length }));
-t.check('no pet at Lv21 (pets come only with the Lv22 pet evolution)', !noPet.pet && noPet.shots === 0, noPet);
-await t.game((s) => { s.run.powerLevel = 24; return 1; }); // pet evolution (lib.mjs): left pet 5 shots
-// pets ignore enemies: one enemy on the far left → pet shots still fly straight up
-await t.page.evaluate(async () => {
-  const s = window.__SKY_GAME__.scene.getScene('Game');
-  s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
-  s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true));
-  s.run.spawnAccumulatorMs = -1e12;
-  const mod = await import('/src/entities/enemies.ts');
-  const e = mod.spawnShip(s.world, 'defender', { x: 40, y: 300 });
-  e.setVelocity(0, 0);
-  s.nextPetVolleyAtMs = 0;
-  return 1;
-});
-await t.sleep(150);
-const petV = await t.game((s) => s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).map((b) => ({ vx: Math.round(b.body.velocity.x), vy: Math.round(b.body.velocity.y) })));
-t.check('pet shots fly straight up even with an enemy to the side', petV.length >= 5 && petV.every((v) => v.vx === 0 && v.vy === -600), petV);
-// pet evolution: a second pet on the right with 3 shots at Lv22
-await t.game((s) => { s.run.evolution = 'pet'; s.run.powerLevel = 22; return 1; });
-await t.sleep(1200);
-const pet2 = await t.game((s) => ({ visible: s.pet2.visible, dx: Math.round(s.pet2.x - s.player.x) }));
-await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet2.png` });
-t.check('pet evolution adds a second pet on the right', pet2.visible && Math.abs(pet2.dx - 34) < 8, pet2);
+// Lv22+: move speed x1.2 (horizontal 450 -> 540), kept after
+const speedAt = async (lv) => {
+  await t.game((s, lv) => { s.run.powerLevel = lv; s.player.setPosition(200, 650); return 1; }, lv);
+  await t.page.keyboard.down('ArrowRight');
+  await t.sleep(120);
+  const vx = await t.game((s) => Math.round(s.player.body.velocity.x));
+  await t.page.keyboard.up('ArrowRight');
+  return vx;
+};
+const v21 = await speedAt(21);
+const v22 = await speedAt(22);
+const v32 = await speedAt(32);
+t.check('move speed x1.2 from Lv22 and kept (450 -> 540)', v21 === 450 && v22 === 540 && v32 === 540, { v21, v22, v32 });
 await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); s.run.powerLevel = 31; s.run.spawnAccumulatorMs = 0; return 1; }); // one below max: P icons and normal weights (the diamond check sets Lv32)
 // item icons: 28px boxes for every kind, upright (no spin)
 const icons = await t.game((s) => {
@@ -141,41 +127,18 @@ const capped = await t.game((s) => {
   return r;
 });
 t.check('P level cap: second P before boss 1 becomes a coin', !capped.boss && capped.power === 1 && capped.coins === 1 && capped.after === 2, capped);
-// evolution picker: Lv21 + P opens three cards; clicking the middle one (beam) applies Lv22 and resumes
+// Lv21 + P: straight to Lv22 with the ult evolution (no cards): +1 stored ult, '궁극기 증강!' popup, game keeps running
 await t.game((s) => {
   s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
-  s.run.evolution = null; s.run.powerLevel = 21; s.player.setPosition(240, 700);
+  s.run.powerLevel = 21; s.run.ultCharges = 0; s.player.setPosition(240, 700);
   const orig = Math.random; Math.random = () => 0.1; s.dropPowerup(240, 670); Math.random = orig;
   return 1;
 });
 await t.sleep(400);
-const pick0 = await t.game((s) => ({ picking: s.evolutionPicking, shown: s.evoLayer.visible, lv: s.run.powerLevel, paused: s.physics.world.isPaused, ms: s.run.elapsedMs }));
-await t.page.screenshot({ path: `${OUT}/evolution-cards.png` });
+const evo0 = await t.game((s) => ({ lv: s.run.powerLevel, charges: s.run.ultCharges, flash: s.hud.flashText.text, paused: s.physics.world.isPaused, ms: s.run.elapsedMs }));
 await t.sleep(200);
-const frozen = await t.game((s) => s.run.elapsedMs);
-await t.page.mouse.click(360, 400); // middle card = beam
-await t.sleep(250);
-const pick1 = await t.game((s) => {
-  const bs = s.playerBullets.getChildren().filter((b) => b.active && b.texture.key.startsWith('bullet-beam'));
-  return { picking: s.evolutionPicking, shown: s.evoLayer.visible, lv: s.run.powerLevel, evo: s.run.evolution, beams: bs.length, vy: bs[0] ? Math.round(bs[0].body.velocity.y) : null };
-});
-t.check('Lv22 opens the evolution cards and freezes the game', pick0.picking && pick0.shown && pick0.lv === 21 && pick0.paused && frozen === pick0.ms, { pick0, frozen });
-t.check('clicking a card applies the evolution (beam: two fast beams)', !pick1.picking && !pick1.shown && pick1.lv === 22 && pick1.evo === 'beam' && pick1.beams >= 2 && pick1.vy === -900, pick1);
-await t.page.screenshot({ path: `${OUT}/evolution-beam.png` });
-// keyboard: Lv21 + P opens the cards again; pressing 3 picks the right card (ult)
-await t.game((s) => {
-  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
-  s.run.evolution = null; s.run.powerLevel = 21; s.run.ultCharges = 0; s.player.setPosition(240, 700);
-  const orig = Math.random; Math.random = () => 0.1; s.dropPowerup(240, 670); Math.random = orig;
-  return 1;
-});
-await t.sleep(400);
-const kbPick0 = await t.game((s) => s.evolutionPicking);
-await t.page.keyboard.press('Digit3');
-await t.sleep(150);
-const kbPick1 = await t.game((s) => ({ picking: s.evolutionPicking, lv: s.run.powerLevel, evo: s.run.evolution, charges: s.run.ultCharges }));
-t.check('key 3 picks the ult evolution', kbPick0 && !kbPick1.picking && kbPick1.lv === 22 && kbPick1.evo === 'ult' && kbPick1.charges === 1, { kbPick0, kbPick1 });
-await t.game((s) => { s.run.evolution = 'pet'; return 1; });
+const evoMs = await t.game((s) => s.run.elapsedMs);
+t.check('Lv22: ult evolution applied at once (+1 ult, popup, no freeze)', evo0.lv === 22 && evo0.charges === 1 && evo0.flash === '궁극기 증강!' && !evo0.paused && evoMs > evo0.ms, { evo0, evoMs });
 // one ULT item is guaranteed before the 2nd boss: 20s after the 1st kill if none has dropped
 await t.game((s) => {
   s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));

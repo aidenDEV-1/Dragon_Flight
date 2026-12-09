@@ -82,9 +82,10 @@ await t.game((s) => {
   s.run.nextBonusAtMs = Infinity;
   return 1;
 });
-await t.game((s) => { s.run.evolution = null; s.run.powerLevel = 21; s.run.ultCharges = 0; s.openEvolutionPicker(); s.chooseEvolution('ult'); return 1; });
-const e22 = await t.game((s) => ({ lv: s.run.powerLevel, charges: s.run.ultCharges, evo: s.run.evolution }));
-t.check('choosing the ult evolution gives one stored charge', e22.lv === 22 && e22.charges === 1 && e22.evo === 'ult', e22);
+await t.game((s) => { s.run.powerLevel = 21; s.run.ultCharges = 0; const o = Math.random; Math.random = () => 0.1; s.dropPowerup(s.player.x, s.player.y - 30); Math.random = o; return 1; });
+await t.sleep(400);
+const e22 = await t.game((s) => ({ lv: s.run.powerLevel, charges: s.run.ultCharges }));
+t.check('reaching Lv22 applies the ult evolution with one stored charge', e22.lv === 22 && e22.charges === 1, e22);
 await t.game((s) => { s.run.ultGauge = 0; return 1; });
 await t.sleep(2000);
 const g22 = await t.game((s) => s.run.ultGauge);

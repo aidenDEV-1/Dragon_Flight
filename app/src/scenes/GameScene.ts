@@ -31,14 +31,13 @@ import { SNIPER, sniperCapApplies } from '../logic/sniper';
 import { applyHit, isInvincible } from '../logic/playerHealth';
 import { createRunState, RunState } from '../logic/runState';
 import { applyPowerup, BONUS_DROP, nextBonusDelayMs, pickPowerupKind, PowerupKind, shouldDropPowerup, shouldForceUltDrop } from '../logic/powerups';
-import { type BulletLook, CRESCENT_SPACING_PX, EVOLUTION_LEVEL, type Evolution, fireIntervalMs, getWeaponSpec, LEAF_OFFSETS_PX, MAX_POWER_LEVEL } from '../logic/weapon';
-import { EVOLUTION_CARDS, evolutionBanner, isUltFinal, ULT_FINAL_BOSS_RATIO, ultChargeMultiplier, ultClearsBullets } from '../logic/evolution';
+import { type BulletLook, CRESCENT_SPACING_PX, fireIntervalMs, getWeaponSpec, LEAF_OFFSETS_PX, MAX_POWER_LEVEL } from '../logic/weapon';
+import { EVOLUTION_FLASH, evolutionBanner, isUltFinal, moveSpeedMultiplier, reachedEvolution, ULT_FINAL_BOSS_RATIO, ultChargeMultiplier, ultClearsBullets } from '../logic/evolution';
 import { loadInventory, takeItem } from '../logic/shop';
 import { allowPowerDrop, powerLevelCap } from '../logic/levelCap';
 import { DASH, DASH_SPEED, DASH_SPEED_X, isDashing, tryStartDash } from '../logic/dash';
 import { COIN, coinMagnetVelocity, coinsForKill } from '../logic/coins';
 import { festivalCoinsDue, festivalOver, GOLD_FESTIVAL, isFinalBossKill } from '../logic/finale';
-import { PET, petFollow, petLineOffsets } from '../logic/pet';
 import { HIT_SPARK, MUZZLE_FLASH, muzzleFlashFrame, muzzleFlashWidthPx, ULT_WAVE, ultWaveRings, BOSS_INTRO, bossIntroFrame, ULT_FLAME, ultFlameFrame } from '../logic/effects';
 import {
   pickUltSource,
@@ -64,7 +63,7 @@ const MAX_FRAME_DELTA_MS = 50; // avoid time jumps after a hiccup / tab switch
 const GAME_OVER_DELAY_MS = 700;
 const POWERUP_FALL_SPEED = 110; // px/s
 const DASH_GHOST_INTERVAL_MS = 33; // ~4 afterimages per 0.1s dash
-const PLAYER_BULLET_POOL = 300; // Lv21: 5 lines + pet missiles
+const PLAYER_BULLET_POOL = 300; // Lv25+: 5 lines + 2 wings, rapid fire included
 const ENEMY_BULLET_POOL = 600;
 
 const POWERUP_TEXTURES: Record<PowerupKind, string> = {
@@ -91,9 +90,6 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
   dragon19: TextureKeys.DragonBreath19,
   dragon20: TextureKeys.DragonBreath20,
   dragon21: TextureKeys.DragonBreath21,
-  beam8: TextureKeys.Beam8,
-  beam11: TextureKeys.Beam11,
-  beam14: TextureKeys.Beam14,
 };
 
 /** hitbox in texture px (HD textures: 2x the old 1x numbers; x sprite scale 0.7 = old x1.4 in the world) */
@@ -130,8 +126,8 @@ interface ShotData {
   volleyId: number;
 }
 
-/** one particle emitter per spark color (bolts, pet missiles, each crescent level) */
-const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.pet, COLORS.beam, COLORS.leaf, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
+/** one particle emitter per spark color (bolts, leaves, each breath level) */
+const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.leaf, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
 
 export class GameScene extends Phaser.Scene {
   // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
@@ -153,12 +149,6 @@ export class GameScene extends Phaser.Scene {
   private prevCycleTime!: CycleTime;
   private diff!: DifficultyParams;
   private shieldRing!: Phaser.GameObjects.Arc;
-  /** plain image without a body: the pet cannot be hit */
-  private pet!: Phaser.GameObjects.Image;
-  private nextPetVolleyAtMs!: number;
-  /** second pet (pet evolution, Lv22+) on the right */
-  private pet2!: Phaser.GameObjects.Image;
-  private nextPet2VolleyAtMs!: number;
   /** P level caps on (e2e turns them off in lib.start for deterministic pickups) */
   private powerCapOn!: boolean;
   /** guaranteed ULT item before the 2nd boss (e2e turns it off for deterministic checks) */
@@ -171,9 +161,6 @@ export class GameScene extends Phaser.Scene {
   private volleyCounter!: number;
   /** defender charge orbs, redrawn each frame */
   private defenderCharge!: Phaser.GameObjects.Graphics;
-  /** true while the Lv22 evolution cards are shown (world frozen like the boss intro) */
-  private evolutionPicking!: boolean;
-  private evoLayer!: Phaser.GameObjects.Container;
   /** reused for every Lv9+ shot; driven by game time in updateMuzzleFlash */
   private muzzleFlash!: Phaser.GameObjects.Image;
   private muzzleFlashAtMs!: number;
@@ -235,7 +222,7 @@ export class GameScene extends Phaser.Scene {
   };
 
   private useUltimate = (): void => {
-    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.evolutionPicking) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
     const source = pickUltSource(this.run.ultGauge, this.run.ultCharges);
     if (!source) return;
     const now = this.run.elapsedMs;
@@ -248,10 +235,9 @@ export class GameScene extends Phaser.Scene {
       if (enemy.x < -20 || enemy.x > GAME_WIDTH + 20 || enemy.y < -20 || enemy.y > GAME_HEIGHT + 20) continue;
       this.killEnemy(enemy, { chargeUlt: false });
     }
-    const evo = this.run.evolution;
     const lv = this.run.powerLevel;
-    const final = isUltFinal(evo, lv);
-    if (ultClearsBullets(evo, lv)) {
+    const final = isUltFinal(lv);
+    if (ultClearsBullets(lv)) {
       for (const b of this.enemyBullets.getChildren() as Sprite[]) if (b.active) b.disableBody(true, true);
     }
     if (this.boss && !this.boss.isEntering(now)) {
@@ -270,7 +256,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Q: turn a shop shield into an active shield; kept when a shield is already on. */
   private useShopShield = (): void => {
-    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.evolutionPicking) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
     if (this.run.shopShield <= 0 || this.run.health.shield) return; // already shielded: keep the item
     this.run.shopShield -= 1;
     takeItem('shield');
@@ -279,7 +265,7 @@ export class GameScene extends Phaser.Scene {
   };
 
   private useDash = (): void => {
-    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0 || this.evolutionPicking) return;
+    if (!this.run || this.run.isOver || this.bossIntroLeftMs > 0) return;
     const now = this.run.elapsedMs;
     const a = this.readAxes();
     const next = tryStartDash(this.run.dash, a.x, a.y, now);
@@ -332,10 +318,6 @@ export class GameScene extends Phaser.Scene {
     const s = PLAYER_SPRITE_SCALE;
     pb.setSize(DRAGON_HITBOX_BOUNDS.width / s, DRAGON_HITBOX_BOUNDS.height / s, false);
     pb.setOffset(this.player.width / 2 + DRAGON_HITBOX_BOUNDS.left / s, this.player.height / 2 + DRAGON_HITBOX_BOUNDS.top / s);
-    this.pet = this.add.image(this.player.x + PET.offsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setScale(PLAYER_SPRITE_SCALE).setVisible(false);
-    this.nextPetVolleyAtMs = 0;
-    this.pet2 = this.add.image(this.player.x + PET.pet2OffsetX, this.player.y + PET.offsetY, TextureKeys.Pet).setDepth(9).setScale(PLAYER_SPRITE_SCALE).setVisible(false);
-    this.nextPet2VolleyAtMs = 0;
     this.muzzleFlash = this.add.image(0, 0, TextureKeys.MuzzleFlash).setBlendMode(Phaser.BlendModes.ADD).setDepth(11).setVisible(false);
     this.muzzleFlashAtMs = -Infinity;
     this.defenderCharge = this.add.graphics().setDepth(9);
@@ -418,35 +400,6 @@ export class GameScene extends Phaser.Scene {
       .setDepth(BOSS_INTRO.depth)
       .setVisible(false);
 
-    this.evolutionPicking = false;
-    const evoItems: Phaser.GameObjects.GameObject[] = [
-      this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setOrigin(0, 0).setInteractive(), // swallow clicks behind the cards
-      this.add.text(GAME_WIDTH / 2, 215, '진화 선택', { fontFamily: FONT_FAMILY, fontSize: '32px', color: COLORS.accent, fontStyle: 'bold' }).setOrigin(0.5),
-      this.add.text(GAME_WIDTH / 2, 252, '클릭 또는 1 · 2 · 3 키로 고르세요', { fontFamily: FONT_FAMILY, fontSize: '15px', color: COLORS.muted }).setOrigin(0.5),
-    ];
-    EVOLUTION_CARDS.forEach((card, i) => {
-      const x = GAME_WIDTH / 2 + (i - 1) * 175; // centered: 185 / 360 / 535, cards 160 wide
-      const box = this.add.rectangle(x, 400, 160, 240, 0x1a2340, 0.95).setStrokeStyle(2, card.color, 0.8).setInteractive({ useHandCursor: true });
-      box.on('pointerover', () => box.setStrokeStyle(4, card.color, 1));
-      box.on('pointerout', () => box.setStrokeStyle(2, card.color, 0.8));
-      box.on('pointerdown', () => this.chooseEvolution(card.id));
-      const icon = card.id === 'pet' ? TextureKeys.Pet : card.id === 'beam' ? TextureKeys.Beam11 : TextureKeys.PowerupUlt;
-      const iconDensity = RENDER_SCALE;
-      const cardColor = '#' + card.color.toString(16).padStart(6, '0');
-      evoItems.push(
-        box,
-        // number badge (key 1 / 2 / 3): after the box so it draws on top
-        this.add.circle(x - 62, 298, 13, card.color, 0.9),
-        this.add.text(x - 62, 298, String(i + 1), { fontFamily: FONT_FAMILY, fontSize: '16px', color: '#0b1020', fontStyle: 'bold' }).setOrigin(0.5),
-        this.add.image(x, 340, icon).setScale((card.id === 'pet' ? 2 : 1.5) / iconDensity),
-        this.add.text(x, 388, card.title, { fontFamily: FONT_FAMILY, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5),
-        this.add.text(x, 414, card.summary, { fontFamily: FONT_FAMILY, fontSize: '12px', color: '#90a4ae' }).setOrigin(0.5),
-        ...card.levels.map((line, j) =>
-          this.add.text(x, 446 + j * 22, line, { fontFamily: FONT_FAMILY, fontSize: '13px', color: j === 0 ? cardColor : '#cfd8dc' }).setOrigin(0.5),
-        ),
-      );
-    });
-    this.evoLayer = this.add.container(0, 0, evoItems).setDepth(96).setVisible(false);
 
     this.hud = new Hud(this);
     this.bossBar = new BossBar(this);
@@ -460,10 +413,6 @@ export class GameScene extends Phaser.Scene {
     });
     kb.on('keydown-SHIFT', (event: KeyboardEvent) => {
       if (!event.repeat) this.useDash();
-    });
-    // evolution cards: 1 / 2 / 3 pick the left / middle / right card (ignored unless the cards are shown)
-    (['ONE', 'TWO', 'THREE'] as const).forEach((name, i) => {
-      kb.on(`keydown-${name}`, () => { if (this.evolutionPicking) this.chooseEvolution(EVOLUTION_CARDS[i].id); });
     });
     kb.on('keydown-Q', (event: KeyboardEvent) => {
       if (!event.repeat) this.useShopShield();
@@ -481,7 +430,6 @@ export class GameScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (this.run.isOver) return;
-    if (this.evolutionPicking) return; // world frozen while choosing
     if (this.bossIntroLeftMs > 0) {
       this.updateBossIntro(Math.min(delta, MAX_FRAME_DELTA_MS));
       return; // world frozen: no game time, spawns, firing or input-driven movement
@@ -499,7 +447,7 @@ export class GameScene extends Phaser.Scene {
     const diff = this.diff;
 
     this.starfield.tilePositionY -= (STARFIELD_SPEED * dt) / 1000;
-    this.run.ultGauge = chargeByTime(this.run.ultGauge, dt * ultChargeMultiplier(this.run.evolution, this.run.powerLevel));
+    this.run.ultGauge = chargeByTime(this.run.ultGauge, dt * ultChargeMultiplier(this.run.powerLevel));
 
     this.updateMovement();
 
@@ -508,7 +456,6 @@ export class GameScene extends Phaser.Scene {
       this.fireWeapon();
       this.run.nextFireAtMs = now + fireIntervalMs(this.run.powerLevel, now < this.run.rapidFireUntilMs);
     }
-    this.updatePet(dt);
     this.updateMuzzleFlash();
     this.drawUltWave();
 
@@ -579,7 +526,8 @@ export class GameScene extends Phaser.Scene {
       x /= Math.SQRT2;
       y /= Math.SQRT2;
     }
-    this.player.setVelocity(x * PLAYER_SPEED_X, y * PLAYER_SPEED_Y);
+    const k = moveSpeedMultiplier(this.run.powerLevel); // Lv22+: x1.2, kept
+    this.player.setVelocity(x * PLAYER_SPEED_X * k, y * PLAYER_SPEED_Y * k);
   }
 
   /** Stops the dash against a screen edge with a small camera shake (ship size never changes). */
@@ -601,9 +549,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private fireWeapon(): void {
-    const spec = getWeaponSpec(this.run.powerLevel, this.run.evolution);
+    const spec = getWeaponSpec(this.run.powerLevel);
     const texture = BULLET_TEXTURES[spec.look];
-    const color = isCrescentLook(spec.look) ? CRESCENT_STYLES[spec.look].color : spec.look.startsWith('beam') ? COLORS.beam : COLORS.playerBullet;
+    const color = isCrescentLook(spec.look) ? CRESCENT_STYLES[spec.look].color : COLORS.playerBullet;
     const volleyId = ++this.volleyCounter;
     // before the loop: it returns early when the pool runs dry
     if (isCrescentLook(spec.look)) {
@@ -628,16 +576,15 @@ export class GameScene extends Phaser.Scene {
       const hb = BULLET_BODIES[look];
       if (hb) {
         // breath sprites are larger than their hitbox: keep the old bolt/crescent hitbox on the front of the breath.
-        // setSize(..., false) keeps the old offset (and clears isCircle from pooled pet shots), so always setOffset.
+        // setSize(..., false) keeps the old offset (and clears any old circle body), so always setOffset.
         body.setSize(hb.w, hb.h, false);
         body.setOffset((bullet.width - hb.w) / 2, 2 * RENDER_SCALE);
       } else {
-        bullet.setBodySize(bullet.width, bullet.height, true); // beams
+        bullet.setBodySize(bullet.width, bullet.height, true); // fallback: whole sprite
       }
       const data: ShotData = { damage: spec.damage, pierce: spec.pierce, hitIds: spec.pierce ? new Set<number>() : null, hitBoss: false, color: shotColor, volleyId };
       bullet.setData('shot', data);
       bullet.setData('homing', null); // never inherit homing data from a pooled sprite
-      bullet.setData('pet', false);
       bullet.setVelocity(0, -spec.speed);
     }
   }
@@ -687,49 +634,6 @@ export class GameScene extends Phaser.Scene {
       .setPosition(this.player.x, this.player.y + MUZZLE_FLASH.offsetY * PLAYER_ART_SCALE)
       .setAlpha(f.alpha);
     this.muzzleFlash.scaleY = f.scaleY * PLAYER_SPRITE_SCALE;
-  }
-
-  private updatePet(dt: number): void {
-    const spec = getWeaponSpec(this.run.powerLevel, this.run.evolution);
-    const now = this.run.elapsedMs;
-    this.nextPetVolleyAtMs = this.updateOnePet(this.pet, PET.offsetX, spec.petShots, this.nextPetVolleyAtMs, 0, dt, now);
-    this.nextPet2VolleyAtMs = this.updateOnePet(this.pet2, PET.pet2OffsetX, spec.pet2Shots, this.nextPet2VolleyAtMs, PET.pet2DelayMs, dt, now);
-  }
-
-  /** Shows/moves one pet and fires its aimed volley; returns its next volley time. */
-  private updateOnePet(pet: Phaser.GameObjects.Image, offsetX: number, shots: number, nextAt: number, delayMs: number, dt: number, now: number): number {
-    if (shots === 0) {
-      pet.setVisible(false);
-      return nextAt;
-    }
-    if (!pet.visible) {
-      // appear right at the slot instead of flying in from a stale position
-      pet.setPosition(this.player.x + offsetX, this.player.y + PET.offsetY).setVisible(true);
-      nextAt = Math.max(nextAt, now + delayMs);
-    }
-    const p = petFollow(pet, this.player, dt, offsetX);
-    pet.setPosition(p.x, p.y);
-    if (now < nextAt) return nextAt;
-    this.firePetVolley(pet, shots, now);
-    return now + PET.volleyIntervalMs;
-  }
-
-  /** Straight-up parallel shots, like the main weapon. */
-  private firePetVolley(pet: Phaser.GameObjects.Image, n: number, _now: number): void {
-    const volleyId = ++this.volleyCounter;
-    for (const dx of petLineOffsets(n)) {
-      const bullet = this.playerBullets.get() as Sprite | null;
-      if (!bullet) return;
-      bullet.enableBody(true, pet.x + dx * PLAYER_ART_SCALE, pet.y - 6 * PLAYER_ART_SCALE, true, true);
-      bullet.setTexture(TextureKeys.PetShot).setRotation(0).setScale(PLAYER_SPRITE_SCALE).setDepth(0); // pooled: clear a leaf/capsule depth
-      // round hitbox (fireWeapon's setSize clears isCircle on reuse)
-      (bullet.body as Phaser.Physics.Arcade.Body).setCircle(6, 0, 8);
-      const shot: ShotData = { damage: PET.shotDamage, pierce: false, hitIds: null, hitBoss: false, color: COLORS.pet, volleyId };
-      bullet.setData('shot', shot);
-      bullet.setData('homing', null);
-      bullet.setData('pet', true);
-      bullet.setVelocity(0, -PET.shotSpeed);
-    }
   }
 
   private countActiveKind(kind: ShipKind): number {
@@ -814,7 +718,7 @@ export class GameScene extends Phaser.Scene {
     const now = this.run.elapsedMs;
     if (this.boss.isEntering(now)) return;
     this.hitSpark(bullet.x, bullet.y, shot.color); // after isEntering: no sparks on an invulnerable boss
-    this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT * ultChargeMultiplier(this.run.evolution, this.run.powerLevel));
+    this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT * ultChargeMultiplier(this.run.powerLevel));
     this.damageBoss(shot.damage, now);
   }
 
@@ -987,7 +891,7 @@ export class GameScene extends Phaser.Scene {
     const { kind } = getEnemyState(enemy);
     this.run.kills += 1;
     // ultimate kills do not refill the gauge (prevents chaining ultimates)
-    if (opts.chargeUlt !== false) this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_KILL * ultChargeMultiplier(this.run.evolution, this.run.powerLevel));
+    if (opts.chargeUlt !== false) this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_KILL * ultChargeMultiplier(this.run.powerLevel));
     enemy.disableBody(true, true);
     if (shouldDropPowerup(Math.random(), this.diff.pressure)) this.dropPowerup(x, y);
     // after the powerup roll: e2e stubs Math.random in this order
@@ -1081,7 +985,7 @@ export class GameScene extends Phaser.Scene {
 
   private onPlayerGetPowerup(_playerObj: unknown, powerupObj: unknown): void {
     const powerup = powerupObj as Sprite;
-    if (!powerup.active || this.evolutionPicking) return;
+    if (!powerup.active) return;
     powerup.disableBody(true, true);
     const kind = powerup.getData('kind') as PowerupKind;
     // safety net (normally unreachable: falling P already count toward the cap)
@@ -1095,37 +999,19 @@ export class GameScene extends Phaser.Scene {
       kind,
       this.run.elapsedMs,
     );
-    const needsChoice = result.powerLevel >= EVOLUTION_LEVEL && this.run.powerLevel < EVOLUTION_LEVEL && this.run.evolution === null;
     this.run.rapidFireUntilMs = result.rapidFireUntilMs;
     this.run.health = result.health;
     this.run.ultCharges = result.ultCharges;
-    if (needsChoice) {
-      this.openEvolutionPicker(); // Lv22 is applied when a card is chosen
-      return;
-    }
     const prevLevel = this.run.powerLevel;
     this.run.powerLevel = result.powerLevel;
+    if (reachedEvolution(prevLevel, result.powerLevel)) {
+      this.run.ultCharges += 1; // ult evolution: one stored use right away
+      this.hud.flash(EVOLUTION_FLASH);
+      return;
+    }
     this.hud.flash(result.message);
-    const banner = result.powerLevel > prevLevel ? evolutionBanner(this.run.evolution, result.powerLevel) : null;
+    const banner = result.powerLevel > prevLevel ? evolutionBanner(result.powerLevel) : null;
     if (banner) this.hud.banner(banner, this.run.elapsedMs);
-  }
-
-  private openEvolutionPicker(): void {
-    this.evolutionPicking = true;
-    this.evoLayer.setVisible(true);
-    this.physics.pause();
-  }
-
-  /** Card click: lock the branch for this run, apply Lv22 and resume. */
-  private chooseEvolution(id: Evolution): void {
-    if (!this.evolutionPicking) return;
-    this.evolutionPicking = false;
-    this.evoLayer.setVisible(false);
-    this.run.evolution = id;
-    this.run.powerLevel = EVOLUTION_LEVEL;
-    if (id === 'ult') this.run.ultCharges += 1; // ult evolution: one stored use right away
-    this.physics.resume();
-    this.hud.flash(EVOLUTION_CARDS.find((c) => c.id === id)!.title + '!');
   }
 
   private onPlayerHitEnemy(_playerObj: unknown, enemyObj: unknown): void {
@@ -1164,8 +1050,6 @@ export class GameScene extends Phaser.Scene {
     this.defenderCharge.clear();
     this.bossIntroLeftMs = 0;
     this.bossIntroLayer.setVisible(false);
-    this.evolutionPicking = false;
-    this.evoLayer.setVisible(false);
     if (!cleared) this.player.setTint(0xff0000);
     this.player.setAlpha(1);
 
