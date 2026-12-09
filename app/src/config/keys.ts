@@ -42,6 +42,8 @@ export const TextureKeys = {
   DragonBreath19: 'bullet-dragon-19',
   DragonBreath20: 'bullet-dragon-20',
   DragonBreath21: 'bullet-dragon-21',
+  WingL: 'bullet-wing-l',
+  WingR: 'bullet-wing-r',
   Coin: 'coin',
   Diamond: 'diamond',
   MuzzleFlash: 'fx-muzzle-flash',

@@ -133,6 +133,27 @@ def capsule(path, center_x, pitch, y0, y1, margin=12):
     return clean(c)
 
 
+def violet_wing(spiral_path, breath_path, height):
+    """Left wing of the Lv25+ combined breath (mockup combo-A4): the left half of the opposed spiral art, recolored to
+    the dragon breath so the two read as one piece.
+
+    Hue = median hue of the dragon-breath-level-08 capsules (alpha > 120, ~201/255), saturation x0.95, value x1.35.
+    """
+    sp = Image.open(spiral_path).convert('RGBA')
+    half = sp.crop((0, 0, sp.width // 2, sp.height))
+    wing = half.crop(half.getchannel('A').point(lambda a: 255 if a > 20 else 0).getbbox())
+    br = Image.open(breath_path).convert('RGBA')
+    mask = br.getchannel('A').point(lambda a: 255 if a > 120 else 0)
+    hue = round(ImageStat.Stat(br.convert('RGB').convert('HSV').getchannel('H'), mask).median[0])
+    _, s, v = wing.convert('RGB').convert('HSV').split()
+    h = Image.new('L', wing.size, hue)
+    s = s.point(lambda x: min(255, round(x * 0.95)))
+    v = v.point(lambda x: min(255, round(x * 1.35)))
+    out = Image.merge('HSV', (h, s, v)).convert('RGB').convert('RGBA')
+    out.putalpha(wing.getchannel('A'))
+    return out.resize((round(out.width * height / out.height), height), Image.LANCZOS)
+
+
 def finalize(im):
     # resizing can bring back faint edge pixels: clean once more so no alpha 1..39 remains
     return clean(im)
@@ -196,6 +217,11 @@ def main():
         (21, ('dragon-breath-level-08.png', 223, 76, 134, 306), (22, 55)),
     ):
         save(f'breath-dragon-{lv}.png', stretch_to(capsule(SRC / img, cx, pitch, y0, y1), w * DENSITY, h * DENSITY))
+
+    # Lv25+: violet wings beside the Lv21 capsules (mockup design-assets/mockup-lv22-skill/combo-A4.png), 53x63 units
+    wing = violet_wing(SRC / 'dragon-violet-scale-spiral-skill-opposed-45-flipped-vertical.png', SRC / 'dragon-breath-level-08.png', 63 * DENSITY)
+    save('breath-wing-l.png', wing)
+    save('breath-wing-r.png', wing.transpose(Image.FLIP_LEFT_RIGHT))
 
     flame = trim(clean(Image.open(SRC / 'dragon-breath-projectile.png')))
     fh = 320 * DENSITY

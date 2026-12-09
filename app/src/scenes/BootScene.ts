@@ -402,6 +402,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image(TextureKeys.DragonBreath19, `${base}breath-dragon-19.png`);
     this.load.image(TextureKeys.DragonBreath20, `${base}breath-dragon-20.png`);
     this.load.image(TextureKeys.DragonBreath21, `${base}breath-dragon-21.png`);
+    // Lv25+: violet wings fired with the Lv21 capsules (design-assets/mockup-lv22-skill/combo-A4.png)
+    this.load.image(TextureKeys.WingL, `${base}breath-wing-l.png`);
+    this.load.image(TextureKeys.WingR, `${base}breath-wing-r.png`);
   }
 
   create(): void {

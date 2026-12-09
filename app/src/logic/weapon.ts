@@ -1,13 +1,15 @@
 // Pure rules: must not import phaser.
 
 /** Visual id of a player bullet; GameScene maps it to a texture key. */
-export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'leaf' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'dragon17' | 'dragon18' | 'dragon19' | 'dragon20' | 'dragon21';
+export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'leaf' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'dragon17' | 'dragon18' | 'dragon19' | 'dragon20' | 'dragon21' | 'wingL' | 'wingR';
 
 /** All shots fly straight up; offsetX is relative to the player's x. */
 export interface ShotSpec {
   offsetX: number;
   /** this shot's own look (Lv4-8 green leaves around the capsule); falls back to WeaponSpec.look */
   look?: BulletLook;
+  /** px below the main shots' spawn point (Lv25+ wings hang lower); x PLAYER_ART_SCALE in the world */
+  offsetY?: number;
 }
 
 export interface WeaponSpec {
@@ -25,12 +27,19 @@ export interface WeaponSpec {
 
 export const MIN_POWER_LEVEL = 1;
 export const MAX_POWER_LEVEL = 32;
-/**
- * Lv25-32 (provisional until the Lv22-32 direction is decided): the Lv24 weapon,
- * damage +4% per level (Lv32 = x1.32).
- */
-export const LATE_BASE_LEVEL = 24;
-export const LATE_DAMAGE_STEP = 0.04;
+/** Lv25+: the Lv21 capsules and two violet wings fired together as one piece */
+export const WING_LEVEL = 25;
+/** wing centers from the volley center: outside the 5 capsules, root 25% above their bottom (mockup combo-A4) */
+export const WING_OFFSET_PX = { x: 70, y: 26 } as const;
+/** Lv25-27: each level fires faster and hits harder (Lv24: 119ms, 5.5) */
+const WING_STAGE: Record<number, { intervalMs: number; damage: number }> = {
+  25: { intervalMs: 110, damage: 6.0 },
+  26: { intervalMs: 102, damage: 6.5 },
+  27: { intervalMs: 95, damage: 7.0 },
+};
+const WING_TOP_LEVEL = 27;
+/** Lv28-32 (until more is designed): the Lv27 weapon, damage +0.4 per level (Lv32 = 9.0) */
+export const LATE_DAMAGE_PER_LEVEL = 0.4;
 /** Lv22: the ult evolution starts (ult boost + move speed, app/src/logic/evolution.ts); Lv22-24 keep the Lv21 weapon */
 export const EVOLUTION_LEVEL = 22;
 export const PLAYER_BULLET_SPEED = 600; // px/s
@@ -125,11 +134,25 @@ function buildSpec(lv: number): WeaponSpec {
   };
 }
 
-/** Lv22-24 keep the Lv21 weapon (the ult evolution grows instead); Lv25-32 provisional: damage +4% per level over Lv24. */
+/**
+ * Lv22-24 keep the Lv21 weapon (the ult evolution grows instead). Lv25+: Lv21 capsules + two wings appended last
+ * (main lines first: fireWeapon's muzzle flash counts the shots without a look of their own).
+ */
 function buildLateSpec(lv: number): WeaponSpec {
   const base = buildSpec(21);
-  if (lv <= LATE_BASE_LEVEL) return base;
-  return { ...base, damage: Math.round(base.damage * (1 + LATE_DAMAGE_STEP * (lv - LATE_BASE_LEVEL)) * 100) / 100 };
+  if (lv < WING_LEVEL) return base;
+  const stage = WING_STAGE[Math.min(lv, WING_TOP_LEVEL)];
+  const damage = lv <= WING_TOP_LEVEL ? stage.damage : Math.round((stage.damage + LATE_DAMAGE_PER_LEVEL * (lv - WING_TOP_LEVEL)) * 10) / 10;
+  return {
+    ...base,
+    intervalMs: stage.intervalMs,
+    damage,
+    shots: [
+      ...base.shots,
+      { offsetX: -WING_OFFSET_PX.x, offsetY: WING_OFFSET_PX.y, look: 'wingL' },
+      { offsetX: WING_OFFSET_PX.x, offsetY: WING_OFFSET_PX.y, look: 'wingR' },
+    ],
+  };
 }
 
 const cache = new Map<number, WeaponSpec>();

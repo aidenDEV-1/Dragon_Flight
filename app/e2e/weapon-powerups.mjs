@@ -1,4 +1,4 @@
-// Weapon levels 1/4/6/9/14/17/21 (straight lines), P/S/H pickups, shield break, FPS at Lv21.
+// Weapon levels 1/4/6/9/14/17/21/25(wings) (straight lines), P/S/H pickups, shield break, FPS at Lv21.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -20,6 +20,28 @@ for (const lv of [1, 4, 6, 9, 14, 17, 21]) {
   await t.sleep(250);
   await t.page.screenshot({ path: `${OUT}/weapon-powerups-lv${lv}.png` });
 }
+// Lv25: Lv21 capsules + two violet wings fired together (wings outside, a bit lower; each has its own hitbox)
+await t.game((s) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.rapidFireUntilMs = 0; s.run.powerLevel = 25; s.run.nextFireAtMs = 0; return 1; });
+await t.sleep(60);
+const w25 = await t.game((s) => {
+  const bs = s.playerBullets.getChildren().filter((b) => b.active);
+  const wl = bs.find((b) => b.texture.key === 'bullet-wing-l');
+  if (!wl) return { none: true, keys: [...new Set(bs.map((b) => b.texture.key))] };
+  const v = wl.getData('shot').volleyId;
+  const same = bs.filter((b) => b.getData('shot').volleyId === v);
+  const caps = same.filter((b) => b.texture.key === 'bullet-dragon-21');
+  const wr = same.find((b) => b.texture.key === 'bullet-wing-r');
+  const cx = caps.reduce((a, b) => a + b.x, 0) / caps.length;
+  const src = s.textures.get('bullet-wing-l').getSourceImage();
+  return {
+    n: same.length, caps: caps.length, dxl: Math.round(wl.x - cx), dxr: Math.round(wr.x - cx), dy: Math.round(wl.y - caps[0].y),
+    bw: Math.round(wl.body.width), bh: Math.round(wl.body.height), tex: [src.width, src.height], vy: Math.round(wl.body.velocity.y), depth: wl.depth,
+  };
+});
+await t.sleep(120);
+await t.page.screenshot({ path: `${OUT}/weapon-powerups-lv25.png` });
+t.check('Lv25: 5 capsules + 2 wings in one volley (±98px, 36px lower, behind)', w25.n === 7 && w25.caps === 5 && w25.dxl === -98 && w25.dxr === 98 && w25.dy === 36 && w25.vy === -600 && w25.depth === 0, w25);
+t.check('Lv25 wings: 107x126 texture, own ~53x63 hitbox', w25.tex?.[0] === 107 && w25.tex?.[1] === 126 && Math.abs(w25.bw - 53) <= 2 && Math.abs(w25.bh - 63) <= 2, w25);
 // Lv22+: move speed x1.2 (horizontal 450 -> 540), kept after
 const speedAt = async (lv) => {
   await t.game((s, lv) => { s.run.powerLevel = lv; s.player.setPosition(200, 650); return 1; }, lv);

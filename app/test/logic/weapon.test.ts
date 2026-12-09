@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAST_FIRE_INTERVAL_FACTOR, FAST_FIRE_LEVEL, fireIntervalMs, getWeaponSpec, LATE_DAMAGE_STEP, MAX_POWER_LEVEL, nextPowerLevel } from '../../src/logic/weapon';
+import { FAST_FIRE_INTERVAL_FACTOR, FAST_FIRE_LEVEL, fireIntervalMs, getWeaponSpec, LATE_DAMAGE_PER_LEVEL, MAX_POWER_LEVEL, nextPowerLevel, WING_LEVEL, WING_OFFSET_PX } from '../../src/logic/weapon';
 
 const offsets = (lv: number) => getWeaponSpec(lv).shots.map((s) => s.offsetX);
 
@@ -118,19 +118,6 @@ describe('getWeaponSpec', () => {
     expect(getWeaponSpec(99)).toBe(getWeaponSpec(32));
   });
 
-  it('Lv25-32 keep the Lv24 weapon with +4% damage per level (provisional)', () => {
-    expect(MAX_POWER_LEVEL).toBe(32);
-    expect(LATE_DAMAGE_STEP).toBe(0.04);
-    const top = getWeaponSpec(24);
-    for (let lv = 25; lv <= 32; lv += 1) {
-      const s = getWeaponSpec(lv);
-      expect(s.shots).toEqual(top.shots);
-      expect(s.look).toBe(top.look);
-      expect(s.speed).toBe(top.speed);
-      expect(s.damage).toBeCloseTo(top.damage * (1 + 0.04 * (lv - 24)), 2);
-    }
-  });
-
   it('memoizes specs per level', () => {
     expect(getWeaponSpec(3)).toBe(getWeaponSpec(3));
   });
@@ -156,5 +143,45 @@ describe('Lv22-24 (ult evolution)', () => {
   });
   it('caches one spec per level', () => {
     expect(getWeaponSpec(23)).toBe(getWeaponSpec(23));
+  });
+});
+
+describe('Lv25+ wing breath', () => {
+  const wings = [
+    { offsetX: -70, offsetY: 26, look: 'wingL' },
+    { offsetX: 70, offsetY: 26, look: 'wingR' },
+  ];
+
+  it('Lv25-27: Lv21 capsules + two wings, faster and stronger every level', () => {
+    expect(MAX_POWER_LEVEL).toBe(32);
+    expect(WING_LEVEL).toBe(25);
+    expect(WING_OFFSET_PX).toEqual({ x: 70, y: 26 });
+    const base = getWeaponSpec(21);
+    for (const [lv, interval, damage] of [[25, 110, 6.0], [26, 102, 6.5], [27, 95, 7.0]] as const) {
+      const s = getWeaponSpec(lv);
+      expect(s.intervalMs).toBe(interval);
+      expect(s.damage).toBe(damage);
+      expect(s.look).toBe('dragon21');
+      expect(s.pierce).toBe(true);
+      expect(s.speed).toBe(base.speed);
+      expect(s.shots.slice(0, 5)).toEqual(base.shots); // main lines first (muzzle flash relies on it)
+      expect(s.shots.slice(5)).toEqual(wings);
+    }
+  });
+
+  it('Lv28-32: the Lv27 weapon, damage +0.4 per level', () => {
+    expect(LATE_DAMAGE_PER_LEVEL).toBe(0.4);
+    const top = getWeaponSpec(27);
+    [7.4, 7.8, 8.2, 8.6, 9.0].forEach((damage, i) => {
+      const s = getWeaponSpec(28 + i);
+      expect(s.damage).toBe(damage);
+      expect(s.intervalMs).toBe(top.intervalMs);
+      expect(s.shots).toEqual(top.shots);
+    });
+  });
+
+  it('Lv24 has no wings; rapid fire still shortens the Lv25 interval', () => {
+    expect(getWeaponSpec(24).shots.some((s) => s.look === 'wingL' || s.look === 'wingR')).toBe(false);
+    expect(fireIntervalMs(25, true)).toBe(66);
   });
 });

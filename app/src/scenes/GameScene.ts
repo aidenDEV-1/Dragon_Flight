@@ -91,11 +91,13 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
   dragon19: TextureKeys.DragonBreath19,
   dragon20: TextureKeys.DragonBreath20,
   dragon21: TextureKeys.DragonBreath21,
+  wingL: TextureKeys.WingL,
+  wingR: TextureKeys.WingR,
 };
 
 /** hitbox in texture px (HD textures: 2x the old 1x numbers; x sprite scale 0.7 = old x1.4 in the world) */
 // breath lines: 32 of the 40px-wide texture, so the touching lines leave ~6px gaps
-const BULLET_BODIES: Partial<Record<BulletLook, { w: number; h: number }>> = {
+const BULLET_BODIES: Partial<Record<BulletLook, { w: number; h: number; center?: boolean }>> = {
   bolt4: { w: 8, h: 28 },
   bolt5: { w: 10, h: 28 },
   bolt6: { w: 12, h: 28 },
@@ -112,6 +114,9 @@ const BULLET_BODIES: Partial<Record<BulletLook, { w: number; h: number }>> = {
   dragon19: { w: 34, h: 24 },
   dragon20: { w: 36, h: 24 },
   dragon21: { w: 36, h: 24 },
+  // wings: most of the wing counts (centered), not just the front like the breath lines
+  wingL: { w: 76, h: 90, center: true },
+  wingR: { w: 76, h: 90, center: true },
 };
 
 /** Stored on each player bullet via setData('shot', ...). */
@@ -596,7 +601,8 @@ export class GameScene extends Phaser.Scene {
     if (isCrescentLook(spec.look)) {
       this.muzzleFlashAtMs = this.run.elapsedMs;
       this.muzzleFlash.setTint(CRESCENT_STYLES[spec.look].color);
-      const n = spec.shots.length;
+      let n = 0; // main lines only (Lv25+ wings carry their own look and come last)
+      for (const sh of spec.shots) if (!sh.look) n += 1;
       const spacing = n > 1 ? (spec.shots[n - 1].offsetX - spec.shots[0].offsetX) / (n - 1) : CRESCENT_SPACING_PX;
       this.muzzleFlash.scaleX = (muzzleFlashWidthPx(n, spacing) * PLAYER_ART_SCALE) / (MUZZLE_FLASH.textureWidth * RENDER_SCALE);
     }
@@ -606,18 +612,19 @@ export class GameScene extends Phaser.Scene {
       const shotColor = shot.look === 'leaf' ? COLORS.leaf : color;
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
-      bullet.enableBody(true, this.player.x + shot.offsetX * PLAYER_ART_SCALE, this.player.y - 18 * PLAYER_ART_SCALE, true, true);
+      bullet.enableBody(true, this.player.x + shot.offsetX * PLAYER_ART_SCALE, this.player.y + ((shot.offsetY ?? 0) - 18) * PLAYER_ART_SCALE, true, true);
       // pooled: reset texture, body, rotation and per-shot data every time
       bullet.setTexture(shotTexture).setRotation(0).setScale(PLAYER_SPRITE_SCALE);
-      // overlap like the design sheet: outer leaves at the back, inner leaves over them, the capsule in front
-      bullet.setDepth(look !== 'leaf' ? 0.2 : Math.abs(shot.offsetX) > LEAF_OFFSETS_PX[0] ? 0 : 0.1);
+      // overlap like the design sheet: outer leaves at the back, inner leaves over them, the capsule in front; Lv25+ wings behind the capsules
+      const wing = look === 'wingL' || look === 'wingR';
+      bullet.setDepth(wing ? 0 : look !== 'leaf' ? 0.2 : Math.abs(shot.offsetX) > LEAF_OFFSETS_PX[0] ? 0 : 0.1);
       const body = bullet.body as Phaser.Physics.Arcade.Body;
       const hb = BULLET_BODIES[look];
       if (hb) {
         // breath sprites are larger than their hitbox: keep the old bolt/crescent hitbox on the front of the breath.
         // setSize(..., false) keeps the old offset (and clears any old circle body), so always setOffset.
         body.setSize(hb.w, hb.h, false);
-        body.setOffset((bullet.width - hb.w) / 2, 2 * RENDER_SCALE);
+        body.setOffset((bullet.width - hb.w) / 2, hb.center ? (bullet.height - hb.h) / 2 : 2 * RENDER_SCALE);
       } else {
         bullet.setBodySize(bullet.width, bullet.height, true); // fallback: whole sprite
       }
