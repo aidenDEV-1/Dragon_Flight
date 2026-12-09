@@ -1,4 +1,4 @@
-// Fortress boss: column/cross lasers, eye laser sweep, mines, pending lasers cancelled on death, sniper drones.
+// Fortress boss: column/cross lasers, eye laser sweep, mines, pending lasers cancelled on death, wifi-wave drones.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -11,16 +11,24 @@ await t.sleep(2800); // entering 2s + first shot delay
 const p1 = await t.game((s) => ({ tel: s.hazards.telegraphs.length, beams: s.hazards.beams.length }));
 t.check('P1: two column lasers telegraphed', p1.tel === 2 && p1.beams === 2, p1);
 await t.game((s) => { s.boss.timers.eye = 1e12; return 1; }); // eye laser off until its own check below
-// drones: two beside the fortress at the start, magenta straight shots without telegraphs
+// drones: two beside the fortress at the start
 const drones = () => t.game((s) => s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'drone').map((e) => ({ slot: e.getData('state').drone.slot, dx: Math.round(e.x - s.boss.sprite.x) })));
 const d0 = await drones();
 t.check('fortress: two drones beside the boss', d0.length === 2 && d0.some((d) => d.dx < 0) && d0.some((d) => d.dx > 0), d0);
-let ds = [];
-for (let i = 0; i < 30 && ds.length === 0; i++) {
-  ds = await t.game((s) => s.enemyBullets.getChildren().filter((b) => b.active && b.texture.key === 'bullet-enemy-drone').map((b) => ({ v: Math.round(Math.hypot(b.body.velocity.x, b.body.velocity.y)) })));
-  if (ds.length === 0) await t.sleep(100);
-}
-t.check('drones fire single magenta shots, straight', ds.length >= 1 && ds.every((b) => Math.abs(b.v - 330) <= 2), ds);
+// drones: glow, then wifi arcs straight down from the drone; a ship right below is hit
+await t.game((s) => {
+  const d = s.enemies.getChildren().find((e) => e.active && e.getData('state').kind === 'drone');
+  s.player.setPosition(d.x, Math.min(700, d.y + 160));
+  d.getData('state').nextFireAtMs = s.run.elapsedMs; // fire now
+  return 1;
+});
+await t.sleep(250);
+const w0 = await t.game((s) => s.hazards.waves.map((w) => ({ started: s.run.elapsedMs >= w.startMs, glow: w.glowFromMs !== null, angle: Math.round(w.angle * 100) / 100 })));
+await t.sleep(1300);
+const w1 = await t.game((s) => ({ hit: s.hazards.waves.some((w) => w.hit), launched: s.hazards.waves.filter((w) => s.run.elapsedMs >= w.startMs).length, bullets: s.enemyBullets.countActive(true) }));
+t.check('drones charge, then send 3 wifi arcs straight down that hit a ship below',
+  w0.length >= 3 && w0.some((w) => w.glow) && w0.every((w) => w.angle === 1.57) && w0.filter((w) => !w.started).length >= 3
+  && w1.hit && w1.bullets === 0, { w0, w1 });
 await t.game((s) => { s.boss.nextDroneAtMs = s.run.elapsedMs; return 1; });
 await t.sleep(100);
 const d1 = await drones();

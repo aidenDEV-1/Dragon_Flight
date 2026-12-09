@@ -3,6 +3,7 @@ import { ENEMY_ART_SCALE, ENEMY_SPRITE_SCALE, PLAYER_ART_SCALE, PLAYER_SPRITE_SC
 import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
+import { polygonHitsWave } from '../logic/droneWave';
 import { DRAGON_HITBOX_BOUNDS, hitboxAt, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, type Vec } from '../logic/playerHitbox';
 import { CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
 import {
@@ -538,7 +539,13 @@ export class GameScene extends Phaser.Scene {
       this.boss.update(this.world, dt);
       if (this.boss) this.bossBar.update(this.boss.health, dt);
     }
-    this.hazards.update(now, this.player, (seg, hw) => polygonHitsBeam(this.playerHitbox(), seg, hw), () => this.damagePlayer());
+    this.hazards.update(
+      now,
+      this.player,
+      (seg, hw) => polygonHitsBeam(this.playerHitbox(), seg, hw),
+      () => this.damagePlayer(),
+      (cx, cy, a, r) => polygonHitsWave(this.playerHitbox(), cx, cy, a, r),
+    );
 
     this.recycleOffscreen(this.playerBullets);
     this.recycleOffscreen(this.enemies);
@@ -877,9 +884,6 @@ export class GameScene extends Phaser.Scene {
     } else if (spec.size === 'meteor') {
       bullet.setTexture(TextureKeys.Meteor).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
       body.setCircle(22, 6, 30); // texture px (HD): ball at (28, 52), world radius ~14
-    } else if (spec.size === 'drone') {
-      bullet.setTexture(TextureKeys.EnemyBulletDrone).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
-      body.setCircle(10, 2, 2);
     } else {
       bullet.setTexture(TextureKeys.EnemyBullet).setRotation(0).setScale(ENEMY_SPRITE_SCALE);
       body.setCircle(8, 2, 2); // texture px (HD): world radius 5.2

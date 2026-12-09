@@ -122,21 +122,6 @@ function burstPoints(cx: number, cy: number, outer: number, inner: number, n: nu
 
 const TEXTURES: TextureSpec[] = [
   {
-    // drone shot: slightly larger lime orb so players know a drone fired it (violet is the player's breath)
-    key: TextureKeys.EnemyBulletDrone,
-    density: RENDER_SCALE,
-    width: 12,
-    height: 12,
-    draw: (g) => {
-      g.fillStyle(0x76ff03, 0.35);
-      g.fillCircle(6, 6, 6);
-      g.fillStyle(0x76ff03);
-      g.fillCircle(6, 6, 4.5);
-      g.fillStyle(0xffffff);
-      g.fillCircle(6, 6, 2);
-    },
-  },
-  {
     // defender shot: red, a bit thicker than other enemy bullets (14px vs 8px)
     key: TextureKeys.EnemyBulletLarge,
     density: RENDER_SCALE,

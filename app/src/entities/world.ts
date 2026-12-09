@@ -12,7 +12,7 @@ export interface EnemyBulletSpec {
   y: number;
   angleRad: number;
   speed: number;
-  size: 'small' | 'large' | 'drone' | 'meteor';
+  size: 'small' | 'large' | 'meteor';
 }
 
 /**

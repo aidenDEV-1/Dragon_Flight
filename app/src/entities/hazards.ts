@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { isInsideCircle, Segment } from '../logic/geometry';
 import { MINE } from '../logic/mines';
+import { DRONE_WAVE, waveRadius } from '../logic/droneWave';
 
 interface Telegraph {
   seg: Segment;
@@ -39,10 +40,26 @@ interface Flash {
   untilMs: number;
 }
 
+/** fortress drone arc (wifi wave) */
+interface Wave {
+  x: number;
+  y: number;
+  angle: number;
+  /** game time the arc leaves the drone; before that it is charging/queued and follows the owner */
+  startMs: number;
+  /** only the first arc of a volley draws the charge glow from this time (null = no glow) */
+  glowFromMs: number | null;
+  hit: boolean;
+  /** owner check: a queued arc is cancelled if the drone dies first; a launched arc keeps going */
+  alive?: () => boolean;
+  /** owner position while queued */
+  follow?: () => { x: number; y: number };
+}
+
 const HAZARD_DEPTH = 5; // below the player (10) and the HUD (100)
 
 /**
- * Telegraph lines, laser beams and mine zones drawn with one Graphics object.
+ * Telegraph lines, laser beams, mine zones and drone arcs drawn with one Graphics object.
  * All times are game time (run.elapsedMs), so everything freezes while paused.
  */
 export class HazardLayer {
@@ -51,6 +68,7 @@ export class HazardLayer {
   private beams: Beam[] = [];
   private mines: Mine[] = [];
   private flashes: Flash[] = [];
+  private waves: Wave[] = [];
 
   constructor(scene: Phaser.Scene) {
     this.g = scene.add.graphics().setDepth(HAZARD_DEPTH);
@@ -68,7 +86,18 @@ export class HazardLayer {
     this.mines.push({ x, y, radius, explodeAtMs });
   }
 
-  update(nowMs: number, player: { x: number; y: number }, beamHitsPlayer: (seg: Segment, halfWidth: number) => boolean, onPlayerHit: () => void): void {
+  addWave(startMs: number, angle: number, alive?: () => boolean, follow?: () => { x: number; y: number }, glowFromMs: number | null = null): void {
+    const p = follow?.() ?? { x: 0, y: 0 };
+    this.waves.push({ x: p.x, y: p.y, angle, startMs, glowFromMs, hit: false, alive, follow });
+  }
+
+  update(
+    nowMs: number,
+    player: { x: number; y: number },
+    beamHitsPlayer: (seg: Segment, halfWidth: number) => boolean,
+    onPlayerHit: () => void,
+    waveHitsPlayer?: (cx: number, cy: number, angle: number, radius: number) => boolean,
+  ): void {
     this.telegraphs = this.telegraphs.filter((t) => nowMs < t.untilMs && (t.alive?.() ?? true));
     // a scheduled beam whose owner died is cancelled; a beam already firing finishes
     this.beams = this.beams.filter((b) => nowMs < b.untilMs && !((nowMs < b.fromMs || b.follow) && b.alive && !b.alive()));
@@ -95,6 +124,22 @@ export class HazardLayer {
     }
     this.mines = remaining;
     this.flashes = this.flashes.filter((f) => nowMs < f.untilMs);
+
+    this.waves = this.waves.filter((w) => (nowMs >= w.startMs || (w.alive?.() ?? true)) && waveRadius(w.startMs, nowMs) <= DRONE_WAVE.maxRadius);
+    for (const w of this.waves) {
+      if (nowMs < w.startMs) {
+        if (w.follow) {
+          const p = w.follow();
+          w.x = p.x;
+          w.y = p.y;
+        }
+        continue;
+      }
+      if (!w.hit && waveHitsPlayer?.(w.x, w.y, w.angle, waveRadius(w.startMs, nowMs))) {
+        w.hit = true; // one hit per arc
+        onPlayerHit();
+      }
+    }
 
     this.g.clear();
     const mineBlink = Math.floor(nowMs / 100) % 2 === 1;
@@ -125,6 +170,26 @@ export class HazardLayer {
       this.g.lineBetween(b.seg.x1, b.seg.y1, b.seg.x2, b.seg.y2);
       this.g.lineStyle(Math.max(2, b.halfWidth), 0xffffff, 0.9);
       this.g.lineBetween(b.seg.x1, b.seg.y1, b.seg.x2, b.seg.y2);
+    }
+    for (const w of this.waves) {
+      if (nowMs < w.startMs) {
+        if (w.glowFromMs === null || nowMs < w.glowFromMs) continue;
+        const p = (nowMs - w.glowFromMs) / Math.max(1, w.startMs - w.glowFromMs); // 0 → 1
+        this.g.fillStyle(DRONE_WAVE.color, 0.25 + 0.5 * p);
+        this.g.fillCircle(w.x, w.y, 6 + 8 * p);
+        continue;
+      }
+      const r = waveRadius(w.startMs, nowMs);
+      const a0 = w.angle - DRONE_WAVE.halfSpreadRad;
+      const a1 = w.angle + DRONE_WAVE.halfSpreadRad;
+      this.g.lineStyle(DRONE_WAVE.halfThickness * 2, DRONE_WAVE.color, 0.85);
+      this.g.beginPath();
+      this.g.arc(w.x, w.y, r, a0, a1);
+      this.g.strokePath();
+      this.g.lineStyle(2, 0xffffff, 0.9);
+      this.g.beginPath();
+      this.g.arc(w.x, w.y, r, a0, a1);
+      this.g.strokePath();
     }
   }
 }

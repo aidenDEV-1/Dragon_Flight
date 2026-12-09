@@ -8,7 +8,6 @@ export const DRONE = {
   firstShotDelayMs: 1200,
   /** per-slot offset of the first shot so drones fire alternately */
   staggerMs: 667,
-  bulletSpeed: 330,
   /** how fast a drone catches up with its slot (fraction per second, clamped to 1 per frame) */
   followPerSec: 8,
   /** offsets from the fortress centre (140x80 texture); fortress drifts x 140..340 so every slot stays on screen */

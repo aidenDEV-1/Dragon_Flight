@@ -22,7 +22,6 @@ export const TextureKeys = {
   EnemyDefender: 'enemy-defender',
   EnemySniper: 'enemy-sniper',
   EnemyDrone: 'enemy-drone',
-  EnemyBulletDrone: 'bullet-enemy-drone',
   Meteor: 'bullet-meteor',
   EnemyDefenderS2: 'enemy-defender-s2',
   EnemyDefenderS1: 'enemy-defender-s1',
