@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAST_FIRE_INTERVAL_FACTOR, FAST_FIRE_LEVEL, fireIntervalMs, getWeaponSpec, MAX_POWER_LEVEL, nextPowerLevel } from '../../src/logic/weapon';
+import { FAST_FIRE_INTERVAL_FACTOR, FAST_FIRE_LEVEL, fireIntervalMs, getWeaponSpec, LATE_DAMAGE_STEP, MAX_POWER_LEVEL, nextPowerLevel } from '../../src/logic/weapon';
 
 const offsets = (lv: number) => getWeaponSpec(lv).shots.map((s) => s.offsetX);
 
@@ -124,7 +124,24 @@ describe('getWeaponSpec', () => {
   it('clamps invalid levels', () => {
     expect(getWeaponSpec(0)).toBe(getWeaponSpec(1));
     expect(getWeaponSpec(NaN)).toBe(getWeaponSpec(1));
-    expect(getWeaponSpec(99)).toBe(getWeaponSpec(24));
+    expect(getWeaponSpec(99)).toBe(getWeaponSpec(32));
+  });
+
+  it('Lv25-32 keep the Lv24 weapon of each evolution with +4% damage per level (provisional)', () => {
+    expect(MAX_POWER_LEVEL).toBe(32);
+    expect(LATE_DAMAGE_STEP).toBe(0.04);
+    for (const evo of ['pet', 'beam', 'ult'] as const) {
+      const top = getWeaponSpec(24, evo);
+      for (let lv = 25; lv <= 32; lv += 1) {
+        const s = getWeaponSpec(lv, evo);
+        expect(s.shots).toEqual(top.shots);
+        expect(s.look).toBe(top.look);
+        expect(s.petShots).toBe(top.petShots);
+        expect(s.pet2Shots).toBe(top.pet2Shots);
+        expect(s.speed).toBe(top.speed);
+        expect(s.damage).toBeCloseTo(top.damage * (1 + 0.04 * (lv - 24)), 2);
+      }
+    }
   });
 
   it('memoizes specs per level', () => {
@@ -133,10 +150,11 @@ describe('getWeaponSpec', () => {
 });
 
 describe('nextPowerLevel / fireIntervalMs', () => {
-  it('increments up to 24', () => {
+  it('increments up to 32', () => {
     expect(nextPowerLevel(1)).toBe(2);
     expect(nextPowerLevel(21)).toBe(22);
-    expect(nextPowerLevel(24)).toBe(24);
+    expect(nextPowerLevel(24)).toBe(25);
+    expect(nextPowerLevel(32)).toBe(32);
   });
 
   it('speeds up while rapid fire is active', () => {

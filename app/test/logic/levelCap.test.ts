@@ -3,12 +3,14 @@ import { allowPowerDrop, powerLevelCap } from '../../src/logic/levelCap';
 
 describe('powerLevelCap', () => {
   it.each([
-    [0, false, 8],
-    [0, true, 13],
-    [1, false, 19],
-    [1, true, 24],
-    [2, false, 24],
-    [5, true, 24],
+    [0, false, 6],
+    [0, true, 11],
+    [1, false, 17],
+    [1, true, 22],
+    [2, false, 27],
+    [2, true, 32],
+    [3, false, 32],
+    [5, true, 32],
   ])('bossesDefeated=%i bossAlive=%s → Lv%i', (defeated, alive, cap) => {
     expect(powerLevelCap(defeated, alive)).toBe(cap);
   });

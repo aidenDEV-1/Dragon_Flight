@@ -82,10 +82,10 @@ t.check('6 defeat: boss score +5000, bar hidden', d.boss === null && d.bossScore
 await t.game((s) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = 21; s.run.nextFireAtMs = 0; return 1; });
 await t.sleep(40);
 const shots = await t.game((s) => s.playerBullets.getChildren().filter((b) => b.active && !b.getData('pet')).length);
-await t.game((s) => { s.run.powerLevel = 24; const o = Math.random; Math.random = () => 0.1; s.dropPowerup(s.player.x, s.player.y - 20); Math.random = o; return 1; });
+await t.game((s) => { s.run.powerLevel = 32; const o = Math.random; Math.random = () => 0.1; s.dropPowerup(s.player.x, s.player.y - 20); Math.random = o; return 1; });
 await t.sleep(400);
 const rapid = await t.game((s) => s.run.rapidFireUntilMs - s.run.elapsedMs);
-t.check('8 Lv21 fires 5 per shot, P at max (Lv24) → rapid fire', shots > 0 && shots % 5 === 0 && rapid > 4000, { shots, rapid });
+t.check('8 Lv21 fires 5 per shot, P at max (Lv32) → rapid fire', shots > 0 && shots % 5 === 0 && rapid > 4000, { shots, rapid });
 
 // 9. fortress at cycle 2
 await setTime(t, 254500, 254000);

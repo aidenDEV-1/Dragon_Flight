@@ -47,7 +47,7 @@ await t.sleep(1200);
 const pet2 = await t.game((s) => ({ visible: s.pet2.visible, dx: Math.round(s.pet2.x - s.player.x) }));
 await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet2.png` });
 t.check('pet evolution adds a second pet on the right', pet2.visible && Math.abs(pet2.dx - 34) < 8, pet2);
-await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); s.run.powerLevel = 24; s.run.spawnAccumulatorMs = 0; return 1; }); // back to max for the pickup checks
+await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); s.run.powerLevel = 32; s.run.spawnAccumulatorMs = 0; return 1; }); // back to max for the pickup checks
 // item icons: 28px boxes for every kind, upright (no spin)
 const icons = await t.game((s) => {
   // stray drops (enemy kills earlier in the suite) would add bodies to the count below
@@ -102,19 +102,19 @@ const after = await t.game((s) => ({ hp: s.run.health.hp, shield: s.run.health.s
 await t.sleep(50);
 const ring = await t.game((s) => s.shieldRing.visible);
 t.check('shield absorbs hit', after.hp === 3 && !after.shield && !ring, after);
-// P level caps: Lv8 before the first boss; falling P count toward the cap; the extra P becomes one coin
+// P level caps: Lv6 before the first boss; falling P count toward the cap; the extra P becomes one coin
 const capped = await t.game((s) => {
   s.powerCapOn = true;
   s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
   s.coins.getChildren().forEach((c) => c.active && c.disableBody(true, true));
   s.run.bossesDefeated = 0;
-  s.run.powerLevel = 7;
+  s.run.powerLevel = 5;
   const orig = Math.random; Math.random = () => 0.1; // power
   s.dropPowerup(240, 100);
   s.dropPowerup(280, 100);
   Math.random = orig;
   const r = { boss: !!s.boss, power: s.powerups.getChildren().filter((p) => p.active && p.getData('kind') === 'power').length, coins: s.coins.countActive(true) };
-  s.run.bossesDefeated = 1; // stage cap 19: Lv7 + 1 falling is fine
+  s.run.bossesDefeated = 1; // stage cap 17: Lv5 + 1 falling is fine
   Math.random = () => 0.1; s.dropPowerup(320, 100); Math.random = orig;
   r.after = s.powerups.getChildren().filter((p) => p.active && p.getData('kind') === 'power').length;
   s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));

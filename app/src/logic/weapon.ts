@@ -3,7 +3,7 @@
 /** Visual id of a player bullet; GameScene maps it to a texture key. */
 export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'leaf' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'dragon17' | 'dragon18' | 'dragon19' | 'dragon20' | 'dragon21' | 'beam8' | 'beam11' | 'beam14';
 
-/** Lv22-24 branch, chosen once per run when the weapon first reaches EVOLUTION_LEVEL. */
+/** Lv22+ branch, chosen once per run when the weapon first reaches EVOLUTION_LEVEL. */
 export type Evolution = 'pet' | 'beam' | 'ult';
 
 /** All shots fly straight up; offsetX is relative to the player's x. */
@@ -31,7 +31,13 @@ export interface WeaponSpec {
 }
 
 export const MIN_POWER_LEVEL = 1;
-export const MAX_POWER_LEVEL = 24;
+export const MAX_POWER_LEVEL = 32;
+/**
+ * Lv25-32 (provisional until the Lv22-32 direction is decided): the chosen evolution's Lv24 weapon,
+ * damage +4% per level (Lv32 = x1.32).
+ */
+export const LATE_BASE_LEVEL = 24;
+export const LATE_DAMAGE_STEP = 0.04;
 export const EVOLUTION_LEVEL = 22;
 export const BEAM_SPEED = 900; // px/s
 export const PLAYER_BULLET_SPEED = 600; // px/s
@@ -138,6 +144,10 @@ const BEAMS: Record<number, { look: BulletLook; damage: number }> = {
 
 /** Lv22-24: Lv21 weapon, modified by the chosen evolution (null is treated like 'ult': plain Lv21 weapon). */
 function buildEvolvedSpec(lv: number, evolution: Evolution | null): WeaponSpec {
+  if (lv > LATE_BASE_LEVEL) {
+    const top = buildEvolvedSpec(LATE_BASE_LEVEL, evolution);
+    return { ...top, damage: Math.round(top.damage * (1 + LATE_DAMAGE_STEP * (lv - LATE_BASE_LEVEL)) * 100) / 100 };
+  }
   const base = buildSpec(21);
   if (evolution === 'pet') return { ...base, petShots: PET_EVOLUTION_LEFT_SHOTS, pet2Shots: lv - 19 }; // left 5, right 3/4/5
   if (evolution === 'beam') {

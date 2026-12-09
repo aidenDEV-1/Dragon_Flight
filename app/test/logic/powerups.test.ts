@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHealth } from '../../src/logic/playerHealth';
+import { MAX_POWER_LEVEL } from '../../src/logic/weapon';
 import { applyPowerup, nextBonusDelayMs, pickPowerupKind, POWERUP_WEIGHTS, PowerupKind, RICH_DROP, shouldDropPowerup, shouldForceUltDrop, ULT_GUARANTEE } from '../../src/logic/powerups';
 
 const target = (powerLevel = 1, hp = 3) => ({
@@ -62,7 +63,7 @@ describe('applyPowerup', () => {
   });
 
   it('starts rapid fire at max level and overwrites the remaining time', () => {
-    const first = applyPowerup(target(24), 'power', 1000);
+    const first = applyPowerup(target(MAX_POWER_LEVEL), 'power', 1000);
     expect(first.rapidFireUntilMs).toBe(6000);
     expect(first.message).toBe('RAPID FIRE!');
     const second = applyPowerup(first, 'power', 3000);
