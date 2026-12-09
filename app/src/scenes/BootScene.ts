@@ -418,9 +418,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image(TextureKeys.PlayerBolt6, `${base}breath-early-7.png`);
     this.load.image(TextureKeys.PlayerBolt7, `${base}breath-early-8.png`);
     this.load.image(TextureKeys.Leaf, `${base}breath-leaf.png`); // Lv4-8 side shots (green leaf)
-    this.load.image(TextureKeys.Crescent, `${base}breath-evo-9.png`);
-    this.load.image(TextureKeys.CrescentAmber, `${base}breath-evo-9.png`);
-    this.load.image(TextureKeys.CrescentOrange, `${base}breath-evo-9.png`);
+    this.load.image(TextureKeys.Crescent, `${base}breath-evo-3.png`); // Lv9-10, 3 lines
+    this.load.image(TextureKeys.CrescentAmber, `${base}breath-evo-4.png`); // Lv11-12, 4 lines
+    this.load.image(TextureKeys.CrescentOrange, `${base}breath-evo-5.png`); // Lv13, 5 lines
     this.load.image(TextureKeys.CrescentEmber, `${base}breath-evo-14.png`);
     this.load.image(TextureKeys.CrescentBlaze, `${base}breath-evo-15.png`);
     this.load.image(TextureKeys.CrescentInferno, `${base}breath-evo-16.png`);

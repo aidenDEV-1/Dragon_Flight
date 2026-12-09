@@ -42,8 +42,8 @@ export const LINE_SPACING_PX = 10;
  * they overlap the inner ones a little. The capsule is drawn in front, then the inner leaves (GameScene depths).
  */
 export const LEAF_OFFSETS_PX = [7, 19] as const;
-/** Lv9+ violet breath lines are spread wider than the capsules (5 lines: ±32px) */
-export const CRESCENT_SPACING_PX = 16;
+/** Lv9+ violet breath lines: line spacing = breath width (20), so the lines touch like the design sheet (5 lines: ±40px) */
+export const CRESCENT_SPACING_PX = 20;
 export const RAPID_FIRE_INTERVAL_FACTOR = 0.6;
 export const PET_START_LEVEL = 17;
 /** from the 5-line piercing breath (Lv13) on, shots come faster */
@@ -77,12 +77,12 @@ function leafVolley(leaves: 2 | 4): ShotSpec[] {
   return shots;
 }
 
-/** Lv9-13: start at 3 lines; levels that add no line raise damage and deepen the color instead */
+/** Lv9-13: look follows the line count (sheet panel 2/3/4); levels that add no line raise damage instead */
 const CRESCENT_EARLY: Record<number, { lines: number; look: BulletLook; damage: number }> = {
   9: { lines: 3, look: 'crescent', damage: 3.0 },
-  10: { lines: 3, look: 'crescentAmber', damage: 3.2 },
+  10: { lines: 3, look: 'crescent', damage: 3.2 },
   11: { lines: 4, look: 'crescentAmber', damage: 3.2 },
-  12: { lines: 4, look: 'crescentOrange', damage: 3.4 },
+  12: { lines: 4, look: 'crescentAmber', damage: 3.4 },
   13: { lines: 5, look: 'crescentOrange', damage: 3.4 },
 };
 

@@ -8,9 +8,9 @@ export interface CrescentStyle {
 }
 
 export const CRESCENT_STYLES: Record<CrescentLook, CrescentStyle> = {
-  crescent: { color: 0xe9d5ff }, // Lv9
-  crescentAmber: { color: 0xd8b4fe }, // Lv10-11
-  crescentOrange: { color: 0xc084fc }, // Lv12-13
+  crescent: { color: 0xe9d5ff }, // Lv9-10
+  crescentAmber: { color: 0xd8b4fe }, // Lv11-12
+  crescentOrange: { color: 0xc084fc }, // Lv13
   crescentEmber: { color: 0xa855f7 }, // Lv14
   crescentBlaze: { color: 0x9333ea }, // Lv15
   crescentInferno: { color: 0xd946ef }, // Lv16-21

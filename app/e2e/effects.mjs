@@ -1,4 +1,4 @@
-// Crescent look (Lv9-21 texture keys + glow-padded texture with a 14x11 hitbox); T02 muzzle flash, T03 hit sparks append below.
+// Crescent look (Lv9-21 texture keys + glow-padded texture with a 16x12 hitbox (32x24 texture px)); T02 muzzle flash, T03 hit sparks append below.
 import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 await t.start();
@@ -13,14 +13,14 @@ const isolate = () => t.game((s) => {
 });
 const fireAt = (lv) => t.game((s, lv) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return 1; }, lv);
 await isolate();
-for (const [lv, key, tw, th] of [[9, 'bullet-crescent', 32, 80], [10, 'bullet-crescent-amber', 32, 80], [12, 'bullet-crescent-orange', 32, 80], [14, 'bullet-crescent-ember', 34, 84], [15, 'bullet-crescent-blaze', 36, 88], [16, 'bullet-crescent-inferno', 40, 92], [21, 'bullet-crescent-inferno', 40, 92]]) {
+for (const [lv, key, tw, th, hbw] of [[9, 'bullet-crescent', 40, 88, 32], [10, 'bullet-crescent', 40, 88, 32], [12, 'bullet-crescent-amber', 40, 92, 32], [14, 'bullet-crescent-ember', 40, 100, 32], [15, 'bullet-crescent-blaze', 40, 104, 32], [16, 'bullet-crescent-inferno', 40, 108, 32], [21, 'bullet-crescent-inferno', 40, 108, 32]]) {
   await fireAt(lv);
   await t.sleep(40);
   const st = await t.game((s) => {
     const b = s.playerBullets.getChildren().find((x) => x.active && !x.getData('pet'));
     return { key: b.texture.key, w: b.width, h: b.height, bw: b.body.width, bh: b.body.height, ox: b.body.offset.x, oy: b.body.offset.y };
   });
-  t.check(`Lv${lv} crescent texture + 19.6x15.4 hitbox`, st.key === key && st.w === tw && st.h === th && Math.abs(st.bw - 19.6) < 0.01 && Math.abs(st.bh - 15.4) < 0.01 && st.ox === (tw - 28) / 2 && st.oy === 4, st);
+  t.check(`Lv${lv} breath texture + ${(hbw * 0.7).toFixed(1)}x16.8 hitbox`, st.key === key && st.w === tw && st.h === th && Math.abs(st.bw - hbw * 0.7) < 0.01 && Math.abs(st.bh - 16.8) < 0.01 && st.ox === (tw - hbw) / 2 && st.oy === 4, st);
   if (lv === 9 || lv === 16) { await t.sleep(200); await t.page.screenshot({ path: `${OUT}/effects-crescent-lv${lv}.png` }); }
 }
 // a bolt fired after a crescent must not keep the crescent's offset (pooled sprite)
@@ -37,10 +37,10 @@ const flashAfterFire = async (lv) => {
 const f5 = await flashAfterFire(5);
 t.check('no muzzle flash for bolts (Lv5)', !f5.visible, f5);
 const f9 = await flashAfterFire(9);
-t.check('Lv9 muzzle flash: light orange, 3 lines 16px apart (x1.4: 76px), in front of the ship', f9.visible && f9.w === 76 && f9.alpha > 0 && f9.tint === 0xe9d5ff && f9.dy === -28, f9);
+t.check('Lv9 muzzle flash: light violet, 3 lines 20px apart (x1.4: 87px), in front of the ship', f9.visible && f9.w === 87 && f9.alpha > 0 && f9.tint === 0xe9d5ff && f9.dy === -28, f9);
 const f13 = await flashAfterFire(13);
 await t.page.screenshot({ path: `${OUT}/effects-muzzle-lv13.png` });
-t.check('Lv13 muzzle flash spans 5 lines 16px apart (x1.4: 120px)', f13.visible && f13.w === 120, f13);
+t.check('Lv13 muzzle flash spans 5 lines 20px apart (x1.4: 143px)', f13.visible && f13.w === 143, f13);
 await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
 await t.sleep(150);
 const gone = await t.game((s) => s.muzzleFlash.visible);

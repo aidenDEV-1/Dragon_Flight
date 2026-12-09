@@ -91,18 +91,19 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
 };
 
 /** hitbox in texture px (HD textures: 2x the old 1x numbers; x sprite scale 0.7 = old x1.4 in the world) */
+// breath lines: 32 of the 40px-wide texture, so the touching lines leave ~6px gaps
 const BULLET_BODIES: Partial<Record<BulletLook, { w: number; h: number }>> = {
   bolt4: { w: 8, h: 28 },
   bolt5: { w: 10, h: 28 },
   bolt6: { w: 12, h: 28 },
   bolt7: { w: 14, h: 28 },
   leaf: { w: 24, h: 32 },
-  crescent: { w: 28, h: 22 },
-  crescentAmber: { w: 28, h: 22 },
-  crescentOrange: { w: 28, h: 22 },
-  crescentEmber: { w: 28, h: 22 },
-  crescentBlaze: { w: 28, h: 22 },
-  crescentInferno: { w: 28, h: 22 },
+  crescent: { w: 32, h: 24 },
+  crescentAmber: { w: 32, h: 24 },
+  crescentOrange: { w: 32, h: 24 },
+  crescentEmber: { w: 32, h: 24 },
+  crescentBlaze: { w: 32, h: 24 },
+  crescentInferno: { w: 32, h: 24 },
 };
 
 /** Stored on each player bullet via setData('shot', ...). */
@@ -585,7 +586,9 @@ export class GameScene extends Phaser.Scene {
     if (isCrescentLook(spec.look)) {
       this.muzzleFlashAtMs = this.run.elapsedMs;
       this.muzzleFlash.setTint(CRESCENT_STYLES[spec.look].color);
-      this.muzzleFlash.scaleX = (muzzleFlashWidthPx(spec.shots.length, CRESCENT_SPACING_PX) * PLAYER_ART_SCALE) / (MUZZLE_FLASH.textureWidth * RENDER_SCALE);
+      const n = spec.shots.length;
+      const spacing = n > 1 ? (spec.shots[n - 1].offsetX - spec.shots[0].offsetX) / (n - 1) : CRESCENT_SPACING_PX;
+      this.muzzleFlash.scaleX = (muzzleFlashWidthPx(n, spacing) * PLAYER_ART_SCALE) / (MUZZLE_FLASH.textureWidth * RENDER_SCALE);
     }
     for (const shot of spec.shots) {
       const look = shot.look ?? spec.look;

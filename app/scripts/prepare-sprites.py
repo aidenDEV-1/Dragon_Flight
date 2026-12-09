@@ -3,11 +3,11 @@
 Run from the repository root:  python3 -I app/scripts/prepare-sprites.py
 Needs Pillow. Outputs are committed so the game build never needs Python.
 - near-transparent noise (alpha < 40) becomes fully transparent
-- frames / projectiles are trimmed and sized for the 480x800 game at 1x
+- frames / projectiles are trimmed and sized in 1x units, saved at DENSITY (2x) pixels
 - the dragon frames get a small brightness/contrast/saturation lift (DRAGON_BOOST) to read on the dark background
 """
 from pathlib import Path
-from PIL import Image, ImageEnhance, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageStat
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'design-assets'
@@ -15,7 +15,7 @@ OUT = ROOT / 'app' / 'public' / 'assets' / 'sprites'
 ALPHA_MIN = 40
 # the dragon is dark purple on a dark navy background: lift it a little (brightness -> contrast -> saturation)
 DRAGON_BOOST = {'brightness': 1.35, 'contrast': 1.15, 'saturation': 1.15}
-# textures are drawn at 2x pixels: the game renders the 576x768 world on a 2x canvas (app/src/logic/artScale.ts RENDER_SCALE)
+# textures are drawn at 2x pixels: the game renders the 720x768 world on a 2x canvas (app/src/logic/artScale.ts RENDER_SCALE)
 DENSITY = 2
 
 
@@ -91,6 +91,30 @@ def middle_column(im, columns=5):
     return trim(im.crop((round(2 * w), 0, round(3 * w), im.height)))
 
 
+def shaped_column(sheet_cell, center_x, pitch, single):
+    """One line of a multi-line sheet panel, without the straight cut at its sides.
+
+    Crops `pitch` px around center_x (x in the trimmed cell), then multiplies its alpha by the single-flame
+    silhouette (panel 1, 90% wide, soft edge) so the neighbours' glow fades round instead of ending in a line.
+    """
+    c = trim(sheet_cell)
+    col = c.crop((round(center_x - pitch / 2), 0, round(center_x + pitch / 2), c.height))
+    w, h = col.size
+    m = single.getchannel('A').point(lambda v: 255 if v > 60 else 0)
+    mw = round(w * 0.9)
+    m = m.resize((mw, h), Image.LANCZOS)
+    mask = Image.new('L', (w, h), 0)
+    mask.paste(m, ((w - mw) // 2, 0))
+    mask = mask.filter(ImageFilter.GaussianBlur(w * 0.06))
+    col.putalpha(ImageChops.multiply(col.getchannel('A'), mask))
+    return trim(col)
+
+
+def stretch_to(im, w, h):
+    """Exact w x h (breath lines are drawn wider than the sheet so they touch at the game's line spacing)."""
+    return im.resize((w, h), Image.LANCZOS)
+
+
 def finalize(im):
     # resizing can bring back faint edge pixels: clean once more so no alpha 1..39 remains
     return clean(im)
@@ -131,10 +155,18 @@ def main():
     save('breath-leaf.png', fit(leaf_from_odd_sheet(odd), 16 * DENSITY, 30 * DENSITY))
 
     evo = clean(Image.open(SRC / 'dragon-attack-evolution-sheet.png'))
-    save('breath-evo-9.png', fit(trim(cell(evo, 0)), 16 * DENSITY, 40 * DENSITY))
-    save('breath-evo-14.png', fit(middle_column(cell(evo, 5)), 17 * DENSITY, 42 * DENSITY))
-    save('breath-evo-15.png', fit(middle_column(cell(evo, 6)), 18 * DENSITY, 44 * DENSITY))
-    save('breath-evo-16.png', fit(middle_column(cell(evo, 7)), 20 * DENSITY, 46 * DENSITY))
+    single = trim(cell(evo, 0))
+    # (cell, line center x in the trimmed cell, line pitch): the middle line of each panel; measured from the flame cores
+    # line width = line spacing (weapon.ts CRESCENT_SPACING_PX = 20) so neighbouring lines touch, as in the sheet
+    for name, (i, cx, pitch), h in (
+        ('breath-evo-3.png', (2, 155, 104), 44),   # Lv9-10, 3 lines
+        ('breath-evo-4.png', (3, 140, 94), 46),    # Lv11-12, 4 lines
+        ('breath-evo-5.png', (4, 202, 77), 48),    # Lv13, 5 lines
+        ('breath-evo-14.png', (5, 214, 77), 50),   # Lv14
+        ('breath-evo-15.png', (6, 212, 76), 52),   # Lv15
+        ('breath-evo-16.png', (7, 218, 77), 54),   # Lv16
+    ):
+        save(name, stretch_to(shaped_column(cell(evo, i), cx, pitch, single), 20 * DENSITY, h * DENSITY))
 
     flame = trim(clean(Image.open(SRC / 'dragon-breath-projectile.png')))
     fh = 320 * DENSITY
