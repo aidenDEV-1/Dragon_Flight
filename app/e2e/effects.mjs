@@ -13,7 +13,7 @@ const isolate = () => t.game((s) => {
 });
 const fireAt = (lv) => t.game((s, lv) => { s.playerBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true)); s.run.powerLevel = lv; s.run.nextFireAtMs = 0; return 1; }, lv);
 await isolate();
-for (const [lv, key, tw, th, hbw] of [[9, 'bullet-crescent', 40, 88, 32], [10, 'bullet-crescent', 40, 88, 32], [12, 'bullet-crescent-amber', 40, 92, 32], [14, 'bullet-crescent-ember', 40, 100, 32], [15, 'bullet-crescent-blaze', 40, 104, 32], [16, 'bullet-crescent-inferno', 40, 108, 32], [21, 'bullet-crescent-inferno', 40, 108, 32]]) {
+for (const [lv, key, tw, th, hbw] of [[9, 'bullet-crescent', 40, 88, 32], [10, 'bullet-crescent', 40, 88, 32], [12, 'bullet-crescent-amber', 40, 92, 32], [14, 'bullet-crescent-ember', 40, 100, 32], [15, 'bullet-crescent-blaze', 40, 104, 32], [16, 'bullet-crescent-inferno', 40, 108, 32], [17, 'bullet-dragon-17', 50, 108, 40], [21, 'bullet-dragon-21', 44, 110, 36]]) {
   await fireAt(lv);
   await t.sleep(40);
   const st = await t.game((s) => {

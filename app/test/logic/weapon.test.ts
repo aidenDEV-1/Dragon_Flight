@@ -6,7 +6,15 @@ const offsets = (lv: number) => getWeaponSpec(lv).shots.map((s) => s.offsetX);
 describe('getWeaponSpec', () => {
   it('has the expected line count for every level', () => {
     const counts = Array.from({ length: 21 }, (_, i) => getWeaponSpec(i + 1).shots.length);
-    expect(counts).toEqual([1, 2, 3, 3, 3, 5, 5, 5, 3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5]);
+    expect(counts).toEqual([1, 2, 3, 3, 3, 5, 5, 5, 3, 3, 4, 4, 5, 5, 5, 5, 4, 5, 5, 5, 5]);
+  });
+
+  it('Lv17 four dragon capsules span as wide as Lv16 five lines', () => {
+    const width = (lv: number, lineWidth: number) => {
+      const o = offsets(lv);
+      return o[o.length - 1] - o[0] + lineWidth;
+    };
+    expect(width(17, 25)).toBe(width(16, 20)); // 100
   });
 
   it('spaces capsules 10px and violet lines 20px apart, symmetric around the ship', () => {
@@ -16,8 +24,10 @@ describe('getWeaponSpec', () => {
     expect(offsets(9)).toEqual([-20, 0, 20]);
     expect(offsets(11)).toEqual([-30, -10, 10, 30]);
     expect(offsets(13)).toEqual([-40, -20, 0, 20, 40]);
-    expect(offsets(21)).toEqual([-40, -20, 0, 20, 40]);
-    expect(getWeaponSpec(22, 'pet').shots.map((s) => s.offsetX)).toEqual([-40, -20, 0, 20, 40]);
+    expect(offsets(17)).toEqual([-37.5, -12.5, 12.5, 37.5]); // 4 lines as wide as Lv16's 5
+    expect(offsets(18)).toEqual([-42, -21, 0, 21, 42]);
+    expect(offsets(21)).toEqual([-44, -22, 0, 22, 44]);
+    expect(getWeaponSpec(22, 'pet').shots.map((s) => s.offsetX)).toEqual([-44, -22, 0, 22, 44]);
     expect(getWeaponSpec(22, 'beam').shots.map((s) => s.offsetX)).toEqual([-8, 8]);
     for (let lv = 1; lv <= MAX_POWER_LEVEL; lv += 1) {
       expect(offsets(lv).reduce((a, b) => a + b, 0)).toBeCloseTo(0);
@@ -39,7 +49,11 @@ describe('getWeaponSpec', () => {
     [14, 'crescentEmber'],
     [15, 'crescentBlaze'],
     [16, 'crescentInferno'],
-    [21, 'crescentInferno'],
+    [17, 'dragon17'],
+    [18, 'dragon18'],
+    [19, 'dragon19'],
+    [20, 'dragon20'],
+    [21, 'dragon21'],
   ])('Lv%i looks like %s', (lv, look) => {
     expect(getWeaponSpec(lv).look).toBe(look);
   });
@@ -58,7 +72,7 @@ describe('getWeaponSpec', () => {
     [13, 3.4],
     [14, 3.5],
     [16, 4.5],
-    [17, 4.7],
+    [17, 5.9],
     [19, 5.1],
     [21, 5.5],
   ])('Lv%i deals %d per bullet', (lv, dmg) => {

@@ -424,6 +424,12 @@ export class BootScene extends Phaser.Scene {
     this.load.image(TextureKeys.CrescentEmber, `${base}breath-evo-14.png`);
     this.load.image(TextureKeys.CrescentBlaze, `${base}breath-evo-15.png`);
     this.load.image(TextureKeys.CrescentInferno, `${base}breath-evo-16.png`);
+    // Lv17-21: dragon-emblem capsules (design-assets/dragon-breath-level-04..08)
+    this.load.image(TextureKeys.DragonBreath17, `${base}breath-dragon-17.png`);
+    this.load.image(TextureKeys.DragonBreath18, `${base}breath-dragon-18.png`);
+    this.load.image(TextureKeys.DragonBreath19, `${base}breath-dragon-19.png`);
+    this.load.image(TextureKeys.DragonBreath20, `${base}breath-dragon-20.png`);
+    this.load.image(TextureKeys.DragonBreath21, `${base}breath-dragon-21.png`);
   }
 
   create(): void {

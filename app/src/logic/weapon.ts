@@ -1,7 +1,7 @@
 // Pure rules: must not import phaser.
 
 /** Visual id of a player bullet; GameScene maps it to a texture key. */
-export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'leaf' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'beam8' | 'beam11' | 'beam14';
+export type BulletLook = 'bolt4' | 'bolt5' | 'bolt6' | 'bolt7' | 'leaf' | 'crescent' | 'crescentAmber' | 'crescentOrange' | 'crescentEmber' | 'crescentBlaze' | 'crescentInferno' | 'dragon17' | 'dragon18' | 'dragon19' | 'dragon20' | 'dragon21' | 'beam8' | 'beam11' | 'beam14';
 
 /** Lv22-24 branch, chosen once per run when the weapon first reaches EVOLUTION_LEVEL. */
 export type Evolution = 'pet' | 'beam' | 'ult';
@@ -55,8 +55,6 @@ function clampLevel(level: number): number {
   return Math.min(MAX_POWER_LEVEL, Math.max(MIN_POWER_LEVEL, n));
 }
 
-const round1 = (x: number): number => Math.round(x * 10) / 10;
-
 function lines(n: number, spacing: number = LINE_SPACING_PX): ShotSpec[] {
   return Array.from({ length: n }, (_, i) => ({ offsetX: (i - (n - 1) / 2) * spacing }));
 }
@@ -92,6 +90,18 @@ const CRESCENT_BY_LEVEL: Record<number, { look: BulletLook; damage: number }> = 
   16: { look: 'crescentInferno', damage: 4.5 },
 };
 
+/**
+ * Lv17-21: dragon-emblem capsules (dragon-breath-level-04..08). Line spacing = capsule width so they touch.
+ * Lv17 has 4 lines but is as wide as Lv16's five (4 x 25 = 5 x 20); damage keeps the volley power rising.
+ */
+const DRAGON_BREATH: Record<number, { look: BulletLook; lines: number; spacing: number; damage: number }> = {
+  17: { look: 'dragon17', lines: 4, spacing: 25, damage: 5.9 },
+  18: { look: 'dragon18', lines: 5, spacing: 21, damage: 4.9 },
+  19: { look: 'dragon19', lines: 5, spacing: 21, damage: 5.1 },
+  20: { look: 'dragon20', lines: 5, spacing: 22, damage: 5.3 },
+  21: { look: 'dragon21', lines: 5, spacing: 22, damage: 5.5 },
+};
+
 function buildSpec(lv: number): WeaponSpec {
   const factor = lv >= FAST_FIRE_LEVEL ? FAST_FIRE_INTERVAL_FACTOR : 1;
   const intervalMs = Math.round((250 - ((lv - 1) * 110) / 20) * factor);
@@ -106,11 +116,12 @@ function buildSpec(lv: number): WeaponSpec {
     return { ...base, shots: lines(e.lines, CRESCENT_SPACING_PX), look: e.look, damage: e.damage, pierce: true };
   }
   if (lv <= 16) return { ...base, shots: lines(5, CRESCENT_SPACING_PX), ...CRESCENT_BY_LEVEL[lv], pierce: true };
+  const d = DRAGON_BREATH[lv];
   return {
     intervalMs,
-    shots: lines(5, CRESCENT_SPACING_PX),
-    look: 'crescentInferno',
-    damage: round1(4.5 + (lv - 16) * 0.2),
+    shots: lines(d.lines, d.spacing),
+    look: d.look,
+    damage: d.damage,
     pierce: true,
     petShots: lv - (PET_START_LEVEL - 1),
     speed: PLAYER_BULLET_SPEED,

@@ -85,6 +85,11 @@ const BULLET_TEXTURES: Record<BulletLook, string> = {
   crescentEmber: TextureKeys.CrescentEmber,
   crescentBlaze: TextureKeys.CrescentBlaze,
   crescentInferno: TextureKeys.CrescentInferno,
+  dragon17: TextureKeys.DragonBreath17,
+  dragon18: TextureKeys.DragonBreath18,
+  dragon19: TextureKeys.DragonBreath19,
+  dragon20: TextureKeys.DragonBreath20,
+  dragon21: TextureKeys.DragonBreath21,
   beam8: TextureKeys.Beam8,
   beam11: TextureKeys.Beam11,
   beam14: TextureKeys.Beam14,
@@ -104,6 +109,11 @@ const BULLET_BODIES: Partial<Record<BulletLook, { w: number; h: number }>> = {
   crescentEmber: { w: 32, h: 24 },
   crescentBlaze: { w: 32, h: 24 },
   crescentInferno: { w: 32, h: 24 },
+  dragon17: { w: 40, h: 24 },
+  dragon18: { w: 34, h: 24 },
+  dragon19: { w: 34, h: 24 },
+  dragon20: { w: 36, h: 24 },
+  dragon21: { w: 36, h: 24 },
 };
 
 /** Stored on each player bullet via setData('shot', ...). */

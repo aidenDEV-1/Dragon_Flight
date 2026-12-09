@@ -115,6 +115,24 @@ def stretch_to(im, w, h):
     return im.resize((w, h), Image.LANCZOS)
 
 
+def capsule(path, center_x, pitch, y0, y1, margin=12):
+    """One capsule of a dragon-breath-level image (capsules side by side, glow touching).
+
+    Crops `pitch` px around center_x and rows y0-margin..y1+margin, then a soft stadium mask (94% wide) fades the
+    neighbours' glow so the sides are round instead of cut straight.
+    """
+    im = Image.open(path).convert('RGBA')
+    c = im.crop((round(center_x - pitch / 2), y0 - margin, round(center_x + pitch / 2), y1 + margin))
+    w, h = c.size
+    mw = round(w * 0.94)
+    x0 = (w - mw) // 2
+    mask = Image.new('L', (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((x0, 0, x0 + mw - 1, h - 1), radius=mw // 2, fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(w * 0.05))
+    c.putalpha(ImageChops.multiply(c.getchannel('A'), mask))
+    return clean(c)
+
+
 def finalize(im):
     # resizing can bring back faint edge pixels: clean once more so no alpha 1..39 remains
     return clean(im)
@@ -167,6 +185,17 @@ def main():
         ('breath-evo-16.png', (7, 218, 77), 54),   # Lv16
     ):
         save(name, stretch_to(shaped_column(cell(evo, i), cx, pitch, single), 20 * DENSITY, h * DENSITY))
+
+    # Lv17-21: one capsule of each dragon-breath-level image (444x444, transparent). (center x, pitch, top, bottom) are
+    # measured from the dragon emblems and the alpha>128 rows; size = image px x 0.285 (Lv17: 88 px pitch -> 25)
+    for lv, (img, cx, pitch, y0, y1), (w, h) in (
+        (17, ('dragon-breath-level-04.png', 176, 88, 143, 311), (25, 54)),  # 4 capsules
+        (18, ('dragon-breath-level-05.png', 222, 73, 148, 295), (21, 48)),
+        (19, ('dragon-breath-level-06.png', 222, 74, 144, 297), (21, 49)),
+        (20, ('dragon-breath-level-07.png', 222, 75, 138, 299), (22, 52)),
+        (21, ('dragon-breath-level-08.png', 223, 76, 134, 306), (22, 55)),
+    ):
+        save(f'breath-dragon-{lv}.png', stretch_to(capsule(SRC / img, cx, pitch, y0, y1), w * DENSITY, h * DENSITY))
 
     flame = trim(clean(Image.open(SRC / 'dragon-breath-projectile.png')))
     fh = 320 * DENSITY
