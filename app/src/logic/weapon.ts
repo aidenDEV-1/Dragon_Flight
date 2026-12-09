@@ -22,7 +22,7 @@ export interface WeaponSpec {
   damage: number;
   /** crescent bullets pass through enemies, hitting each target once */
   pierce: boolean;
-  /** first pet's shots per volley (0 below Lv17) */
+  /** left pet's shots per volley (pet evolution only; 0 otherwise) */
   petShots: number;
   /** bullet speed px/s (PLAYER_BULLET_SPEED unless the beam evolution) */
   speed: number;
@@ -45,7 +45,8 @@ export const LEAF_OFFSETS_PX = [7, 19] as const;
 /** Lv9+ violet breath lines: line spacing = breath width (20), so the lines touch like the design sheet (5 lines: ±40px) */
 export const CRESCENT_SPACING_PX = 20;
 export const RAPID_FIRE_INTERVAL_FACTOR = 0.6;
-export const PET_START_LEVEL = 17;
+/** pet evolution (Lv22-24): the left pet fires this many per volley, the right pet 3/4/5 (pet2Shots) */
+export const PET_EVOLUTION_LEFT_SHOTS = 5;
 /** from the 5-line piercing breath (Lv13) on, shots come faster */
 export const FAST_FIRE_LEVEL = 13;
 export const FAST_FIRE_INTERVAL_FACTOR = 0.85;
@@ -123,7 +124,7 @@ function buildSpec(lv: number): WeaponSpec {
     look: d.look,
     damage: d.damage,
     pierce: true,
-    petShots: lv - (PET_START_LEVEL - 1),
+    petShots: 0, // no pet before the Lv22 pet evolution
     speed: PLAYER_BULLET_SPEED,
     pet2Shots: 0,
   };
@@ -138,7 +139,7 @@ const BEAMS: Record<number, { look: BulletLook; damage: number }> = {
 /** Lv22-24: Lv21 weapon, modified by the chosen evolution (null is treated like 'ult': plain Lv21 weapon). */
 function buildEvolvedSpec(lv: number, evolution: Evolution | null): WeaponSpec {
   const base = buildSpec(21);
-  if (evolution === 'pet') return { ...base, pet2Shots: lv - 19 }; // 3, 4, 5
+  if (evolution === 'pet') return { ...base, petShots: PET_EVOLUTION_LEFT_SHOTS, pet2Shots: lv - 19 }; // left 5, right 3/4/5
   if (evolution === 'beam') {
     return { ...base, shots: [{ offsetX: -8 }, { offsetX: 8 }], ...BEAMS[lv], pierce: true, speed: BEAM_SPEED };
   }

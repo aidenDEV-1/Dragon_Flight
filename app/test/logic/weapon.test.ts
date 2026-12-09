@@ -101,10 +101,12 @@ describe('getWeaponSpec', () => {
     expect(getWeaponSpec(21).pierce).toBe(true);
   });
 
-  it('adds pet missiles from Lv17', () => {
-    expect(getWeaponSpec(16).petShots).toBe(0);
-    expect(getWeaponSpec(17).petShots).toBe(1);
-    expect(getWeaponSpec(21).petShots).toBe(5);
+  it('has no pet before the Lv22 pet evolution', () => {
+    for (let lv = 1; lv <= 21; lv += 1) expect(getWeaponSpec(lv).petShots).toBe(0);
+    expect(getWeaponSpec(22, 'pet').petShots).toBe(5);
+    expect(getWeaponSpec(24, 'pet').petShots).toBe(5);
+    expect(getWeaponSpec(22, 'beam').petShots).toBe(0);
+    expect(getWeaponSpec(24, 'ult').petShots).toBe(0);
   });
 
   it('shortens the interval from 250ms to 119ms (x0.85 from Lv13)', () => {

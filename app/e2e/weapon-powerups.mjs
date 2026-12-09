@@ -21,15 +21,11 @@ for (const lv of [1, 4, 6, 9, 14, 17, 21]) {
   await t.page.screenshot({ path: `${OUT}/weapon-powerups-lv${lv}.png` });
 }
 await t.game((s) => { s.run.powerLevel = 21; return 1; });
-// pet (Lv17+): visible, fires straight-up shots; hidden again below Lv17
+// no pet before the pet evolution (the Lv17-21 pet was removed)
 await t.sleep(1200);
-const pet = await t.game((s) => ({ visible: s.pet.visible, dx: Math.round(s.pet.x - s.player.x), shots: s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).length, homing: s.playerBullets.getChildren().some((b) => b.active && b.getData('pet') && b.getData('homing')) }));
-await t.page.screenshot({ path: `${OUT}/weapon-powerups-pet.png` });
-await t.game((s) => { s.run.powerLevel = 16; return 1; });
-await t.sleep(80);
-const petHidden = await t.game((s) => !s.pet.visible);
-await t.game((s) => { s.run.powerLevel = 24; return 1; }); // max level: P gives rapid fire
-t.check('pet at Lv21 fires straight-up shots, hidden at Lv16', pet.visible && Math.abs(pet.dx + 34) < 8 && pet.shots >= 5 && pet.homing === false && petHidden, { ...pet, petHidden });
+const noPet = await t.game((s) => ({ pet: s.pet.visible, shots: s.playerBullets.getChildren().filter((b) => b.active && b.getData('pet')).length }));
+t.check('no pet at Lv21 (pets come only with the Lv22 pet evolution)', !noPet.pet && noPet.shots === 0, noPet);
+await t.game((s) => { s.run.powerLevel = 24; return 1; }); // pet evolution (lib.mjs): left pet 5 shots
 // pets ignore enemies: one enemy on the far left → pet shots still fly straight up
 await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
@@ -54,6 +50,9 @@ t.check('pet evolution adds a second pet on the right', pet2.visible && Math.abs
 await t.game((s) => { s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true)); s.run.powerLevel = 24; s.run.spawnAccumulatorMs = 0; return 1; }); // back to max for the pickup checks
 // item icons: 28px boxes for every kind, upright (no spin)
 const icons = await t.game((s) => {
+  // stray drops (enemy kills earlier in the suite) would add bodies to the count below
+  s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true));
+  s.run.spawnAccumulatorMs = -1e12;
   const out = {};
   for (const [kind, r, x] of [['power', 0.1, 60], ['shield', 0.7, 100], ['heal', 0.9, 140], ['ult', 0.99, 180]]) {
     const orig = Math.random; Math.random = () => r; s.dropPowerup(x, 100); Math.random = orig;
@@ -66,7 +65,7 @@ await t.sleep(300);
 // arcade re-sizes a body for the sprite scale on the next physics step: read the bodies after it
 const itemBodies = await t.game((s) => s.powerups.getChildren().filter((p) => p.active).map((p) => ({ bw: p.body.width, bh: p.body.height })));
 await t.page.screenshot({ path: `${OUT}/items-icons.png` });
-await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); return 1; });
+await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disableBody(true, true)); s.run.spawnAccumulatorMs = 0; return 1; });
 t.check('item icons (incl. ULT) are upright 28px boxes drawn 1.3x', icons.ult.key === 'powerup-ult' && Object.values(icons).every((i) => i.w === 56 && i.h === 56 && i.spin === 0 && i.rot === 0) && itemBodies.length === 4 && itemBodies.every((b) => Math.abs(b.bw - 36.4) < 0.01 && Math.abs(b.bh - 36.4) < 0.01), { icons, itemBodies });
 // items follow the ship like coins once within 60px; far items keep falling straight
 await t.game((s) => {
