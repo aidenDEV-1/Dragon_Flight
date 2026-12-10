@@ -1,0 +1,6 @@
+# 보스 그림 (git 제외)
+
+- 이 폴더에 `boss-dragon.png`가 있으면 보스(포격함·요새)가 드래곤 그림으로 나온다. 없으면 예전 도형 보스가 나온다.
+- 만드는 법: 저장소 루트에서 `python3 -I app/scripts/prepare-sprites.py`를 실행한다. 원본 `design-assets/dragon-boss-face-direct-photo-centered-elongated.png`가 필요하다. 만든 뒤 dev 서버를 다시 켜거나 다시 빌드한다.
+- **git에 올라가지 않는다.** 본인 사진이 들어 있고 저장소와 GitHub Pages가 공개이기 때문이다. 그래서 GitHub Pages 공개본에는 도형 보스가 보인다.
+- 회사 안에서만 쓰는 배포(Azure)를 만들 때: 배포 파이프라인이 비공개 저장소(예: Azure Blob Storage)에서 이 파일을 이 경로로 내려받은 뒤 `npm run build` 하면 배포본에 들어간다.

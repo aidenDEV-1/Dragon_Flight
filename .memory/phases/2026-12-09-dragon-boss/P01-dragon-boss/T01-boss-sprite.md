@@ -1,6 +1,6 @@
 # Task: T01 드래곤 보스 스프라이트 자르기(git 제외)
 
-## Status: in_progress
+## Status: done
 
 ## Goal
 `python3 -I app/scripts/prepare-sprites.py`를 돌리면 `design-assets/dragon-boss-face-direct-photo-centered-elongated.png`에서 꼬리를 잘라내고 턱 아래 목 끝을 지운 보스 스프라이트 `app/src/assets/boss/boss-dragon.png`(480×448, RGBA)가 생긴다. 이 파일은 사용자 본인 사진이 들어 있어 git에 올라가지 않는다. T02가 이 파일을 게임에 붙인다.
@@ -106,6 +106,6 @@ Task: T01-boss-sprite
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

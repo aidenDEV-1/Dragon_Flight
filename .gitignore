@@ -16,3 +16,7 @@ dragon-preview.png
 # employee profile photos (Entra ID): never commit
 app/src/assets/faces/*
 !app/src/assets/faces/README.md
+
+# boss art with the user's own photo: kept out of the public repo / GitHub Pages
+app/src/assets/boss/*
+!app/src/assets/boss/README.md

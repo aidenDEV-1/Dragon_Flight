@@ -1,11 +1,12 @@
 """Turn the design assets (design-assets/, not committed) into game sprites (app/public/assets/sprites/).
 
 Run from the repository root:  python3 -I app/scripts/prepare-sprites.py
-Needs Pillow and numpy. Outputs are committed so the game build never needs Python.
+Needs Pillow and numpy. Outputs are committed so the game build never needs Python (except the boss dragon).
 - near-transparent noise (alpha < 40) becomes fully transparent
 - frames / projectiles are trimmed and sized in 1x units, saved at DENSITY (2x) pixels
 - the dragon frames get a small brightness/contrast/saturation lift (DRAGON_BOOST) to read on the dark background
 - enemy UFOs are cut from design-assets/ufo-ref/ufo-reference*.png (navy background keyed out), each dome aligned to the game's face window
+- the boss dragon is cut from design-assets/dragon-boss-*.png into app/src/assets/boss/ (gitignored: it has the user's photo)
 """
 from pathlib import Path
 import numpy as np
@@ -187,6 +188,13 @@ UFO_SHIPS = {
 }
 UFO_SIZE = {'normal': 36, 'charger': 36, 'sniper': 36, 'drone': 26, 'defender': 42, 'defender-broken': 42}  # 1x units (= UFO_SIZE)
 
+# Boss: the user's dragon illustration (has the user's own photo: output is gitignored, see app/src/assets/boss/README.md)
+BOSS_SRC = 'dragon-boss-face-direct-photo-centered-elongated.png'  # 1086x1448, transparent
+BOSS_OUT = ROOT / 'app' / 'src' / 'assets' / 'boss' / 'boss-dragon.png'
+BOSS_CUT = 400  # source rows above this (the long tail) are dropped; wings start here
+BOSS_NECK = (530, 1277, 563, 1290)  # (x0, y0, x1, y1) source box: the dragon's neck tip under the chin, made transparent
+BOSS_TEX = (480, 448)  # texture px (2x): app/src/logic/bossArt.ts BOSS_ART.textureWidth/Height
+
 
 def ufo_keyed(path, bg, labels_y):
     """Whole illustration as RGBA: background keyed out, edge colours un-mixed from it, labels removed."""
@@ -210,6 +218,25 @@ def ufo_sprites():
         im = full[src].crop((round(x0), round(y0), round(x0 + 100 * unit), round(y0 + 100 * unit)))  # outside = transparent
         px = UFO_SIZE[kind] * DENSITY
         save(f'enemy-ufo-{kind}.png', finalize(im.resize((px, px), Image.LANCZOS)))
+
+
+def boss_dragon():
+    src = SRC / BOSS_SRC
+    if not src.exists():
+        print('skip boss-dragon.png (no', src.name, ')')
+        return
+    a = np.array(Image.open(src).convert('RGBA'))
+    x0, y0, x1, y1 = BOSS_NECK
+    a[y0:y1, x0:x1, 3] = 0
+    body = a[BOSS_CUT:]
+    solid = body[:, :, 3] > 128
+    ys = np.where(solid.any(axis=1))[0]
+    xs = np.where(solid.any(axis=0))[0]
+    box = (int(xs.min()), BOSS_CUT + int(ys.min()), int(xs.max()) + 1, BOSS_CUT + int(ys.max()) + 1)
+    im = clean(Image.fromarray(a).crop(box).resize(BOSS_TEX, Image.LANCZOS))
+    BOSS_OUT.parent.mkdir(parents=True, exist_ok=True)
+    im.save(BOSS_OUT)
+    print(BOSS_OUT.name, im.size, 'from box', box)
 
 
 def main():
@@ -274,6 +301,7 @@ def main():
     save('ult-dragon-flame.png', flame.resize((round(flame.width * fh / flame.height), fh), Image.LANCZOS))
 
     ufo_sprites()
+    boss_dragon()
 
 
 if __name__ == '__main__':
