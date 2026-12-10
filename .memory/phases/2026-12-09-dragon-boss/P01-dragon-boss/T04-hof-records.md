@@ -1,6 +1,6 @@
 # Task: T04 명예의 전당 기록(이 브라우저)
 
-## Status: pending
+## Status: done
 
 ## Goal
 한 판이 끝날 때마다 그 판의 점수와 5가지 횟수(피격·체력 아이템·아이템 사용·궁극기·대시)가 localStorage `skyadventure.hof`에 반영된다. 상위 7판은 순위로 남고, 5가지는 "한 판 최다" 값만 남는다. 상점에서 살 때마다 누적 구매 횟수가 1 오른다. T05 화면이 이 데이터를 그대로 보여 준다. 이번 Task에는 화면이 없다.
@@ -233,6 +233,6 @@ Task: T04-hof-records
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

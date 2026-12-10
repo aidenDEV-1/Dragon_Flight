@@ -247,6 +247,7 @@ export class GameScene extends Phaser.Scene {
     // a full gauge is spent first; a stored charge leaves the gauge untouched (it keeps filling)
     if (source === 'gauge') this.run.ultGauge = 0;
     else this.run.ultCharges -= 1;
+    this.run.counters.ults += 1;
     for (const enemy of this.enemies.getChildren() as Sprite[]) {
       if (!enemy.active || isInvulnerableKind(getEnemyState(enemy).kind)) continue;
       // on-screen enemies only (ones still waiting above the screen survive)
@@ -278,6 +279,7 @@ export class GameScene extends Phaser.Scene {
     if (this.run.shopShield <= 0 || this.run.health.shield) return; // already shielded: keep the item
     this.run.shopShield -= 1;
     takeItem('shield');
+    this.run.counters.items += 1;
     this.run.health = { ...this.run.health, shield: true };
     this.hud.flash('SHIELD!');
   };
@@ -289,6 +291,7 @@ export class GameScene extends Phaser.Scene {
     const next = tryStartDash(this.run.dash, a.x, a.y, now);
     if (next === this.run.dash) return; // not ready or no direction
     this.run.dash = next;
+    this.run.counters.dashes += 1;
     this.run.health = { ...this.run.health, invincibleUntilMs: Math.max(this.run.health.invincibleUntilMs, now + DASH.invincibleMs) };
     this.nextGhostAtMs = 0; // first afterimage on the next movement update
   };
@@ -303,7 +306,10 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT); // world stays 720x768 (the canvas is 2x)
     this.run = createRunState();
     // shop items: a bought ultimate is spent now (the run starts with ULT ×1); a bought shield waits for Q
-    if (takeItem('ult')) this.run.ultCharges += 1;
+    if (takeItem('ult')) {
+      this.run.ultCharges += 1;
+      this.run.counters.items += 1;
+    }
     this.run.shopShield = loadInventory().shield;
     this.powerCapOn = true;
     this.ultGuaranteeOn = true;
@@ -1055,6 +1061,8 @@ export class GameScene extends Phaser.Scene {
     if (!powerup.active || this.ultIntroOpen) return;
     powerup.disableBody(true, true);
     const kind = powerup.getData('kind') as PowerupKind;
+    this.run.counters.items += 1;
+    if (kind === 'heal') this.run.counters.heals += 1;
     // safety net (normally unreachable: falling P already count toward the cap)
     if (kind === 'power' && this.powerCapOn && this.run.powerLevel < MAX_POWER_LEVEL
         && this.run.powerLevel >= powerLevelCap(this.run.bossesDefeated, this.boss !== null)) {
@@ -1121,6 +1129,7 @@ export class GameScene extends Phaser.Scene {
     if (this.run.isOver || this.festivalStartMs !== null) return; // the festival is safe
     const result = applyHit(this.run.health, this.run.elapsedMs);
     this.run.health = result.state;
+    if (result.damaged || result.shieldBroken) this.run.counters.hits += 1;
     if (result.damaged) this.cameras.main.shake(120, 0.008);
     if (result.shieldBroken) {
       this.hud.flash('SHIELD BREAK');
@@ -1150,6 +1159,7 @@ export class GameScene extends Phaser.Scene {
       coins: this.run.coins,
       bossScore: this.run.bossScore,
       cleared,
+      counters: { ...this.run.counters },
     };
     this.time.delayedCall(GAME_OVER_DELAY_MS, () => this.scene.start(SceneKeys.GameOver, data));
   }

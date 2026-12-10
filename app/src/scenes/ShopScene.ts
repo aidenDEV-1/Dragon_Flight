@@ -3,6 +3,7 @@ import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_WIDTH } from '../config/constants';
 import { SceneKeys } from '../config/keys';
 import { loadCoinBank } from '../logic/coinBank';
+import { recordShopBuy } from '../logic/hallOfFame';
 import { buyItem, loadInventory, SHOP_ITEMS, type ShopItem } from '../logic/shop';
 
 /** card centers: shield left, ultimate right */
@@ -64,7 +65,10 @@ export class ShopScene extends Phaser.Scene {
 
   private buy(item: ShopItem): void {
     const r = buyItem(item);
-    if (r.ok) this.showMessage(`${SHOP_ITEMS[item].title} 구매 완료!`, COLORS.accent);
+    if (r.ok) {
+      recordShopBuy();
+      this.showMessage(`${SHOP_ITEMS[item].title} 구매 완료!`, COLORS.accent);
+    }
     else if (r.reason === 'owned') this.showMessage('이미 보유 중입니다 (1개까지)', COLORS.muted);
     else this.showMessage('코인이 부족합니다', COLORS.danger);
     this.refresh();
