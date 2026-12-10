@@ -146,4 +146,4 @@ Task: T02-title-text-font
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: 40554b5
+- commit: d68ab7e

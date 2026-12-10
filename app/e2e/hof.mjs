@@ -39,6 +39,20 @@ t.check('title 2nd panel opens the hall of fame', true, '');
 await t.page.keyboard.press('Escape');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));
 await t.sleep(150);
+// the screen art keeps its full frame after the hover pieces were cut (second visit to the title)
+const bgW = await t.page.evaluate(() => window.__SKY_GAME__.scene.getScene('Title').children.list.find((o) => o.texture?.key === 'screen-title' && o.depth === -1).displayWidth);
+t.check('title background is whole on a second visit (hover frames do not replace it)', bgW === 720, bgW);
+const hv = () => t.page.evaluate(() => { const h = window.__SKY_GAME__.scene.getScene('Title').hovers; return { hof: h.hof.amount, shop: h.shop.amount, start: h.start.amount, arrow: h.hof.arrows[0].visible, art: Math.round(h.hof.art.scaleX * 1000) / 1000 }; });
+await t.page.mouse.move(359, 246); await t.sleep(250);
+const hv1 = await hv();
+await t.page.screenshot({ path: `${OUT}/title-hover-hof.png` });
+await t.page.mouse.move(359, 526); await t.sleep(250);
+const hv2 = await hv();
+await t.page.screenshot({ path: `${OUT}/title-hover-start.png` });
+await t.page.mouse.move(40, 740); await t.sleep(250);
+const hv3 = await hv();
+t.check('title hover: the button grows (1.06) with arrows, follows the pointer, off outside',
+  hv1.hof === 1 && hv1.arrow && hv1.art === 0.53 && hv1.shop === 0 && hv2.start === 1 && hv2.hof === 0 && hv3.hof + hv3.shop + hv3.start === 0, { hv1, hv2, hv3 });
 await t.page.screenshot({ path: `${OUT}/title.png` });
 const tf = await t.page.evaluate(() => {
   const s = window.__SKY_GAME__.scene.getScene('Title');
@@ -58,6 +72,9 @@ await t.sleep(100);
 const g = await t.page.evaluate(() => ({ state: window.__SKY_GAME__.scene.getScene('Title').state, game: window.__SKY_GAME__.scene.isActive('Game') }));
 await t.page.screenshot({ path: `${OUT}/title-guide.png` });
 t.check('Space opens the how-to guide (game not started yet)', g.state === 'guide' && !g.game, g);
+await t.page.mouse.move(359, 246); await t.sleep(250);
+const hv4 = await hv();
+t.check('no hover while the guide is open', hv4.hof === 0 && hv4.start === 0, hv4);
 await t.sleep(150);
 await t.page.keyboard.press('Space');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));

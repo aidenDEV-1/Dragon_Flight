@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { useHdCamera } from './hdCamera';
+import { addHover, type Hover } from './hover';
 import { COLORS, FONT_FAMILY, GAME_TITLE, GAME_WIDTH, HOF_FONT_FAMILY, HOF_FONT_TEXT, TITLE_FONT_FAMILY } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
 import { RENDER_SCALE } from '../logic/artScale';
@@ -19,6 +20,8 @@ export const TITLE_LAYOUT = {
   infoMaxW: 290, // the info panel's inner width (x 214..504)
   shop: { x: 359, y: 432, w: 194, h: 50 },
   start: { x: 359, y: 526, w: 430, h: 84 },
+  /** half extents of the painted plates with their gems (they stick out of the click boxes): the hover lifts this much */
+  reach: { hof: { x: 186, y: 48 }, shop: { x: 108, y: 29 }, start: { x: 238, y: 55 } },
   guide: { x: 360, y: 384, w: 520, h: 280 },
   /** inputs right after the guide opens are ignored (the same key/click must not start the game) */
   guideInputDelayMs: 150,
@@ -30,6 +33,7 @@ export class TitleScene extends Phaser.Scene {
   state: TitleState = 'menu';
   private guideOpenedAt = 0;
   private guide!: Phaser.GameObjects.Container;
+  hovers = {} as Record<'hof' | 'shop' | 'start', Hover>;
 
   constructor() {
     super(SceneKeys.Title);
@@ -47,6 +51,7 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     useHdCamera(this);
     this.state = 'menu'; // scene objects are reused on restart
+    this.hovers = {} as Record<'hof' | 'shop' | 'start', Hover>; // the last run's objects are destroyed
     const L = TITLE_LAYOUT;
     this.add.image(0, 0, TextureKeys.ScreenTitle).setOrigin(0).setScale(1 / RENDER_SCALE).setDepth(-1);
     // shrinks a display label until it fits its plate
@@ -55,8 +60,8 @@ export class TitleScene extends Phaser.Scene {
       return t;
     };
     shrink(this.text(L.titleY, GAME_TITLE, 36, GOLD, true, L.hof.x).setFontFamily(TITLE_FONT_FAMILY).setFontStyle('900'), 36, 420);
-    this.text(L.hof.y - 10, HOF_FONT_TEXT, 24, GOLD, true, L.hof.x).setFontFamily(HOF_FONT_FAMILY).setFontStyle('800');
-    this.text(L.hof.y + 18, '순위 · 기록 보기', 13, '#c9d1e8', false, L.hof.x);
+    const hofTitle = this.text(L.hof.y - 10, HOF_FONT_TEXT, 24, GOLD, true, L.hof.x).setFontFamily(HOF_FONT_FAMILY).setFontStyle('800');
+    const hofSub = this.text(L.hof.y + 18, '순위 · 기록 보기', 13, '#c9d1e8', false, L.hof.x);
     const best = loadLocalBest();
     const fit = (t: Phaser.GameObjects.Text) => (t.width > L.infoMaxW ? t.setScale(L.infoMaxW / t.width) : t);
     fit(this.text(
@@ -68,7 +73,7 @@ export class TitleScene extends Phaser.Scene {
       L.hof.x,
     ));
     fit(this.text(L.coinsY, `보유 코인 ● ${loadCoinBank()}`, 16, '#ffe9a8', false, L.hof.x));
-    this.text(L.shop.y, '상점', 20, GOLD, true, L.shop.x);
+    const shopLabel = this.text(L.shop.y, '상점', 20, GOLD, true, L.shop.x);
     const startLabel = shrink(
       this.text(L.start.y, 'START ADVENTURE', 30, '#1c1206', true, L.start.x).setStroke('#ffe082', 0).setFontFamily(TITLE_FONT_FAMILY).setFontStyle('900'),
       30,
@@ -76,12 +81,16 @@ export class TitleScene extends Phaser.Scene {
     );
     this.tweens.add({ targets: startLabel, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-    // the buttons are drawn in the art: invisible zones take the clicks
-    const zone = (b: { x: number; y: number; w: number; h: number }, onClick: () => void) =>
-      this.add.zone(b.x, b.y, b.w, b.h).setInteractive({ useHandCursor: true }).on('pointerdown', onClick);
-    zone(L.hof, () => this.go(SceneKeys.HallOfFame));
-    zone(L.shop, () => this.go(SceneKeys.Shop));
-    zone(L.start, () => this.openGuide());
+    // the buttons are drawn in the art: invisible zones take the clicks, the hover lifts the button's piece of the art
+    const menu = () => this.state === 'menu';
+    const zone = (name: 'hof' | 'shop' | 'start', grow: Phaser.GameObjects.Text[], onClick: () => void) => {
+      const b = L[name];
+      const z = this.add.zone(b.x, b.y, b.w, b.h).setInteractive({ useHandCursor: true }).on('pointerdown', onClick);
+      this.hovers[name] = addHover(this, z, b, { art: TextureKeys.ScreenTitle, grow, enabled: menu, reach: L.reach[name] });
+    };
+    zone('hof', [hofTitle, hofSub], () => this.go(SceneKeys.HallOfFame));
+    zone('shop', [shopLabel], () => this.go(SceneKeys.Shop));
+    zone('start', [], () => this.openGuide()); // the START label already pulses its scale: not grown here
 
     this.guide = this.buildGuide();
     // Enter / Space: menu -> guide, guide -> game (not `once`: the guide needs a second press)
@@ -127,6 +136,7 @@ export class TitleScene extends Phaser.Scene {
     this.state = 'guide';
     this.guideOpenedAt = this.time.now;
     this.guide.setVisible(true);
+    Object.values(this.hovers).forEach((h) => h.off());
   }
 
   private startGame(): void {
