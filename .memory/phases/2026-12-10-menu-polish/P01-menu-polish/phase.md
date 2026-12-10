@@ -9,4 +9,4 @@
 | T04 | `done ✅` | 상점 카드·돌아가기, 명예의 전당 탭·돌아가기 호버 | [T04](./T04-hover-shop-hof.md) |
 
 ## Progress
-- done: 0/4 (active: T01)
+- done: 4/4 (완료)

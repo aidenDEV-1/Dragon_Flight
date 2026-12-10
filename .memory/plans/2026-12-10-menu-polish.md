@@ -6,4 +6,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 명예의 전당 통일 → 시작 화면 글씨 → 호버 | [P01](../phases/2026-12-10-menu-polish/P01-menu-polish/phase.md) |
+| P01 | `done` | 명예의 전당 통일 → 시작 화면 글씨 → 호버 | [P01](../phases/2026-12-10-menu-polish/P01-menu-polish/phase.md) |

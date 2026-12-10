@@ -144,4 +144,4 @@ Task: T04-hover-shop-hof
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: 6a07e13
+- commit: 8f57882
