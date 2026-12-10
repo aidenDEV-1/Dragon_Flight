@@ -220,12 +220,14 @@ FOUNTAIN_TEX = 362  # texture px (2x); app/src/logic/bossGore.ts FOUNTAIN.textur
 # Screen backgrounds (codex art without text): the game draws the text on top. JPEG, committed.
 SCREENS_OUT = ROOT / 'app' / 'public' / 'assets' / 'screens'
 SCREEN_PX = (720 * DENSITY, 768 * DENSITY)  # the 720x768 world at 2x
-SCREENS = {  # output name: (source, mode)
+SCREENS = {  # output name: (source, mode[, source whose top replaces this one's])
     'title.jpg': ('dragon-main-menu-hof-background.png', 'cover'),
     'shop.jpg': ('dragon-shop-hof-background.png', 'cover'),
     'hof-rank.jpg': ('dragon-hall-of-fame-ranking-background.png', 'tall'),
-    'hof-records.jpg': ('dragon-hall-of-fame-background.png', 'tall'),
+    # the records sheet has no title frame: its top (title frame, banners, dragon bar) comes from the ranking sheet
+    'hof-records.jpg': ('dragon-hall-of-fame-background.png', 'tall', 'dragon-hall-of-fame-ranking-background.png'),
 }
+HOF_TOP_SEAM_Y = 446  # source px: night sky between the dragon bar and the first row frame on both sheets
 
 
 def ufo_keyed(path, bg, labels_y):
@@ -418,8 +420,12 @@ def tall_screen(im):
 
 def screen_backgrounds():
     SCREENS_OUT.mkdir(parents=True, exist_ok=True)
-    for name, (src, mode) in SCREENS.items():
+    for name, (src, mode, *top) in SCREENS.items():
         im = Image.open(SRC / src).convert('RGB')
+        if top:
+            head = Image.open(SRC / top[0]).convert('RGB')
+            assert head.size == im.size, (name, head.size, im.size)
+            im.paste(head.crop((0, 0, im.width, HOF_TOP_SEAM_Y)), (0, 0))
         out = cover_screen(im) if mode == 'cover' else tall_screen(im)
         out.save(SCREENS_OUT / name, quality=88, optimize=True)
         print(name, out.size)

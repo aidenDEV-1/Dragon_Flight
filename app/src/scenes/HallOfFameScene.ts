@@ -16,11 +16,11 @@ export const HOF_LAYOUT = {
   midLeftX: 260, // text start inside the middle box (x 250..459)
   midRightX: 452, // right edge for the small second line in rank rows
   valueX: 505, // centre of the right box (x 466..543)
-  tabY: 652, // under the 7th row (it ends at y 626)
+  tabY: 676, // under the last row on both sheets (the 7th rank row ends at y 630)
   tabX: { rank: 310, records: 410 } as Record<HofTab, number>,
   tabW: 90,
   tabH: 30,
-  backY: 700,
+  backY: 722,
 } as const;
 
 /** record rows top to bottom (the sheet's icons): label from the design, value source */

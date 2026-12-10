@@ -24,7 +24,7 @@ await t.sleep(200);
 const h1 = await t.page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('HallOfFame'); return { tab: s.tab, bg: s.bg.texture.key, texts: [...s.children.list, ...s.pages.rank.list].filter((o) => o.type === 'Text').map((o) => o.text) }; });
 await t.page.screenshot({ path: `${OUT}/hof-rank.png` });
 t.check('hall of fame opens on the rank tab with the saved run', h1.tab === 'rank' && h1.bg === 'screen-hof-rank' && h1.texts.includes('명예의 전당') && h1.texts.some((x) => x.endsWith('점')), h1);
-await t.page.mouse.click(410, 652); // 기록 tab
+await t.page.mouse.click(410, 676); // 기록 tab
 await t.sleep(150);
 const h2 = await t.page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('HallOfFame'); return { tab: s.tab, bg: s.bg.texture.key, ultRow: s.pages.records.list.map((o) => o.text) }; });
 await t.page.screenshot({ path: `${OUT}/hof-records.png` });
