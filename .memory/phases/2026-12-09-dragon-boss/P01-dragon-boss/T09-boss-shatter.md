@@ -189,4 +189,4 @@ Task: T09-boss-shatter
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 84c020d

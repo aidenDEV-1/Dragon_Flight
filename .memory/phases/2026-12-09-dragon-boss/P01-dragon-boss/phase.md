@@ -11,7 +11,7 @@
 | T06 | `done ✅` | 시작·상점 화면에 배경 적용, 설명 칸 → 명예의 전당 입구, 시작 직전 설명서 창 | [T06](./T06-title-shop-guide.md) |
 | T07 | `done ✅` | 보스 피격 모양(가슴 역삼각형 + 머리 원), 탄·기체 충돌 모두 이 모양 | [T07](./T07-boss-hit-shape.md) |
 | T08 | `done ✅` | Codex 피분수 그림(탄마다, 단계별 크기, 4개 상한) + 방울, Codex 미리보기 피 자국을 원본 얼굴에 진하게 옮기고(흘러내리는 물줄기, 25%·0% 갑옷 금) 체력 따라 서서히 짙어짐 | [T08](./T08-blood-face-damage.md) |
-| T09 | `in_progress 🔵` | 처치 시 6조각 박살(피 묻은 얼굴) + Codex 처치 분수, 코인·점수 유지 | [T09](./T09-boss-shatter.md) |
+| T09 | `done ✅` | 처치 시 6조각 박살(피 묻은 얼굴) + Codex 처치 분수, 코인·점수 유지 | [T09](./T09-boss-shatter.md) |
 
 ## Progress
-- done: 0/9 (active: T01)
+- done: 9/9 (all done)

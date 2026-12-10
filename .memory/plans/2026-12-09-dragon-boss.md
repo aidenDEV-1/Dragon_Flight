@@ -6,4 +6,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 보스 스프라이트·게임 적용, 화면 배경 3종, 명예의 전당 기록·화면, 시작·상점 화면과 설명서, 보스 피격 모양·피분수·얼굴 손상·박살 | [P01](../phases/2026-12-09-dragon-boss/P01-dragon-boss/phase.md) |
+| P01 | `done` | 보스 스프라이트·게임 적용, 화면 배경 3종, 명예의 전당 기록·화면, 시작·상점 화면과 설명서, 보스 피격 모양·피분수·얼굴 손상·박살 | [P01](../phases/2026-12-09-dragon-boss/P01-dragon-boss/phase.md) |
