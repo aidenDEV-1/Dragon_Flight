@@ -93,4 +93,4 @@ Task: T01-hof-unify
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: f321656
+- commit: 1c4402c

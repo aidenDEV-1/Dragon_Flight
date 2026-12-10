@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { useHdCamera } from './hdCamera';
-import { COLORS, FONT_FAMILY, GAME_TITLE, GAME_WIDTH } from '../config/constants';
+import { COLORS, FONT_FAMILY, GAME_TITLE, GAME_WIDTH, HOF_FONT_FAMILY, HOF_FONT_TEXT, TITLE_FONT_FAMILY } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
 import { RENDER_SCALE } from '../logic/artScale';
 import { formatClock } from '../logic/format';
@@ -13,8 +13,10 @@ export type TitleState = 'menu' | 'guide' | 'leaving';
 export const TITLE_LAYOUT = {
   titleY: 135,
   hof: { x: 359, y: 246, w: 362, h: 80 },
-  bestY: 333,
-  coinsY: 358,
+  // the info panel's centre gem sits at y 340..350: best score above it, coins below
+  bestY: 329,
+  coinsY: 361,
+  infoMaxW: 290, // the info panel's inner width (x 214..504)
   shop: { x: 359, y: 432, w: 194, h: 50 },
   start: { x: 359, y: 526, w: 430, h: 84 },
   guide: { x: 360, y: 384, w: 520, h: 280 },
@@ -47,21 +49,31 @@ export class TitleScene extends Phaser.Scene {
     this.state = 'menu'; // scene objects are reused on restart
     const L = TITLE_LAYOUT;
     this.add.image(0, 0, TextureKeys.ScreenTitle).setOrigin(0).setScale(1 / RENDER_SCALE).setDepth(-1);
-    this.text(L.titleY, GAME_TITLE, 36, GOLD, true, L.hof.x);
-    this.text(L.hof.y - 10, '명예의 전당', 24, GOLD, true, L.hof.x);
+    // shrinks a display label until it fits its plate
+    const shrink = (t: Phaser.GameObjects.Text, size: number, maxW: number) => {
+      for (let s = size; t.width > maxW && s > 20; s -= 1) t.setFontSize(s - 1);
+      return t;
+    };
+    shrink(this.text(L.titleY, GAME_TITLE, 36, GOLD, true, L.hof.x).setFontFamily(TITLE_FONT_FAMILY).setFontStyle('900'), 36, 420);
+    this.text(L.hof.y - 10, HOF_FONT_TEXT, 24, GOLD, true, L.hof.x).setFontFamily(HOF_FONT_FAMILY).setFontStyle('800');
     this.text(L.hof.y + 18, '순위 · 기록 보기', 13, '#c9d1e8', false, L.hof.x);
     const best = loadLocalBest();
-    this.text(
+    const fit = (t: Phaser.GameObjects.Text) => (t.width > L.infoMaxW ? t.setScale(L.infoMaxW / t.width) : t);
+    fit(this.text(
       L.bestY,
       best ? `내 최고 기록 ${best.score}점  (처치 ${best.kills} · ${formatClock(best.survivalMs)})` : '아직 기록이 없습니다',
-      16,
+      17,
       best ? '#ffe9a8' : COLORS.muted,
       false,
       L.hof.x,
-    );
-    this.text(L.coinsY, `보유 코인 ● ${loadCoinBank()}`, 15, '#ffe9a8', false, L.hof.x);
+    ));
+    fit(this.text(L.coinsY, `보유 코인 ● ${loadCoinBank()}`, 16, '#ffe9a8', false, L.hof.x));
     this.text(L.shop.y, '상점', 20, GOLD, true, L.shop.x);
-    const startLabel = this.text(L.start.y, 'START ADVENTURE', 30, '#1c1206', true, L.start.x).setStroke('#ffe082', 0);
+    const startLabel = shrink(
+      this.text(L.start.y, 'START ADVENTURE', 30, '#1c1206', true, L.start.x).setStroke('#ffe082', 0).setFontFamily(TITLE_FONT_FAMILY).setFontStyle('900'),
+      30,
+      360, // the gold plate's inner width
+    );
     this.tweens.add({ targets: startLabel, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
     // the buttons are drawn in the art: invisible zones take the clicks

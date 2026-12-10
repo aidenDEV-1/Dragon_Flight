@@ -3,6 +3,10 @@ export const GAME_TITLE = 'SKY ADVENTURE';
 export const GAME_WIDTH = 720;
 export const GAME_HEIGHT = 768;
 export const FONT_FAMILY = '"Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
+export const TITLE_FONT_FAMILY = '"Cinzel", Georgia, serif';
+export const HOF_FONT_FAMILY = '"Nanum Myeongjo", "AppleMyungjo", serif';
+/** the only text drawn in HOF_FONT_FAMILY: its glyph chunks are loaded before the title opens */
+export const HOF_FONT_TEXT = '명예의 전당';
 
 export const COLORS = {
   background: 0x0b1020,

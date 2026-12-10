@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { useHdCamera } from './hdCamera';
-import { FONT_FAMILY, GAME_WIDTH } from '../config/constants';
+import { FONT_FAMILY, GAME_WIDTH, HOF_FONT_FAMILY, HOF_FONT_TEXT } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
 import { RENDER_SCALE } from '../logic/artScale';
 import { formatClock } from '../logic/format';
@@ -58,7 +58,7 @@ export class HallOfFameScene extends Phaser.Scene {
       }).setOrigin(0.5);
 
     this.bg = this.add.image(0, 0, TextureKeys.ScreenHofRank).setOrigin(0).setScale(1 / RENDER_SCALE).setDepth(-1);
-    text(GAME_WIDTH / 2, L.titleY, '명예의 전당', 28, GOLD, true);
+    text(GAME_WIDTH / 2, L.titleY, HOF_FONT_TEXT, 28, GOLD, true).setFontFamily(HOF_FONT_FAMILY).setFontStyle('800');
 
     // rank page: 7 rows, empty ones show a dash
     const rank = this.add.container();

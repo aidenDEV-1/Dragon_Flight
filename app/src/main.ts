@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+// display fonts, bundled (no external request): Cinzel for the English titles, Nanum Myeongjo for 명예의 전당
+import '@fontsource/cinzel/900.css';
+import '@fontsource/nanum-myeongjo/800.css';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config/constants';
 import { RENDER_SCALE } from './logic/artScale';
 import { BootScene } from './scenes/BootScene';

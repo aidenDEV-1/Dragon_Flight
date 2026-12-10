@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { RENDER_SCALE } from '../logic/artScale';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, HOF_FONT_FAMILY, HOF_FONT_TEXT, TITLE_FONT_FAMILY } from '../config/constants';
 import { AnimKeys, BOSS_BLOOD_KEYS, FOUNTAIN_KEYS, SceneKeys, TextureKeys } from '../config/keys';
 import { defenderRingAlpha, type ShipKind } from '../logic/enemyStats';
 import { UFO_FACE, UFO_SIZE } from '../logic/ufoArt';
@@ -460,6 +460,15 @@ export class BootScene extends Phaser.Scene {
         repeat: -1,
       });
     }
-    this.scene.start(SceneKeys.Title);
+    // canvas text keeps the fallback font if a font arrives later: wait for them (at most 1.5s)
+    const fonts = document.fonts
+      ? Promise.all([
+          document.fonts.load(`900 30px ${TITLE_FONT_FAMILY}`, 'SKY ADVENTURE START'),
+          document.fonts.load(`800 24px ${HOF_FONT_FAMILY}`, HOF_FONT_TEXT), // the text picks the Hangul chunks to fetch
+        ])
+      : Promise.resolve();
+    Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))])
+      .catch(() => undefined)
+      .finally(() => this.scene.start(SceneKeys.Title));
   }
 }

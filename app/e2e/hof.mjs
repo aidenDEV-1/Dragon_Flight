@@ -40,6 +40,19 @@ await t.page.keyboard.press('Escape');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));
 await t.sleep(150);
 await t.page.screenshot({ path: `${OUT}/title.png` });
+const tf = await t.page.evaluate(() => {
+  const s = window.__SKY_GAME__.scene.getScene('Title');
+  const find = (f) => s.children.list.find((o) => o.type === 'Text' && f(o.text));
+  const label = find((x) => x === 'START ADVENTURE');
+  const best = find((x) => x.startsWith('내 최고 기록') || x === '아직 기록이 없습니다');
+  const title = find((x) => x === 'SKY ADVENTURE');
+  const hof = find((x) => x === '명예의 전당');
+  return { family: label.style.fontFamily, title: title.style.fontFamily, hof: hof.style.fontFamily,
+    loaded: document.fonts.check('900 30px "Cinzel"', 'START') && document.fonts.check('800 24px "Nanum Myeongjo"', '명예의 전당'),
+    bestY: best.y, bestSize: best.style.fontSize };
+});
+t.check('title: SKY/START in Cinzel, 명예의 전당 in Nanum Myeongjo (loaded), best score above the gem',
+  tf.family.includes('Cinzel') && tf.title.includes('Cinzel') && tf.hof.includes('Nanum Myeongjo') && tf.loaded && tf.bestY === 329 && tf.bestSize === '17px', tf);
 await t.page.keyboard.press('Space');
 await t.sleep(100);
 const g = await t.page.evaluate(() => ({ state: window.__SKY_GAME__.scene.getScene('Title').state, game: window.__SKY_GAME__.scene.isActive('Game') }));

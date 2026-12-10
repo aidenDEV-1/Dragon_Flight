@@ -1,6 +1,6 @@
 # Task: T02 시작 화면 글씨: 최고 기록 위치·크기, START 글꼴
 
-## Status: in_progress
+## Status: done
 
 ## Goal
 시작 화면의 '내 최고 기록'과 '보유 코인' 글씨가 판 가운데 보석(y 340~350)을 가리지 않고 조금 더 크게 보인다. SKY ADVENTURE·START ADVENTURE는 Cinzel Black, '명예의 전당' 글씨(시작 화면 입구, 명예의 전당 화면 제목)는 나눔명조 ExtraBold로 그려진다.
@@ -144,6 +144,6 @@ Task: T02-title-text-font
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: 40554b5
