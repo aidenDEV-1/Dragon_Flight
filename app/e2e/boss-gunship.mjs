@@ -11,6 +11,16 @@ const art = await t.game((s) => ({ key: s.boss.sprite.texture.key, w: Math.round
 t.check('gunship art: 240px dragon firing from the mouth (or the drawn gunship without the file)',
   (art.key === 'boss-dragon' && art.w === 240 && art.h === 224 && art.mouth === 70 && art.bodyW === 135)
   || (art.key === 'boss-a' && art.w === 156 && art.mouth === 31), art);
+// dragon hit shape: a bullet on the wing tip passes, one on the face hits (drawn boss: skipped)
+if (art.key === 'boss-dragon') {
+  const shape = await t.game((s) => {
+    const b = s.boss.sprite;
+    const sh = s.boss.hitShape();
+    const fake = (x, y) => ({ x, y });
+    return { wing: s.bulletHitsBoss(b, fake(b.x - 110, b.y - 60)), face: s.bulletHitsBoss(b, fake(sh.circle.x, sh.circle.y)), claw: s.bulletHitsBoss(b, fake(b.x - 100, b.y + 80)), r: sh.circle.r };
+  });
+  t.check('dragon hit shape: wing tip and claws pass, the face hits', !shape.wing && !shape.claw && shape.face && shape.r === 40, shape);
+}
 await t.sleep(2500); // entering done
 const grace = await t.game((s) => { s.run.elapsedMs = 100000; return 1; });
 await t.sleep(100);

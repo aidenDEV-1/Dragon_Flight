@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRAGON_HITBOX, hitboxAt, PLAYER_HITBOX, pointInConvex, polygonHitsBeam, polygonHitsCircle, polygonHitsRect } from '../../src/logic/playerHitbox';
+import { DRAGON_HITBOX, hitboxAt, PLAYER_HITBOX, pointInConvex, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, polygonsOverlap } from '../../src/logic/playerHitbox';
 
 const P = DRAGON_HITBOX;
 
@@ -33,5 +33,17 @@ describe('dragon hitbox', () => {
     expect(p0.x).toBeCloseTo(10 - 4 * 1.4);
     expect(p0.y).toBeCloseTo(20 - 20 * 1.4);
     expect(PLAYER_HITBOX[2].x).toBeCloseTo(7 * 1.4);
+  });
+});
+
+describe('polygonsOverlap', () => {
+  const sq = (x: number, y: number, w: number) => [{ x, y }, { x: x + w, y }, { x: x + w, y: y + w }, { x, y: y + w }];
+  it('detects overlapping and separate polygons', () => {
+    expect(polygonsOverlap(sq(0, 0, 10), sq(5, 5, 10))).toBe(true);
+    expect(polygonsOverlap(sq(0, 0, 10), sq(20, 0, 10))).toBe(false);
+  });
+  it('uses the hypotenuse, not the bounding box', () => {
+    const tri = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }];
+    expect(polygonsOverlap(tri, [{ x: 8, y: 8 }, { x: 12, y: 8 }, { x: 12, y: 12 }, { x: 8, y: 12 }])).toBe(false);
   });
 });

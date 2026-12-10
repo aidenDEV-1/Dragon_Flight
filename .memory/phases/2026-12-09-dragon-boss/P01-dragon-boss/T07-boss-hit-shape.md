@@ -1,6 +1,6 @@
 # Task: T07 보스 피격 모양(가슴 역삼각형 + 머리 원)
 
-## Status: pending
+## Status: done
 
 ## Goal
 드래곤 보스는 탄 중심이 "가슴 역삼각형 ∪ 머리 원" 안에 들어왔을 때만 맞는다. 날개 끝·발톱에 닿은 탄은 그대로 통과한다. 기체가 보스에 부딪혀 다치는 판정도 같은 모양을 쓴다. 도형 보스(그림 파일 없음)는 지금처럼 상자 판정이다. T08(피분수)은 "맞았을 때"만 피를 뿜으므로 이 판정이 먼저 있어야 한다.
@@ -137,7 +137,6 @@
 // dragon hit shape: a bullet on the wing tip passes, one on the face hits (drawn boss: skipped)
 if (art.key === 'boss-dragon') {
   const shape = await t.game((s) => {
-    s.boss.sprite.setVelocity(0, 0);
     const b = s.boss.sprite;
     const sh = s.boss.hitShape();
     const fake = (x, y) => ({ x, y });
@@ -146,7 +145,7 @@ if (art.key === 'boss-dragon') {
   t.check('dragon hit shape: wing tip and claws pass, the face hits', !shape.wing && !shape.claw && shape.face && shape.r === 40, shape);
 }
 ```
-- 이 체크는 보스가 막 나온 직후(8행 근처)에 둔다. 다음 단계가 순찰 속도를 다시 주므로 `setVelocity(0, 0)`은 남아도 된다(`updateBossA`가 매 프레임 속도를 다시 정함).
+- 이 체크는 보스가 막 나온 직후(8행 근처)에 둔다. (구현 때 수정: `setVelocity(0, 0)`을 넣으면 등장 중인 보스가 화면 위에서 멈춰 FINAL 패턴 체크가 깨진다. 모양은 호출 순간 위치로 계산되므로 멈출 필요가 없어 뺐다.)
 
 ## Acceptance Criteria
 - [ ] 드래곤 보스: 날개 끝·발톱 자리에 겹친 탄은 사라지지 않고 지나가며 피해도 없다. 가슴·얼굴·머리에 맞은 탄만 피해를 준다.
@@ -175,6 +174,6 @@ Task: T07-boss-hit-shape
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

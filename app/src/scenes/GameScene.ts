@@ -4,7 +4,8 @@ import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
 import { polygonHitsWave } from '../logic/droneWave';
-import { DRAGON_HITBOX_BOUNDS, hitboxAt, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, type Vec } from '../logic/playerHitbox';
+import { DRAGON_HITBOX_BOUNDS, hitboxAt, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, polygonsOverlap, type Vec } from '../logic/playerHitbox';
+import { pointInBossShape } from '../logic/bossArt';
 import { CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
 import {
   advanceCycleClock,
@@ -237,6 +238,21 @@ export class GameScene extends Phaser.Scene {
   private playerHitsCircle = (_p: unknown, o: unknown): boolean => {
     const b = (o as Sprite).body as Phaser.Physics.Arcade.Body;
     return polygonHitsCircle(this.playerHitbox(), b.center.x, b.center.y, b.halfWidth);
+  };
+
+  /** boss overlaps: the arcade body is only the box around the dragon's hit shape */
+  private bulletHitsBoss = (_b: unknown, bullet: unknown): boolean => {
+    const shape = this.boss?.hitShape();
+    if (!shape) return true; // drawn boss: the body box
+    const s = bullet as Sprite;
+    return pointInBossShape(shape, s.x, s.y);
+  };
+
+  private playerHitsBoss = (_p: unknown, o: unknown): boolean => {
+    const shape = this.boss?.hitShape();
+    if (!shape) return this.playerHitsRect(_p, o);
+    const poly = this.playerHitbox();
+    return polygonHitsCircle(poly, shape.circle.x, shape.circle.y, shape.circle.r) || polygonsOverlap(poly, shape.triangle);
   };
 
   private useUltimate = (): void => {
@@ -729,8 +745,8 @@ export class GameScene extends Phaser.Scene {
     this.boss = boss;
     // sprite first, group second: Phaser passes callback args in this order (group-first can swap them)
     this.bossColliders = [
-      this.physics.add.overlap(boss.sprite, this.playerBullets, (_b, bullet) => this.onBulletHitBoss(bullet as Sprite)),
-      this.physics.add.overlap(this.player, boss.sprite, () => this.damagePlayer(), this.playerHitsRect),
+      this.physics.add.overlap(boss.sprite, this.playerBullets, (_b, bullet) => this.onBulletHitBoss(bullet as Sprite), this.bulletHitsBoss),
+      this.physics.add.overlap(this.player, boss.sprite, () => this.damagePlayer(), this.playerHitsBoss),
     ];
     // boss fights drop bonuses more often: pull the next one closer (after the boss's own random use).
     // Infinity means "disabled" (e2e only) and stays disabled.

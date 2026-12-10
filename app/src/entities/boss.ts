@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ENEMY_SPRITE_SCALE } from '../logic/artScale';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
-import { BOSS_ART, bossArtScale, bossMouthOffsetY, FALLBACK_MOUTH_Y } from '../logic/bossArt';
+import { BOSS_ART, bossArtScale, bossHitShape, bossMouthOffsetY, FALLBACK_MOUTH_Y, type BossHitShape } from '../logic/bossArt';
 import { applyBossDamage, BOSS, BossDamageResult, BossHealth, BossKind, bossIntervalFactor, bossMaxHp, eyeLaserBusy } from '../logic/boss';
 import { updateBossA } from './bossA';
 import { updateBossB } from './bossB';
@@ -59,6 +59,11 @@ export class Boss {
     }
     this.mouthOffsetY = this.dragon ? bossMouthOffsetY(kind) : FALLBACK_MOUTH_Y[kind];
     this.sprite.setVelocity(0, (BOSS.fightY - BOSS.startY) / (BOSS.enterMs / 1000));
+  }
+
+  /** dragon: the chest triangle + head circle in world px; null for the drawn boss (its body box is the shape) */
+  hitShape(): BossHitShape | null {
+    return this.dragon ? bossHitShape(this.kind, this.sprite.x, this.sprite.y) : null;
   }
 
   /** fortress eye laser telegraphing or sweeping: no snipers or drones spawn meanwhile */

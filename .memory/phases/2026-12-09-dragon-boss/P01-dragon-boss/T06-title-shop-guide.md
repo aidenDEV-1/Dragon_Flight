@@ -277,4 +277,4 @@ Task: T06-title-shop-guide
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: b761d7d

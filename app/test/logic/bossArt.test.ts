@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_ART, bossArtScale, bossMouthOffsetY, FALLBACK_MOUTH_Y } from '../../src/logic/bossArt';
+import { BOSS_ART, bossArtScale, bossHitShape, bossMouthOffsetY, FALLBACK_MOUTH_Y, pointInBossShape } from '../../src/logic/bossArt';
 
 describe('bossArt', () => {
   it('scales the texture to 240 / 200 px wide', () => {
@@ -24,5 +24,23 @@ describe('bossArt', () => {
 
   it('keeps the drawn bosses origins', () => {
     expect(FALLBACK_MOUTH_Y).toEqual({ A: 31, B: 0 });
+  });
+});
+
+describe('boss hit shape', () => {
+  it('maps the texture shape to world px', () => {
+    const s = bossHitShape('A', 360, 120);
+    expect(s.circle).toEqual({ x: 360, y: 169, r: 40 });
+    expect(s.triangle).toEqual([{ x: 295, y: 63 }, { x: 425, y: 63 }, { x: 360, y: 158 }]);
+    expect(bossHitShape('B', 360, 120).circle.r).toBeCloseTo(33.33, 2);
+  });
+
+  it('hits the face and chest only', () => {
+    const s = bossHitShape('A', 360, 120);
+    expect(pointInBossShape(s, 360, 169)).toBe(true);
+    expect(pointInBossShape(s, 360, 64)).toBe(true);
+    expect(pointInBossShape(s, 250, 100)).toBe(false); // left wing tip
+    expect(pointInBossShape(s, 260, 200)).toBe(false); // claw
+    expect(pointInBossShape(s, 360, 210)).toBe(false); // just below the circle
   });
 });

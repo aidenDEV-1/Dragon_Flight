@@ -100,6 +100,22 @@ export function polygonHitsRect(poly: readonly Vec[], x: number, y: number, w: n
   return true;
 }
 
+/** Two convex polygons overlap (separating axis test on both polygons' edge normals). */
+export function polygonsOverlap(a: readonly Vec[], b: readonly Vec[]): boolean {
+  for (const poly of [a, b]) {
+    for (let i = 0; i < poly.length; i += 1) {
+      const p = poly[i];
+      const q = poly[(i + 1) % poly.length];
+      const ax = -(q.y - p.y);
+      const ay = q.x - p.x;
+      const [a0, a1] = project(a, ax, ay);
+      const [b0, b1] = project(b, ax, ay);
+      if (a1 < b0 || b1 < a0) return false;
+    }
+  }
+  return true;
+}
+
 function segmentsIntersect(a: Vec, b: Vec, c: Vec, d: Vec): boolean {
   const d1 = cross(c.x, c.y, d.x, d.y, a.x, a.y);
   const d2 = cross(c.x, c.y, d.x, d.y, b.x, b.y);
