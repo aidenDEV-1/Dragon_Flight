@@ -7,6 +7,9 @@ await t.game((s) => { s.run.elapsedMs = 254500; s.run.spawnAccumulatorMs = -1e12
 await t.sleep(1000);
 const b = await t.game((s) => ({ kind: s.boss?.kind, max: s.boss?.health.maxHp, label: s.bossBar.label.text }));
 t.check('cycle 2 boss is the fortress (525 HP)', b.kind === 'B' && b.max === 525 && b.label.startsWith('요새'), b);
+const artB = await t.game((s) => ({ key: s.boss.sprite.texture.key, w: Math.round(s.boss.sprite.displayWidth), mouth: Math.round(s.boss.mouthOffsetY) }));
+t.check('fortress art: 200px dragon (or the drawn fortress without the file)',
+  (artB.key === 'boss-dragon' && artB.w === 200 && artB.mouth === 58) || (artB.key === 'boss-b' && artB.w === 182 && artB.mouth === 0), artB);
 await t.sleep(2800); // entering 2s + first shot delay
 const p1 = await t.game((s) => ({ tel: s.hazards.telegraphs.length, beams: s.hazards.beams.length }));
 t.check('P1: two column lasers telegraphed', p1.tel === 2 && p1.beams === 2, p1);
@@ -67,13 +70,13 @@ const eyeTel = await t.game((s) => {
 await t.sleep(100);
 const eyeDrones = await t.game((s) => s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'drone').length);
 await t.sleep(1300); // telegraph 1s → sweeping
-const sweep = async () => t.game((s) => { const b = s.hazards.beams.find((x) => x.halfWidth === 26 && s.run.elapsedMs >= x.fromMs); return b ? { x2: Math.round(b.seg.x2), y1: Math.round(b.seg.y1), bossY: Math.round(s.boss.sprite.y) } : null; });
+const sweep = async () => t.game((s) => { const b = s.hazards.beams.find((x) => x.halfWidth === 26 && s.run.elapsedMs >= x.fromMs); return b ? { x2: Math.round(b.seg.x2), y1: Math.round(b.seg.y1), bossY: Math.round(s.boss.sprite.y), mouth: s.boss.mouthOffsetY } : null; });
 const sw1 = await sweep();
 await t.page.screenshot({ path: `${OUT}/boss-fortress-eye.png` });
 await t.sleep(800);
 const sw2 = await sweep();
 t.check('eye laser: telegraphs both ends, starts on the player side (left) and sweeps right from the eye',
-  eyeTel.busy && eyeTel.fromLeft && eyeTel.tel >= 2 && sw1 && sw2 && sw2.x2 > sw1.x2 + 80 && sw1.y1 === sw1.bossY, { eyeTel, sw1, sw2 });
+  eyeTel.busy && eyeTel.fromLeft && eyeTel.tel >= 2 && sw1 && sw2 && sw2.x2 > sw1.x2 + 80 && Math.abs(sw1.y1 - (sw1.bossY + sw1.mouth)) <= 1, { eyeTel, sw1, sw2 });
 t.check('eye laser: no snipers or new drones while it runs', eyeTel.snipers === 0 && eyeDrones === eyeTel.drones0, { eyeTel, eyeDrones });
 await t.sleep(1600); // sweep over
 const eyeAfter = await t.game((s) => ({ busy: s.boss.eyeLaserBusy(s.run.elapsedMs), drones: s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'drone').length }));

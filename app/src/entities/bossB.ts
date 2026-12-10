@@ -52,7 +52,7 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
   };
   const column = (x: number) => laser({ x1: x, y1: 0, x2: x, y2: GAME_HEIGHT });
 
-  // eye laser (every phase): telegraph both ends of the sweep, then a thick beam from the eye sweeps across.
+  // eye laser (every phase): telegraph both ends of the sweep, then a thick beam from the eye (the dragon's mouth) sweeps across.
   // The fortress's other attacks (columns, mines, summons, cross) wait while it runs.
   const eye = BOSS_B_EYE_LASER;
   if (boss.timers.eye === undefined) boss.timers.eye = now + eye.firstDelayMs; // also after each phase change
@@ -62,7 +62,7 @@ export function updateBossB(world: World, boss: Boss, _dtMs: number): void {
     const fromLeft = player.x < GAME_WIDTH / 2; // start on the player's side: run to the far third, or dash through
     boss.eyeFromLeft = fromLeft;
     const fireAt = now + eye.telegraphMs;
-    const beamTo = (t: number): Segment => ({ x1: s.x, y1: s.y, x2: eyeSweepX(fromLeft, t), y2: GAME_HEIGHT });
+    const beamTo = (t: number): Segment => ({ x1: s.x, y1: s.y + boss.mouthOffsetY, x2: eyeSweepX(fromLeft, t), y2: GAME_HEIGHT });
     world.hazards.addTelegraph(beamTo(0), fireAt, alive, undefined, () => beamTo(0));
     world.hazards.addTelegraph(beamTo(1), fireAt, alive, undefined, () => beamTo(1));
     world.hazards.addBeam(beamTo(0), eye.halfWidth, fireAt, fireAt + eye.sweepMs, 0xff1744, alive, (t) => beamTo((t - fireAt) / eye.sweepMs));

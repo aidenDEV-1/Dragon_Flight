@@ -6,6 +6,11 @@ await t.game((s) => { s.run.elapsedMs = 74500; s.run.health.invincibleUntilMs = 
 await t.sleep(1000);
 const spawned = await t.game((s) => ({ boss: !!s.boss, kind: s.boss?.kind, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, label: s.bossBar.label.text }));
 t.check('boss appears at 75s with bar and HUD offset', spawned.boss && spawned.kind === 'A' && spawned.bar && spawned.hpY >= 40, spawned);
+// dragon art when app/src/assets/boss/boss-dragon.png exists (gitignored), otherwise the drawn gunship
+const art = await t.game((s) => ({ key: s.boss.sprite.texture.key, w: Math.round(s.boss.sprite.displayWidth), h: Math.round(s.boss.sprite.displayHeight), mouth: s.boss.mouthOffsetY, bodyW: Math.round(s.boss.sprite.body.width) }));
+t.check('gunship art: 240px dragon firing from the mouth (or the drawn gunship without the file)',
+  (art.key === 'boss-dragon' && art.w === 240 && art.h === 224 && art.mouth === 70 && art.bodyW === 135)
+  || (art.key === 'boss-a' && art.w === 156 && art.mouth === 31), art);
 await t.sleep(2500); // entering done
 const grace = await t.game((s) => { s.run.elapsedMs = 100000; return 1; });
 await t.sleep(100);

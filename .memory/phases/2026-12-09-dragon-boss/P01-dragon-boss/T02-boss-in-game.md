@@ -1,6 +1,6 @@
 # Task: T02 보스가 드래곤 그림 사용(크기·입·판정·대체)
 
-## Status: pending
+## Status: done
 
 ## Goal
 `app/src/assets/boss/boss-dragon.png`(T01, git 제외)가 있으면 포격함은 가로 240px, 요새는 200px 드래곤으로 나온다. 포격함 탄과 요새 눈 레이저는 사람 얼굴의 입에서 나가고, 몸통 판정은 그림에 맞는다. 포격함은 좌우로 순찰할 때 날개가 화면 밖으로 나가지 않는다. 파일이 없으면(GitHub Pages 공개본, 다른 PC) 지금의 도형 보스와 똑같이 동작한다.
@@ -206,6 +206,6 @@ Task: T02-boss-in-game
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

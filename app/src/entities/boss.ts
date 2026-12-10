@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ENEMY_SPRITE_SCALE } from '../logic/artScale';
 import { GAME_WIDTH } from '../config/constants';
 import { TextureKeys } from '../config/keys';
+import { BOSS_ART, bossArtScale, bossMouthOffsetY, FALLBACK_MOUTH_Y } from '../logic/bossArt';
 import { applyBossDamage, BOSS, BossDamageResult, BossHealth, BossKind, bossIntervalFactor, bossMaxHp, eyeLaserBusy } from '../logic/boss';
 import { updateBossA } from './bossA';
 import { updateBossB } from './bossB';
@@ -28,6 +29,10 @@ export class Boss {
   /** fortress eye laser: start time of the current/last skill (null = never), and which edge it starts from */
   eyeLaserAtMs: number | null = null;
   eyeFromLeft = true;
+  /** true when the dragon art is loaded (app/src/assets/boss/boss-dragon.png); false = the old drawn boss */
+  readonly dragon: boolean;
+  /** world px from the sprite centre to where shots / the eye laser start (the dragon's mouth) */
+  readonly mouthOffsetY: number;
   /** false after destroy(): pending telegraphs/beams check this */
   alive = true;
 
@@ -39,10 +44,20 @@ export class Boss {
     this.spawnedAtMs = world.now();
     this.phaseStartedAtMs = this.spawnedAtMs;
 
-    this.sprite = world.scene.physics.add.sprite(GAME_WIDTH / 2, BOSS.startY, kind === 'A' ? TextureKeys.BossA : TextureKeys.BossB);
-    this.sprite.setDepth(9).setScale(ENEMY_SPRITE_SCALE);
-    (this.sprite.body as Phaser.Physics.Arcade.Body).setImmovable(true);
-    this.sprite.setBodySize(this.sprite.width * 0.8, this.sprite.height * 0.7, true);
+    this.dragon = world.scene.textures.exists(TextureKeys.BossDragon);
+    const key = this.dragon ? TextureKeys.BossDragon : kind === 'A' ? TextureKeys.BossA : TextureKeys.BossB;
+    this.sprite = world.scene.physics.add.sprite(GAME_WIDTH / 2, BOSS.startY, key);
+    this.sprite.setDepth(9).setScale(this.dragon ? bossArtScale(kind) : ENEMY_SPRITE_SCALE);
+    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+    body.setImmovable(true);
+    if (this.dragon) {
+      const b = BOSS_ART.body; // texture px (Arcade scales it with the sprite)
+      body.setSize(b.w, b.h, false);
+      body.setOffset(b.x, b.y);
+    } else {
+      this.sprite.setBodySize(this.sprite.width * 0.8, this.sprite.height * 0.7, true);
+    }
+    this.mouthOffsetY = this.dragon ? bossMouthOffsetY(kind) : FALLBACK_MOUTH_Y[kind];
     this.sprite.setVelocity(0, (BOSS.fightY - BOSS.startY) / (BOSS.enterMs / 1000));
   }
 

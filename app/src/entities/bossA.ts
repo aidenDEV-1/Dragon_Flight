@@ -5,8 +5,8 @@ import { spawnShip } from './enemies';
 import { angleTo, World } from './world';
 
 const BOSS_A = {
+  // patrol edge: max(patrolMinX, half the boss's on-screen width) from each side
   patrolMinX: 80,
-  patrolMaxX: GAME_WIDTH - 80,
   patrolSpeed: 80,
   finalPatrolSpeed: 140,
   fanMs: { P1: 1400, P2: 1200 },
@@ -27,7 +27,6 @@ const BOSS_A = {
   burstSpeedMul: 1.3,
   summonMs: { P2: 6000, FINAL: 5000 },
   summonOffsetX: 65, // x1.3 with the bigger boss art
-  muzzleY: 31,
 } as const;
 
 const DEG = Math.PI / 180;
@@ -38,17 +37,18 @@ export function updateBossA(world: World, boss: Boss, _dtMs: number): void {
   const s = boss.sprite;
   const phase = boss.health.phase;
   const spd = world.difficulty().enemyBulletSpeed;
-  const muzzle = { x: s.x, y: s.y + BOSS_A.muzzleY };
+  const muzzle = { x: s.x, y: s.y + boss.mouthOffsetY };
   const fire = (angleRad: number, speed: number, size: 'small' | 'large' = 'small') =>
     world.fireEnemyBullet({ x: muzzle.x, y: muzzle.y, angleRad, speed, size });
   const ring = (count: number, speed: number, size: 'small' | 'large', offset = Math.random() * ((2 * Math.PI) / count)) => {
     for (let i = 0; i < count; i += 1) fire(offset + i * ((2 * Math.PI) / count), speed, size);
   };
 
-  // patrol left/right
+  // patrol left/right; the edge keeps the wings on screen
+  const edge = Math.max(BOSS_A.patrolMinX, s.displayWidth / 2);
   const speed = phase === 'FINAL' ? BOSS_A.finalPatrolSpeed : BOSS_A.patrolSpeed;
-  if (s.x <= BOSS_A.patrolMinX) boss.patrolDir = 1;
-  else if (s.x >= BOSS_A.patrolMaxX) boss.patrolDir = -1;
+  if (s.x <= edge) boss.patrolDir = 1;
+  else if (s.x >= GAME_WIDTH - edge) boss.patrolDir = -1;
   s.setVelocity(boss.patrolDir * speed, 0);
 
   const base = angleTo(muzzle, world.player);

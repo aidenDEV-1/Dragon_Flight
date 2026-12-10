@@ -56,5 +56,6 @@ export const TextureKeys = {
   PowerupUlt: 'powerup-ult',
   BossA: 'boss-a',
   BossB: 'boss-b',
+  BossDragon: 'boss-dragon',
   Starfield: 'starfield',
 } as const;

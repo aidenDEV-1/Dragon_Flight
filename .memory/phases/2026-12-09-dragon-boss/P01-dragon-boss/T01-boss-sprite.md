@@ -108,4 +108,4 @@ Task: T01-boss-sprite
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 3d743ea

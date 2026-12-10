@@ -27,6 +27,11 @@ const FACE_URLS: string[] = Object.entries(
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([, url]) => url);
 
+/** Dragon boss art (src/assets/boss, gitignored: has the user's photo). Missing = the drawn boss textures. */
+const BOSS_DRAGON_URL: string | undefined = Object.values(
+  import.meta.glob('../assets/boss/boss-dragon.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
+)[0];
+
 /** UFO sprites cut from design-assets/ufo-ref by prepare-sprites.py (face window aligned to UFO_FACE[kind]) */
 const UFO_SPRITES = ['normal', 'charger', 'sniper', 'drone', 'defender', 'defender-broken'] as const;
 const spriteKey = (name: (typeof UFO_SPRITES)[number]): string => `ufo-sprite-${name}`;
@@ -390,6 +395,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image(TextureKeys.WingR, `${base}breath-wing-r.png`);
     for (const name of UFO_SPRITES) this.load.image(spriteKey(name), `${base}enemy-ufo-${name}.png`);
     FACE_URLS.forEach((url, i) => this.load.image(`face-photo-${i + 1}`, url));
+    if (BOSS_DRAGON_URL) this.load.image(TextureKeys.BossDragon, BOSS_DRAGON_URL);
   }
 
   create(): void {
