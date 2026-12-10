@@ -6,6 +6,7 @@ Needs Pillow and numpy. Outputs are committed so the game build never needs Pyth
 - frames / projectiles are trimmed and sized in 1x units, saved at DENSITY (2x) pixels
 - the dragon frames get a small brightness/contrast/saturation lift (DRAGON_BOOST) to read on the dark background
 - enemy UFOs are cut from design-assets/ufo-ref/ufo-reference*.png (navy background keyed out), each dome aligned to the game's face window
+- screen backgrounds (title / shop / hall of fame) are fitted to the 720x768 screen as JPEG in app/public/assets/screens/
 - the boss dragon is cut from design-assets/dragon-boss-*.png into app/src/assets/boss/ (gitignored: it has the user's photo)
 """
 from pathlib import Path
@@ -195,6 +196,16 @@ BOSS_CUT = 400  # source rows above this (the long tail) are dropped; wings star
 BOSS_NECK = (530, 1277, 563, 1290)  # (x0, y0, x1, y1) source box: the dragon's neck tip under the chin, made transparent
 BOSS_TEX = (480, 448)  # texture px (2x): app/src/logic/bossArt.ts BOSS_ART.textureWidth/Height
 
+# Screen backgrounds (codex art without text): the game draws the text on top. JPEG, committed.
+SCREENS_OUT = ROOT / 'app' / 'public' / 'assets' / 'screens'
+SCREEN_PX = (720 * DENSITY, 768 * DENSITY)  # the 720x768 world at 2x
+SCREENS = {  # output name: (source, mode)
+    'title.jpg': ('dragon-main-menu-hof-background.png', 'cover'),
+    'shop.jpg': ('dragon-shop-hof-background.png', 'cover'),
+    'hof-rank.jpg': ('dragon-hall-of-fame-ranking-background.png', 'tall'),
+    'hof-records.jpg': ('dragon-hall-of-fame-background.png', 'tall'),
+}
+
 
 def ufo_keyed(path, bg, labels_y):
     """Whole illustration as RGBA: background keyed out, edge colours un-mixed from it, labels removed."""
@@ -237,6 +248,35 @@ def boss_dragon():
     BOSS_OUT.parent.mkdir(parents=True, exist_ok=True)
     im.save(BOSS_OUT)
     print(BOSS_OUT.name, im.size, 'from box', box)
+
+
+def cover_screen(im):
+    """Fill the screen; the overflow (top/bottom for these sources) is cut evenly."""
+    W, H = SCREEN_PX
+    s = max(W / im.width, H / im.height)
+    r = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+    x, y = (r.width - W) // 2, (r.height - H) // 2
+    return r.crop((x, y, x + W, y + H))
+
+
+def tall_screen(im):
+    """Whole image fitted to the screen height, centred; the sides are the same image stretched, blurred and darkened."""
+    W, H = SCREEN_PX
+    side = im.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(36))
+    side = Image.blend(side, Image.new('RGB', (W, H), (8, 10, 25)), 0.55)
+    s = H / im.height
+    fit = im.resize((round(im.width * s), H), Image.LANCZOS)
+    side.paste(fit, ((W - fit.width) // 2, 0))
+    return side
+
+
+def screen_backgrounds():
+    SCREENS_OUT.mkdir(parents=True, exist_ok=True)
+    for name, (src, mode) in SCREENS.items():
+        im = Image.open(SRC / src).convert('RGB')
+        out = cover_screen(im) if mode == 'cover' else tall_screen(im)
+        out.save(SCREENS_OUT / name, quality=88, optimize=True)
+        print(name, out.size)
 
 
 def main():
@@ -302,6 +342,7 @@ def main():
 
     ufo_sprites()
     boss_dragon()
+    screen_backgrounds()
 
 
 if __name__ == '__main__':

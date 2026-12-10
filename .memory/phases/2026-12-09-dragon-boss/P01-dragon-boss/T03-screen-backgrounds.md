@@ -1,6 +1,6 @@
 # Task: T03 화면 배경 JPEG 4장
 
-## Status: pending
+## Status: done
 
 ## Goal
 `python3 -I app/scripts/prepare-sprites.py`를 돌리면 codex가 만든 글자 없는 배경판 4장이 게임 화면 크기(720×768 월드 = 1440×1536 텍스처 px) JPEG로 `app/public/assets/screens/`에 생기고 커밋된다. T05(명예의 전당), T06(시작·상점)이 이 그림을 배경으로 깔고 글자를 얹는다.
@@ -95,6 +95,6 @@ Task: T03-screen-backgrounds
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
