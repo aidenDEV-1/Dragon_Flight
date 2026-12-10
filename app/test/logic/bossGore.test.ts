@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOOD, faceBlend, faceDamageStage, hitFountain } from '../../src/logic/bossGore';
+import { BLOOD, DRAGON_PIECES, faceBlend, faceDamageStage, gridPieces, hitFountain, pieceLaunch } from '../../src/logic/bossGore';
 
 describe('faceDamageStage', () => {
   it('rises at 75 / 50 / 25%', () => {
@@ -53,5 +53,35 @@ describe('hitFountain', () => {
 
   it('sprays upward', () => {
     expect(BLOOD.angleMin < 270 && 270 < BLOOD.angleMax).toBe(true);
+  });
+});
+
+describe('boss shatter', () => {
+  it('cuts the dragon into 6 named pieces covering the texture', () => {
+    expect(DRAGON_PIECES).toHaveLength(6);
+    expect(new Set(DRAGON_PIECES.map((p) => p.name)).size).toBe(6);
+    for (const p of DRAGON_PIECES) {
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.x + p.w).toBeLessThanOrEqual(480);
+      expect(p.y + p.h).toBeLessThanOrEqual(448);
+    }
+    expect(DRAGON_PIECES.reduce((a, p) => a + p.w * p.h, 0)).toBeGreaterThanOrEqual(480 * 448);
+  });
+
+  it('splits the drawn boss 2x2 without gaps', () => {
+    for (const [w, h] of [[240, 128], [281, 161]]) {
+      const g = gridPieces(w, h);
+      expect(g).toHaveLength(4);
+      expect(g.reduce((a, p) => a + p.w * p.h, 0)).toBe(w * h);
+    }
+  });
+
+  it('launches pieces away from the centre with a lift', () => {
+    expect(pieceLaunch(-10, 0, () => 0)).toEqual({ vx: -180, vy: -160, spinDeg: -180 });
+    const up = pieceLaunch(0, 0, () => 0.99);
+    expect(up.vx).toBe(0);
+    expect(up.vy).toBeLessThan(-160);
+    expect(up.spinDeg).toBeGreaterThan(0);
   });
 });

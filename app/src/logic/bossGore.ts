@@ -70,3 +70,62 @@ export function hitFountain(stage: 0 | 1 | 2 | 3): { index: 0 | 1 | 2; width: nu
   if (stage === 0) return { index: 0, width: FOUNTAIN.hitWidth * FOUNTAIN.cleanFactor };
   return { index: (stage - 1) as 0 | 1 | 2, width: FOUNTAIN.hitWidth };
 }
+
+export interface BossPiece {
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** dragon texture (480x448) cut into limbs: wings at the top corners, claws at the bottom corners, torso, head */
+export const DRAGON_PIECES: BossPiece[] = [
+  { name: 'wingL', x: 0, y: 0, w: 170, h: 250 },
+  { name: 'wingR', x: 310, y: 0, w: 170, h: 250 },
+  { name: 'torso', x: 170, y: 0, w: 140, h: 240 },
+  { name: 'clawL', x: 0, y: 250, w: 165, h: 198 },
+  { name: 'clawR', x: 315, y: 250, w: 165, h: 198 },
+  { name: 'head', x: 165, y: 240, w: 150, h: 208 },
+];
+
+/** drawn boss: 2x2 grid of its texture */
+export function gridPieces(w: number, h: number): BossPiece[] {
+  const hw = Math.floor(w / 2);
+  const hh = Math.floor(h / 2);
+  return [
+    { name: 'q0', x: 0, y: 0, w: hw, h: hh },
+    { name: 'q1', x: hw, y: 0, w: w - hw, h: hh },
+    { name: 'q2', x: 0, y: hh, w: hw, h: h - hh },
+    { name: 'q3', x: hw, y: hh, w: w - hw, h: h - hh },
+  ];
+}
+
+export const SHATTER = {
+  speedMin: 180,
+  speedMax: 320,
+  /** extra upward kick so pieces arc before falling */
+  liftY: 160,
+  gravityY: 700,
+  spinMinDeg: 180,
+  spinMaxDeg: 540,
+  lifeMs: 1100,
+  fadeFromMs: 500,
+  bloodCenter: 60,
+  bloodPerPiece: 10,
+  depth: 9,
+} as const;
+
+/**
+ * Launch for a piece whose centre is (dx, dy) texture px from the texture centre: away from the centre
+ * (straight up when it is the centre), plus a lift. rand() in [0, 1) is called 3 times (speed, spin sign, spin size).
+ */
+export function pieceLaunch(dx: number, dy: number, rand: () => number): { vx: number; vy: number; spinDeg: number } {
+  const len = Math.hypot(dx, dy);
+  const ux = len > 0 ? dx / len : 0;
+  const uy = len > 0 ? dy / len : -1;
+  const speed = SHATTER.speedMin + rand() * (SHATTER.speedMax - SHATTER.speedMin);
+  const sign = rand() < 0.5 ? -1 : 1;
+  const spinDeg = sign * (SHATTER.spinMinDeg + rand() * (SHATTER.spinMaxDeg - SHATTER.spinMinDeg));
+  return { vx: ux * speed, vy: uy * speed - SHATTER.liftY, spinDeg };
+}

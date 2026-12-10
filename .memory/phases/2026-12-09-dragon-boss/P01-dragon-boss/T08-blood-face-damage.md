@@ -635,4 +635,4 @@ Task: T08-blood-face-damage
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 70a10ed

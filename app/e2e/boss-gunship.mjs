@@ -95,11 +95,18 @@ const k0 = await t.game((s) => { s.boss.health = { ...s.boss.health, hp: 1, invu
 for (let i = 0; i < 20; i++) { const alive = await t.game((s) => { if (s.boss) s.player.setPosition(s.boss.sprite.x, 650); return s.boss !== null; }); if (!alive) break; await t.sleep(150); }
 const dead = await t.game((s) => ({ boss: s.boss === null ? null : 'alive', kills: s.run.kills, bossScore: s.run.bossScore, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, p: s.diff.pressure, t: s.run.elapsedMs }));
 t.check('defeat: boss score +5000 (n=1), bar hidden, HUD restored', dead.boss === null && dead.bossScore >= 5000 && dead.kills < k0 + 100 && !dead.bar && dead.hpY === 10, { k0, ...dead });
+// shatter: the boss breaks into pieces with the coins (6 for the dragon, 4 for the drawn boss) and the break fountain
+const pieces0 = await t.game((s) => s.children.list.filter((o) => o.getData && o.getData('bossPiece')).length);
+const breakFx = await t.game((s) => s.children.list.filter((o) => o.texture && o.texture.key === 'blood-fountain-4').length);
+await t.page.screenshot({ path: `${OUT}/boss-shatter.png` });
 const afterKill = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
   return { p: s.diff.pressure, inCycle: s.prevCycleTime.inCycleMs, sinceKill: s.run.elapsedMs - s.run.lastBossKillAtMs, boss: s.boss };
 });
 t.check('after the first boss dies: 2s breather at 1.0, cycle clock at its 35s mark', afterKill.boss === null && afterKill.sinceKill < 2000 && Math.abs(afterKill.p - 1.0) < 0.01 && afterKill.inCycle >= 35000 && afterKill.inCycle < 38000, afterKill);
+await t.sleep(1400);
+const pieces1 = await t.game((s) => s.children.list.filter((o) => o.getData && o.getData('bossPiece')).length);
+t.check('boss death: limbs fly apart (6 dragon / 4 drawn) with the break fountain, clear within 1.4s', (pieces0 === 6 || pieces0 === 4) && breakFx === 1 && pieces1 === 0, { pieces0, breakFx, pieces1 });
 // restart → no boss
 await t.game((s) => { s.run.health = { hp: 1, invincibleUntilMs: 0, shield: false }; s.damagePlayer(); return 1; });
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));

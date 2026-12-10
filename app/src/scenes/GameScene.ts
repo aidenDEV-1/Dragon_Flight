@@ -6,7 +6,7 @@ import { FOUNTAIN_KEYS, AnimKeys, SceneKeys, TextureKeys } from '../config/keys'
 import { polygonHitsWave } from '../logic/droneWave';
 import { DRAGON_HITBOX_BOUNDS, hitboxAt, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, polygonsOverlap, type Vec } from '../logic/playerHitbox';
 import { pointInBossShape } from '../logic/bossArt';
-import { BLOOD, FACE, FOUNTAIN, hitFountain } from '../logic/bossGore';
+import { BLOOD, DRAGON_PIECES, FACE, FOUNTAIN, gridPieces, hitFountain, pieceLaunch, SHATTER } from '../logic/bossGore';
 import { CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
 import {
   advanceCycleClock,
@@ -871,6 +871,36 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Boss death: the sprite breaks into flying, spinning pieces with a burst of blood (coins and score are handled by the caller). */
+  private shatterBoss(boss: Boss): void {
+    const s = boss.sprite;
+    // the face blood lives in separate overlays: cut the pieces from the baked dead face instead
+    if (boss.dragon && this.textures.exists(TextureKeys.BossDragonDead)) s.setTexture(TextureKeys.BossDragonDead);
+    const tex = s.texture;
+    const src = tex.getSourceImage() as { width: number; height: number };
+    const pieces = boss.dragon ? DRAGON_PIECES : gridPieces(src.width, src.height);
+    const k = s.scaleX; // same on both axes
+    this.bloodBurst.explode(SHATTER.bloodCenter, s.x, s.y);
+    // Codex death fountain (hp-00-break) from the lower body, spraying up over the boss
+    this.spawnFountain(3, s.x, s.y + s.displayHeight * 0.3, FOUNTAIN.breakWidth, false);
+    for (const p of pieces) {
+      const frame = `shatter-${p.name}`;
+      if (!tex.has(frame)) tex.add(frame, 0, p.x, p.y, p.w, p.h);
+      const dx = p.x + p.w / 2 - src.width / 2;
+      const dy = p.y + p.h / 2 - src.height / 2;
+      const img = this.physics.add.image(s.x + dx * k, s.y + dy * k, tex.key, frame).setScale(k).setDepth(SHATTER.depth);
+      img.setData('bossPiece', true);
+      const l = pieceLaunch(dx, dy, Math.random);
+      const body = img.body as Phaser.Physics.Arcade.Body;
+      body.setVelocity(l.vx, l.vy);
+      body.setGravityY(SHATTER.gravityY);
+      body.setAngularVelocity(l.spinDeg);
+      body.setAllowGravity(true);
+      this.bloodBurst.explode(SHATTER.bloodPerPiece, img.x, img.y);
+      this.tweens.add({ targets: img, alpha: 0, delay: SHATTER.fadeFromMs, duration: SHATTER.lifeMs - SHATTER.fadeFromMs, onComplete: () => img.destroy() });
+    }
+  }
+
   /**
    * A Codex blood fountain (index 0..3 = hp 75/50/25/break) whose burst point sits at (x, y): grows up, then fades.
    * capped = a bullet-hit fountain (at most FOUNTAIN.maxHitAlive; the oldest goes first).
@@ -928,6 +958,7 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.enemies.getChildren() as Sprite[]) {
       if (e.active && getEnemyState(e).kind === 'drone') e.disableBody(true, true);
     }
+    this.shatterBoss(this.boss);
     this.boss.destroy();
     this.boss = null;
     this.bossBar.hide();
