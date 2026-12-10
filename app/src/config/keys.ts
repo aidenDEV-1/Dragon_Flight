@@ -58,6 +58,8 @@ export const TextureKeys = {
   BossA: 'boss-a',
   BossB: 'boss-b',
   BossDragon: 'boss-dragon',
+  ScreenTitle: 'screen-title',
+  ScreenShop: 'screen-shop',
   ScreenHofRank: 'screen-hof-rank',
   ScreenHofRecords: 'screen-hof-records',
   Starfield: 'starfield',

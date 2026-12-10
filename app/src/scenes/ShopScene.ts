@@ -1,21 +1,33 @@
 import Phaser from 'phaser';
 import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_WIDTH } from '../config/constants';
-import { SceneKeys } from '../config/keys';
+import { SceneKeys, TextureKeys } from '../config/keys';
+import { RENDER_SCALE } from '../logic/artScale';
 import { loadCoinBank } from '../logic/coinBank';
 import { recordShopBuy } from '../logic/hallOfFame';
 import { buyItem, loadInventory, SHOP_ITEMS, type ShopItem } from '../logic/shop';
 
-/** card centers: shield left, ultimate right */
+/** world coords on screens/shop.jpg (design-assets/dragon-shop-hof-background.png x 0.60453, y - 15): shield left, ultimate right */
 export const SHOP_LAYOUT = {
-  cardY: 360,
-  cardW: 220,
-  cardH: 240,
-  cardX: { shield: GAME_WIDTH / 2 - 130, ult: GAME_WIDTH / 2 + 130 } as Record<ShopItem, number>,
-  backY: 640,
+  titleY: 94,
+  coinY: 155,
+  coinTextX: 312, // left edge, right of the coin drawn at x 293
+  hintY: 186,
+  cardY: 402,
+  cardW: 257,
+  cardH: 350,
+  cardX: { shield: 219, ult: 500 } as Record<ShopItem, number>,
+  nameY: 261,
+  descY: 437,
+  priceY: 499,
+  priceX: { shield: 233, ult: 515 } as Record<ShopItem, number>,
+  ownedY: 542,
+  messageY: 602,
+  backY: 633,
+  backW: 239,
 } as const;
 
-const CARD_COLOR: Record<ShopItem, number> = { shield: COLORS.shield, ult: 0xb388ff };
+const GOLD = '#f3d38b';
 
 export class ShopScene extends Phaser.Scene {
   private coinText!: Phaser.GameObjects.Text;
@@ -28,36 +40,36 @@ export class ShopScene extends Phaser.Scene {
 
   create(): void {
     useHdCamera(this);
+    const L = SHOP_LAYOUT;
     const cx = GAME_WIDTH / 2;
     const text = (x: number, y: number, value: string, size: number, color: string, bold = false) =>
       this.add
-        .text(x, y, value, { fontFamily: FONT_FAMILY, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', align: 'center' })
+        .text(x, y, value, {
+          fontFamily: FONT_FAMILY, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', align: 'center',
+          stroke: '#1a0608', strokeThickness: 3,
+        })
         .setOrigin(0.5);
 
-    text(cx, 100, '상점', 40, COLORS.accent, true);
-    this.coinText = text(cx, 160, '', 22, COLORS.accent, true);
-    text(cx, 196, '카드를 클릭해서 구매 (각 1개까지)', 15, COLORS.muted);
+    this.add.image(0, 0, TextureKeys.ScreenShop).setOrigin(0).setScale(1 / RENDER_SCALE).setDepth(-1);
+    text(cx, L.titleY, '상점', 30, GOLD, true);
+    this.coinText = text(L.coinTextX, L.coinY, '', 18, '#ffe9a8', true).setOrigin(0, 0.5);
+    text(cx, L.hintY, '카드를 클릭해서 구매 (각 1개까지)', 12, '#c9d1e8');
 
     for (const item of ['shield', 'ult'] as const) {
       const def = SHOP_ITEMS[item];
-      const x = SHOP_LAYOUT.cardX[item];
-      const y = SHOP_LAYOUT.cardY;
-      this.add
-        .rectangle(x, y, SHOP_LAYOUT.cardW, SHOP_LAYOUT.cardH, 0x1a2340, 0.95)
-        .setStrokeStyle(2, CARD_COLOR[item], 0.9)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => this.buy(item));
-      text(x, y - 80, def.title, 26, COLORS.text, true);
-      text(x, y - 15, def.desc, 15, '#cfd8dc');
-      text(x, y + 50, `● ${def.price}`, 22, COLORS.accent, true);
-      this.ownedTexts[item] = text(x, y + 90, '', 15, COLORS.muted);
+      const x = L.cardX[item];
+      // the card frame is drawn in the art: an invisible zone takes the click
+      this.add.zone(x, L.cardY, L.cardW, L.cardH).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buy(item));
+      text(x, L.nameY, def.title, 20, GOLD, true);
+      text(x, L.descY, def.desc, 14, '#e8ecf8');
+      text(L.priceX[item], L.priceY, `${def.price}`, 20, '#ffe9a8', true);
+      this.ownedTexts[item] = text(x, L.ownedY, '', 13, COLORS.muted);
     }
 
-    this.messageText = text(cx, 540, '', 18, COLORS.text, true);
+    this.messageText = text(cx, L.messageY, '', 16, COLORS.text, true);
 
-    text(cx, SHOP_LAYOUT.backY, '← 돌아가기 (ESC)', 20, COLORS.text)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.scene.start(SceneKeys.Title));
+    text(cx, L.backY, '← 돌아가기 (ESC)', 17, '#e8ecf8');
+    this.add.zone(cx, L.backY, L.backW, 44).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start(SceneKeys.Title));
     this.input.keyboard!.once('keydown-ESC', () => this.scene.start(SceneKeys.Title));
 
     this.refresh();
@@ -68,8 +80,7 @@ export class ShopScene extends Phaser.Scene {
     if (r.ok) {
       recordShopBuy();
       this.showMessage(`${SHOP_ITEMS[item].title} 구매 완료!`, COLORS.accent);
-    }
-    else if (r.reason === 'owned') this.showMessage('이미 보유 중입니다 (1개까지)', COLORS.muted);
+    } else if (r.reason === 'owned') this.showMessage('이미 보유 중입니다 (1개까지)', COLORS.muted);
     else this.showMessage('코인이 부족합니다', COLORS.danger);
     this.refresh();
   }
@@ -79,7 +90,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private refresh(): void {
-    this.coinText.setText(`보유 코인 ● ${loadCoinBank()}`);
+    this.coinText.setText(`보유 코인  ${loadCoinBank()}`);
     const inv = loadInventory();
     for (const item of ['shield', 'ult'] as const) {
       const owned = inv[item] >= SHOP_ITEMS[item].max;

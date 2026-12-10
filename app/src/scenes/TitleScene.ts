@@ -1,71 +1,125 @@
 import Phaser from 'phaser';
 import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_TITLE, GAME_WIDTH } from '../config/constants';
-import { SceneKeys } from '../config/keys';
+import { SceneKeys, TextureKeys } from '../config/keys';
+import { RENDER_SCALE } from '../logic/artScale';
 import { formatClock } from '../logic/format';
 import { loadCoinBank } from '../logic/coinBank';
 import { loadLocalBest } from '../logic/localBest';
 
+export type TitleState = 'menu' | 'guide' | 'leaving';
+
+/** world coords on screens/title.jpg (design-assets/dragon-main-menu-hof-background.png x 0.5985, y - 7) */
+export const TITLE_LAYOUT = {
+  titleY: 135,
+  hof: { x: 359, y: 246, w: 362, h: 80 },
+  bestY: 333,
+  coinsY: 358,
+  shop: { x: 359, y: 432, w: 194, h: 50 },
+  start: { x: 359, y: 526, w: 430, h: 84 },
+  guide: { x: 360, y: 384, w: 520, h: 280 },
+  /** inputs right after the guide opens are ignored (the same key/click must not start the game) */
+  guideInputDelayMs: 150,
+} as const;
+
+const GOLD = '#f3d38b';
+
 export class TitleScene extends Phaser.Scene {
+  state: TitleState = 'menu';
+  private guideOpenedAt = 0;
+  private guide!: Phaser.GameObjects.Container;
+
   constructor() {
     super(SceneKeys.Title);
   }
 
+  private text(y: number, value: string, size: number, color: string, bold = false, x = GAME_WIDTH / 2): Phaser.GameObjects.Text {
+    return this.add
+      .text(x, y, value, {
+        fontFamily: FONT_FAMILY, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal',
+        stroke: '#1a0608', strokeThickness: 3,
+      })
+      .setOrigin(0.5);
+  }
+
   create(): void {
     useHdCamera(this);
-    const cx = GAME_WIDTH / 2;
-    const text = (y: number, value: string, size: number, color: string, bold = false) =>
-      this.add
-        .text(cx, y, value, { fontFamily: FONT_FAMILY, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal' })
-        .setOrigin(0.5);
-
-    text(120, GAME_TITLE, 40, COLORS.accent, true);
-    text(200, 'Enter / Space 또는 아래 버튼으로 시작', 20, COLORS.text);
-    text(232, '이동: 방향키 / WASD    일시정지: ESC', 15, COLORS.muted);
-    text(256, '대쉬: Shift (방향키와 함께)    궁극기: Space', 15, COLORS.muted);
-
+    this.state = 'menu'; // scene objects are reused on restart
+    const L = TITLE_LAYOUT;
+    this.add.image(0, 0, TextureKeys.ScreenTitle).setOrigin(0).setScale(1 / RENDER_SCALE).setDepth(-1);
+    this.text(L.titleY, GAME_TITLE, 36, GOLD, true, L.hof.x);
+    this.text(L.hof.y - 10, '명예의 전당', 24, GOLD, true, L.hof.x);
+    this.text(L.hof.y + 18, '순위 · 기록 보기', 13, '#c9d1e8', false, L.hof.x);
     const best = loadLocalBest();
-    text(
-      310,
+    this.text(
+      L.bestY,
       best ? `내 최고 기록 ${best.score}점  (처치 ${best.kills} · ${formatClock(best.survivalMs)})` : '아직 기록이 없습니다',
-      18,
-      best ? COLORS.accent : COLORS.muted,
+      16,
+      best ? '#ffe9a8' : COLORS.muted,
+      false,
+      L.hof.x,
     );
+    this.text(L.coinsY, `보유 코인 ● ${loadCoinBank()}`, 15, '#ffe9a8', false, L.hof.x);
+    this.text(L.shop.y, '상점', 20, GOLD, true, L.shop.x);
+    const startLabel = this.text(L.start.y, 'START ADVENTURE', 30, '#1c1206', true, L.start.x).setStroke('#ffe082', 0);
+    this.tweens.add({ targets: startLabel, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-    // Guard so Enter, Space, the shop and the start button cannot start two scenes.
+    // the buttons are drawn in the art: invisible zones take the clicks
+    const zone = (b: { x: number; y: number; w: number; h: number }, onClick: () => void) =>
+      this.add.zone(b.x, b.y, b.w, b.h).setInteractive({ useHandCursor: true }).on('pointerdown', onClick);
+    zone(L.hof, () => this.go(SceneKeys.HallOfFame));
+    zone(L.shop, () => this.go(SceneKeys.Shop));
+    zone(L.start, () => this.openGuide());
+
+    this.guide = this.buildGuide();
+    // Enter / Space: menu -> guide, guide -> game (not `once`: the guide needs a second press)
     const kb = this.input.keyboard!;
-    let started = false;
-
-    text(344, `보유 코인 ● ${loadCoinBank()}`, 16, COLORS.accent);
-    // shop: mouse only (keyboard keeps Enter / Space = start)
-    const shopBox = this.add.rectangle(cx, 400, 160, 44, 0x1a2340, 0.95).setStrokeStyle(2, 0xffd54f, 0.9).setInteractive({ useHandCursor: true });
-    text(400, '상점', 20, COLORS.accent, true);
-    shopBox.on('pointerdown', () => {
-      if (started) return;
-      started = true;
-      this.scene.start(SceneKeys.Shop);
+    const key = () => (this.state === 'menu' ? this.openGuide() : this.startGame());
+    kb.on('keydown-ENTER', key);
+    kb.on('keydown-SPACE', key);
+    this.input.on('pointerdown', () => {
+      if (this.state === 'guide') this.startGame(); // anywhere while the guide is open
     });
+  }
 
-    const start = () => {
-      if (started) return;
-      started = true;
-      this.scene.start(SceneKeys.Game);
-    };
-    // big START ADVENTURE button under the shop: click to play (Enter / Space still work)
-    const START_BUTTON = { y: 490, w: 320, h: 72 } as const;
-    const startBox = this.add
-      .rectangle(cx, START_BUTTON.y, START_BUTTON.w, START_BUTTON.h, 0xffd54f, 1)
-      .setStrokeStyle(3, 0xffffff, 0.9)
-      .setInteractive({ useHandCursor: true });
-    const startLabel = this.add
-      .text(cx, START_BUTTON.y, 'START ADVENTURE', { fontFamily: FONT_FAMILY, fontSize: '30px', color: '#0b1020', fontStyle: 'bold' })
-      .setOrigin(0.5);
-    startBox.on('pointerover', () => startBox.setFillStyle(0xffe082, 1));
-    startBox.on('pointerout', () => startBox.setFillStyle(0xffd54f, 1));
-    startBox.on('pointerdown', start);
-    // gentle pulse so the button reads as the main action
-    this.tweens.add({ targets: [startBox, startLabel], scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    kb.once('keydown-ENTER', start);
-    kb.once('keydown-SPACE', start);
+  /** how-to guide shown between START and the game */
+  private buildGuide(): Phaser.GameObjects.Container {
+    const L = TITLE_LAYOUT.guide;
+    const frame = this.add.rectangle(L.x, L.y, L.w - 14, L.h - 14);
+    frame.isFilled = false;
+    frame.setStrokeStyle(1, 0xd4a640, 0.5);
+    const c = this.add.container(0, 0, [
+      this.add.rectangle(360, 384, 720, 768, 0x000000, 0.6),
+      this.add.rectangle(L.x, L.y, L.w, L.h, 0x0b1030, 0.96).setStrokeStyle(3, 0xd4a640, 1),
+      frame,
+      this.text(274, '조작 설명', 24, GOLD, true),
+    ]);
+    ['이동: 방향키 / WASD', '대쉬: Shift (방향키와 함께)', '궁극기: Space', '쉴드 아이템(상점): Q', '일시정지: ESC'].forEach((line, i) =>
+      c.add(this.text(318 + i * 28, line, 17, '#e8ecf8')),
+    );
+    const hint = this.text(486, 'Enter / Space / 클릭으로 시작', 17, '#ffd54f', true);
+    c.add(hint);
+    this.tweens.add({ targets: hint, alpha: 0.35, duration: 500, yoyo: true, repeat: -1 });
+    return c.setDepth(10).setVisible(false);
+  }
+
+  /** shop / hall of fame: only from the menu (not while the guide is open) */
+  private go(scene: string): void {
+    if (this.state !== 'menu') return;
+    this.state = 'leaving';
+    this.scene.start(scene);
+  }
+
+  private openGuide(): void {
+    if (this.state !== 'menu') return;
+    this.state = 'guide';
+    this.guideOpenedAt = this.time.now;
+    this.guide.setVisible(true);
+  }
+
+  private startGame(): void {
+    if (this.state !== 'guide' || this.time.now - this.guideOpenedAt < TITLE_LAYOUT.guideInputDelayMs) return;
+    this.state = 'leaving';
+    this.scene.start(SceneKeys.Game);
   }
 }

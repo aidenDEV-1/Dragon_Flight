@@ -397,6 +397,8 @@ export class BootScene extends Phaser.Scene {
     FACE_URLS.forEach((url, i) => this.load.image(`face-photo-${i + 1}`, url));
     if (BOSS_DRAGON_URL) this.load.image(TextureKeys.BossDragon, BOSS_DRAGON_URL);
     const screens = 'assets/screens/';
+    this.load.image(TextureKeys.ScreenTitle, `${screens}title.jpg`);
+    this.load.image(TextureKeys.ScreenShop, `${screens}shop.jpg`);
     this.load.image(TextureKeys.ScreenHofRank, `${screens}hof-rank.jpg`);
     this.load.image(TextureKeys.ScreenHofRecords, `${screens}hof-records.jpg`);
   }

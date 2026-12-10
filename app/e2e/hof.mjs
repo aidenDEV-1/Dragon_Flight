@@ -32,4 +32,21 @@ t.check('clicking 기록 shows the record sheet (ult best 1회)', h2.tab === 're
 await t.page.keyboard.press('Escape');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));
 t.check('ESC returns to the title', true, '');
+// title: the 2nd panel is the hall of fame entrance; Space opens the guide, Space again starts
+await t.page.mouse.click(359, 246);
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('HallOfFame'));
+t.check('title 2nd panel opens the hall of fame', true, '');
+await t.page.keyboard.press('Escape');
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));
+await t.sleep(150);
+await t.page.screenshot({ path: `${OUT}/title.png` });
+await t.page.keyboard.press('Space');
+await t.sleep(100);
+const g = await t.page.evaluate(() => ({ state: window.__SKY_GAME__.scene.getScene('Title').state, game: window.__SKY_GAME__.scene.isActive('Game') }));
+await t.page.screenshot({ path: `${OUT}/title-guide.png` });
+t.check('Space opens the how-to guide (game not started yet)', g.state === 'guide' && !g.game, g);
+await t.sleep(150);
+await t.page.keyboard.press('Space');
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
+t.check('Space on the guide starts the game', true, '');
 await t.finish();

@@ -1,6 +1,6 @@
 # Task: T06 시작·상점 화면 디자인 적용, 명예의 전당 입구, 시작 직전 설명서
 
-## Status: pending
+## Status: done
 
 ## Goal
 - **시작 화면**: codex 배경 위에 각 칸이 맞게 들어간다.
@@ -275,6 +275,6 @@ Task: T06-title-shop-guide
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
