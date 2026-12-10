@@ -1,6 +1,6 @@
 # Task: T05 명예의 전당 화면(순위·기록 탭)
 
-## Status: pending
+## Status: done
 
 ## Goal
 새 `HallOfFame` 장면이 T03의 배경(세로 맞춤) 위에 T04 기록을 보여 준다.
@@ -222,6 +222,6 @@ Task: T05-hof-scene
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

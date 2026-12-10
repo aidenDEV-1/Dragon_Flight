@@ -5,6 +5,7 @@ export const SceneKeys = {
   Pause: 'Pause',
   GameOver: 'GameOver',
   Shop: 'Shop',
+  HallOfFame: 'HallOfFame',
 } as const;
 
 /** Phaser animation keys (created in BootScene). */
@@ -57,5 +58,7 @@ export const TextureKeys = {
   BossA: 'boss-a',
   BossB: 'boss-b',
   BossDragon: 'boss-dragon',
+  ScreenHofRank: 'screen-hof-rank',
+  ScreenHofRecords: 'screen-hof-records',
   Starfield: 'starfield',
 } as const;

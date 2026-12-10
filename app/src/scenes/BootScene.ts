@@ -396,6 +396,9 @@ export class BootScene extends Phaser.Scene {
     for (const name of UFO_SPRITES) this.load.image(spriteKey(name), `${base}enemy-ufo-${name}.png`);
     FACE_URLS.forEach((url, i) => this.load.image(`face-photo-${i + 1}`, url));
     if (BOSS_DRAGON_URL) this.load.image(TextureKeys.BossDragon, BOSS_DRAGON_URL);
+    const screens = 'assets/screens/';
+    this.load.image(TextureKeys.ScreenHofRank, `${screens}hof-rank.jpg`);
+    this.load.image(TextureKeys.ScreenHofRecords, `${screens}hof-records.jpg`);
   }
 
   create(): void {
