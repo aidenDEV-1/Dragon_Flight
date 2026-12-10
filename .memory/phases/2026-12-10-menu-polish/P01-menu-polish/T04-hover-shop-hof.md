@@ -1,6 +1,6 @@
 # Task: T04 상점·명예의 전당 호버
 
-## Status: in_progress
+## Status: done
 
 ## Goal
 상점의 방패·궁극기 카드와 돌아가기 판, 명예의 전당의 순위·기록 탭과 "← 돌아가기" 글자에 T03과 같은 호버(1.06배 커짐 + 밝아짐 + 양옆 화살표)가 붙는다.
@@ -114,6 +114,10 @@
   ```
   그리고 `await t.page.mouse.click(410, 676); // 기록 tab` → `await t.page.mouse.click(430, 676); // 기록 tab`.
 
+### 실행 중 바뀐 점 (2026-12-10)
+- T03에서 생긴 `reach` 옵션 사용: `SHOP_LAYOUT.cardReach {131,184}`, `backReach {122,25}`, `cardArrowGap -24`(화살표가 카드 테두리 위).
+- shop e2e에 `shop-hover-back.png` 스크린샷 추가.
+
 ## Acceptance Criteria
 - [ ] 상점 카드(글자 4줄 포함)·돌아가기, 명예의 전당 탭·돌아가기가 마우스 아래에서만 커지고 밝아지며 화살표가 나온다.
 - [ ] 화살표가 이웃 카드·이웃 탭과 겹치지 않는다.
@@ -138,6 +142,6 @@ Task: T04-hover-shop-hof
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
-- commit: pending
+- [x] 구현 완료
+- [x] 검증 통과
+- commit: 6a07e13

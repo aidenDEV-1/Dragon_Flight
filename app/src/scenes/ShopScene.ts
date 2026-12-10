@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { useHdCamera } from './hdCamera';
+import { addHover, type Hover } from './hover';
 import { COLORS, FONT_FAMILY, GAME_WIDTH } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
 import { RENDER_SCALE } from '../logic/artScale';
@@ -25,6 +26,10 @@ export const SHOP_LAYOUT = {
   messageY: 602,
   backY: 633,
   backW: 239,
+  /** half extents of the painted card / back plate with their gems: the hover lifts this much */
+  cardReach: { x: 131, y: 184 },
+  backReach: { x: 122, y: 25 },
+  cardArrowGap: -24, // the cards are 20px apart: the arrows sit on the card frame instead of between them
 } as const;
 
 const GOLD = '#f3d38b';
@@ -33,6 +38,7 @@ export class ShopScene extends Phaser.Scene {
   private coinText!: Phaser.GameObjects.Text;
   private messageText!: Phaser.GameObjects.Text;
   private ownedTexts = {} as Record<ShopItem, Phaser.GameObjects.Text>;
+  hovers = {} as Record<ShopItem | 'back', Hover>;
 
   constructor() {
     super(SceneKeys.Shop);
@@ -40,6 +46,7 @@ export class ShopScene extends Phaser.Scene {
 
   create(): void {
     useHdCamera(this);
+    this.hovers = {} as Record<ShopItem | 'back', Hover>; // the last visit's objects are destroyed
     const L = SHOP_LAYOUT;
     const cx = GAME_WIDTH / 2;
     const text = (x: number, y: number, value: string, size: number, color: string, bold = false) =>
@@ -58,18 +65,22 @@ export class ShopScene extends Phaser.Scene {
     for (const item of ['shield', 'ult'] as const) {
       const def = SHOP_ITEMS[item];
       const x = L.cardX[item];
-      // the card frame is drawn in the art: an invisible zone takes the click
-      this.add.zone(x, L.cardY, L.cardW, L.cardH).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buy(item));
-      text(x, L.nameY, def.title, 20, GOLD, true);
-      text(x, L.descY, def.desc, 14, '#e8ecf8');
-      text(L.priceX[item], L.priceY, `${def.price}`, 20, '#ffe9a8', true);
+      const name = text(x, L.nameY, def.title, 20, GOLD, true);
+      const desc = text(x, L.descY, def.desc, 14, '#e8ecf8');
+      const price = text(L.priceX[item], L.priceY, `${def.price}`, 20, '#ffe9a8', true);
       this.ownedTexts[item] = text(x, L.ownedY, '', 13, COLORS.muted);
+      // the card frame is drawn in the art: an invisible zone takes the click
+      const card = this.add.zone(x, L.cardY, L.cardW, L.cardH).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buy(item));
+      this.hovers[item] = addHover(this, card, { x, y: L.cardY, w: L.cardW, h: L.cardH }, {
+        art: TextureKeys.ScreenShop, grow: [name, desc, price, this.ownedTexts[item]], reach: L.cardReach, arrowGap: L.cardArrowGap,
+      });
     }
 
     this.messageText = text(cx, L.messageY, '', 16, COLORS.text, true);
 
-    text(cx, L.backY, '← 돌아가기 (ESC)', 17, '#e8ecf8');
-    this.add.zone(cx, L.backY, L.backW, 44).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start(SceneKeys.Title));
+    const backText = text(cx, L.backY, '← 돌아가기 (ESC)', 17, '#e8ecf8');
+    const back = this.add.zone(cx, L.backY, L.backW, 44).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start(SceneKeys.Title));
+    this.hovers.back = addHover(this, back, { x: cx, y: L.backY, w: L.backW, h: 44 }, { art: TextureKeys.ScreenShop, grow: [backText], reach: L.backReach });
     this.input.keyboard!.once('keydown-ESC', () => this.scene.start(SceneKeys.Title));
 
     this.refresh();

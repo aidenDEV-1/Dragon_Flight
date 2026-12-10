@@ -203,4 +203,4 @@ Task: T03-hover-title
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: 627f963
+- commit: bc543c9

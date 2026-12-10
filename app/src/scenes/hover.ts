@@ -24,6 +24,10 @@ export type HoverOptions = {
   enabled?: () => boolean;
   /** half extents of the painted plate with its ornaments (gems stick out of the click box); default half the box */
   reach?: { x: number; y: number };
+  /** no art to lift (drawn boxes): a white additive box over `b` brightens it instead */
+  shineBox?: boolean;
+  /** space between the plate edge and each arrow (default HOVER.arrow.gap; negative puts the arrows over the frame) */
+  arrowGap?: number;
 };
 
 export type Hover = {
@@ -63,7 +67,10 @@ export function addHover(scene: Phaser.Scene, zone: Phaser.GameObjects.GameObjec
     g.lineStyle(2, A.outline, 1).strokePoints(pts, true);
     return g;
   };
-  const half = reach.x * HOVER.scale + A.gap + A.w / 2;
+  const half = reach.x * HOVER.scale + (opts.arrowGap ?? A.gap) + A.w / 2;
+  const box = opts.shineBox
+    ? scene.add.rectangle(b.x, b.y, b.w, b.h, 0xffffff, 1).setBlendMode(Phaser.BlendModes.ADD).setDepth(HOVER.arrowDepth - 1).setAlpha(0).setVisible(false)
+    : undefined;
   const left = arrow(1).setPosition(b.x - half, b.y);
   const right = arrow(-1).setPosition(b.x + half, b.y);
   scene.tweens.addCounter({
@@ -83,6 +90,7 @@ export function addHover(scene: Phaser.Scene, zone: Phaser.GameObjects.GameObjec
     const on = p > 0;
     art?.setVisible(on).setScale(k / R);
     shine?.setVisible(on).setScale(k / R).setAlpha(HOVER.shine * p);
+    box?.setVisible(on).setScale(k).setAlpha(0.18 * p);
     for (const g of [left, right]) g.setVisible(on).setAlpha(p);
     for (const s of grow) s.o.setPosition(b.x + (s.x - b.x) * k, b.y + (s.y - b.y) * k).setScale(s.sx * k, s.sy * k);
   };

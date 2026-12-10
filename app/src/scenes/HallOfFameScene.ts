@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { useHdCamera } from './hdCamera';
+import { addHover, type Hover } from './hover';
 import { FONT_FAMILY, GAME_WIDTH, HOF_FONT_FAMILY, HOF_FONT_TEXT } from '../config/constants';
 import { SceneKeys, TextureKeys } from '../config/keys';
 import { RENDER_SCALE } from '../logic/artScale';
@@ -17,7 +18,7 @@ export const HOF_LAYOUT = {
   midRightX: 452, // right edge for the small second line in rank rows
   valueX: 505, // centre of the right box (x 466..543)
   tabY: 676, // under the last row on both sheets (the 7th rank row ends at y 630)
-  tabX: { rank: 310, records: 410 } as Record<HofTab, number>,
+  tabX: { rank: 290, records: 430 } as Record<HofTab, number>, // apart enough for the hover arrows
   tabW: 90,
   tabH: 30,
   backY: 722,
@@ -42,6 +43,7 @@ export class HallOfFameScene extends Phaser.Scene {
   private bg!: Phaser.GameObjects.Image;
   private pages = {} as Record<HofTab, Phaser.GameObjects.Container>;
   private tabs = {} as Record<HofTab, { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>;
+  hovers = {} as Record<HofTab | 'back', Hover>;
 
   constructor() {
     super(SceneKeys.HallOfFame);
@@ -49,6 +51,7 @@ export class HallOfFameScene extends Phaser.Scene {
 
   create(data?: { tab?: HofTab }): void {
     useHdCamera(this);
+    this.hovers = {} as Record<HofTab | 'back', Hover>; // the last visit's objects are destroyed
     const hof = loadHallOfFame();
     const L = HOF_LAYOUT;
     const text = (x: number, y: number, value: string, size: number, color: string, bold = false) =>
@@ -95,11 +98,13 @@ export class HallOfFameScene extends Phaser.Scene {
         .on('pointerdown', () => this.showTab(t));
       const label = text(L.tabX[t], L.tabY, t === 'rank' ? '순위' : '기록', 16, GOLD, true);
       this.tabs[t] = { box, label };
+      this.hovers[t] = addHover(this, box, { x: L.tabX[t], y: L.tabY, w: L.tabW, h: L.tabH }, { grow: [box, label], shineBox: true, arrowGap: 8 });
     }
 
-    text(GAME_WIDTH / 2, L.backY, '← 돌아가기 (ESC)', 15, '#e8ecf8')
+    const back = text(GAME_WIDTH / 2, L.backY, '← 돌아가기 (ESC)', 15, '#e8ecf8')
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.scene.start(SceneKeys.Title));
+    this.hovers.back = addHover(this, back, { x: GAME_WIDTH / 2, y: L.backY, w: back.width + 16, h: back.height + 6 }, { grow: [back] });
     this.input.keyboard!.once('keydown-ESC', () => this.scene.start(SceneKeys.Title));
 
     this.showTab(data?.tab ?? 'rank');

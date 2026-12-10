@@ -24,7 +24,14 @@ await t.sleep(200);
 const h1 = await t.page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('HallOfFame'); return { tab: s.tab, bg: s.bg.texture.key, texts: [...s.children.list, ...s.pages.rank.list].filter((o) => o.type === 'Text').map((o) => o.text) }; });
 await t.page.screenshot({ path: `${OUT}/hof-rank.png` });
 t.check('hall of fame opens on the rank tab with the saved run', h1.tab === 'rank' && h1.bg === 'screen-hof-rank' && h1.texts.includes('명예의 전당') && h1.texts.some((x) => x.endsWith('점')), h1);
-await t.page.mouse.click(410, 676); // 기록 tab
+const hh = () => t.page.evaluate(() => { const h = window.__SKY_GAME__.scene.getScene('HallOfFame').hovers; return { rank: h.rank.amount, records: h.records.amount, back: h.back.amount }; });
+await t.page.mouse.move(430, 676); await t.sleep(250);
+const hh1 = await hh();
+await t.page.screenshot({ path: `${OUT}/hof-hover.png` });
+await t.page.mouse.move(360, 722); await t.sleep(250);
+const hh2 = await hh();
+t.check('hall of fame hover: 기록 tab, then back, react alone', hh1.records === 1 && hh1.rank === 0 && hh2.back === 1 && hh2.records === 0, { hh1, hh2 });
+await t.page.mouse.click(430, 676); // 기록 tab
 await t.sleep(150);
 const h2 = await t.page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('HallOfFame'); return { tab: s.tab, bg: s.bg.texture.key, ultRow: s.pages.records.list.map((o) => o.text) }; });
 await t.page.screenshot({ path: `${OUT}/hof-records.png` });

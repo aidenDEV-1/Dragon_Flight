@@ -17,6 +17,14 @@ await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Shop'));
 await t.sleep(200);
 await t.page.screenshot({ path: `${OUT}/shop.png` });
 t.check('title button opens the shop', await active('Shop'), '');
+const sh = () => t.page.evaluate(() => { const h = window.__SKY_GAME__.scene.getScene('Shop').hovers; return { shield: h.shield.amount, ult: h.ult.amount, back: h.back.amount }; });
+await t.page.mouse.move(500, 402); await t.sleep(250);
+const sh1 = await sh();
+await t.page.screenshot({ path: `${OUT}/shop-hover.png` });
+await t.page.mouse.move(360, 633); await t.sleep(250);
+const sh2 = await sh();
+await t.page.screenshot({ path: `${OUT}/shop-hover-back.png` });
+t.check('shop hover: the ult card, then back, react alone', sh1.ult === 1 && sh1.shield === 0 && sh2.back === 1 && sh2.ult === 0, { sh1, sh2 });
 
 await t.page.mouse.click(219, 402); // shield card
 await t.sleep(100);
