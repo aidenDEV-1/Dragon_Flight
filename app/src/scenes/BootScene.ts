@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { RENDER_SCALE } from '../logic/artScale';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
-import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
+import { AnimKeys, BOSS_BLOOD_KEYS, FOUNTAIN_KEYS, SceneKeys, TextureKeys } from '../config/keys';
 import { defenderRingAlpha, type ShipKind } from '../logic/enemyStats';
 import { UFO_FACE, UFO_SIZE } from '../logic/ufoArt';
 import { composeUfo, type FaceDrawer } from '../art/ufoCanvas';
@@ -31,6 +31,12 @@ const FACE_URLS: string[] = Object.entries(
 const BOSS_DRAGON_URL: string | undefined = Object.values(
   import.meta.glob('../assets/boss/boss-dragon.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
 )[0];
+/** face blood overlays (gitignored, app/src/assets/boss/boss-dragon-blood-1..4.png); used only when all 4 exist */
+const BOSS_BLOOD_URLS: string[] = Object.entries(
+  import.meta.glob('../assets/boss/boss-dragon-blood-*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
+)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([, url]) => url);
 
 /** UFO sprites cut from design-assets/ufo-ref by prepare-sprites.py (face window aligned to UFO_FACE[kind]) */
 const UFO_SPRITES = ['normal', 'charger', 'sniper', 'drone', 'defender', 'defender-broken'] as const;
@@ -126,6 +132,19 @@ function burstPoints(cx: number, cy: number, outer: number, inner: number, n: nu
 }
 
 const TEXTURES: TextureSpec[] = [
+  {
+    // boss blood drop (T08): dark red with a small highlight
+    key: TextureKeys.BloodDrop,
+    density: RENDER_SCALE,
+    width: 8,
+    height: 8,
+    draw: (g) => {
+      g.fillStyle(0x9b0010);
+      g.fillCircle(4, 4, 3.5);
+      g.fillStyle(0xd32f2f, 0.9);
+      g.fillCircle(3, 3, 1.2);
+    },
+  },
   {
     // defender shot: red, a bit thicker than other enemy bullets (14px vs 8px)
     key: TextureKeys.EnemyBulletLarge,
@@ -396,6 +415,10 @@ export class BootScene extends Phaser.Scene {
     for (const name of UFO_SPRITES) this.load.image(spriteKey(name), `${base}enemy-ufo-${name}.png`);
     FACE_URLS.forEach((url, i) => this.load.image(`face-photo-${i + 1}`, url));
     if (BOSS_DRAGON_URL) this.load.image(TextureKeys.BossDragon, BOSS_DRAGON_URL);
+    FOUNTAIN_KEYS.forEach((key, i) => this.load.image(key, `${base}blood-fountain-${i + 1}.png`));
+    if (BOSS_DRAGON_URL && BOSS_BLOOD_URLS.length === BOSS_BLOOD_KEYS.length) {
+      BOSS_BLOOD_KEYS.forEach((key, i) => this.load.image(key, BOSS_BLOOD_URLS[i]));
+    }
     const screens = 'assets/screens/';
     this.load.image(TextureKeys.ScreenTitle, `${screens}title.jpg`);
     this.load.image(TextureKeys.ScreenShop, `${screens}shop.jpg`);
@@ -416,6 +439,19 @@ export class BootScene extends Phaser.Scene {
     for (const [key, kind, op] of UFO_TEXTURES) createUfoTexture(this.textures, key, kind, op);
     // photos that failed to load are skipped (Phaser logs the load error)
     bakeFaces(this, FACE_URLS.map((_, i) => `face-photo-${i + 1}`).filter((k) => this.textures.exists(k)));
+    // the boss at death (T09 pieces): dragon + face blood 3 + 4, as the screen shows it at 0% hp
+    if (this.textures.exists(TextureKeys.BossDragon) && this.textures.exists(TextureKeys.BossBlood4)) {
+      const img = (key: string) => this.textures.get(key).getSourceImage() as CanvasImageSource & { width: number; height: number };
+      const base = img(TextureKeys.BossDragon);
+      if (this.textures.exists(TextureKeys.BossDragonDead)) this.textures.remove(TextureKeys.BossDragonDead);
+      const tex = this.textures.createCanvas(TextureKeys.BossDragonDead, base.width, base.height);
+      if (tex) {
+        tex.context.drawImage(base, 0, 0);
+        tex.context.drawImage(img(TextureKeys.BossBlood3), 0, 0);
+        tex.context.drawImage(img(TextureKeys.BossBlood4), 0, 0);
+        tex.refresh();
+      }
+    }
     if (!this.anims.exists(AnimKeys.DragonFly)) {
       this.anims.create({
         key: AnimKeys.DragonFly,

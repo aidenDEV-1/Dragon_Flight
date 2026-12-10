@@ -1,6 +1,6 @@
 # Task: T08 피분수(Codex 이미지) + 체력에 따라 점점 번지는 얼굴 피
 
-## Status: pending
+## Status: done
 
 ## Goal
 보스가 탄에 맞을 때마다 맞은 자리에서 Codex로 만든 피분수 그림(`boss-blood-fountain-hp-*.png`)이 짧게 솟았다 사라진다. 그림 크기는 지금 체력 단계에 맞춘다. 피 방울 입자(6방울)도 함께 튄다.
@@ -585,6 +585,11 @@ export function hitFountain(stage: 0 | 1 | 2 | 3): { index: 0 | 1 | 2; width: nu
   - `damageBoss`가 페이즈를 바꿀 수 있다. 기존 페이즈 체크 순서를 깨지 않도록 이미 보스를 깎는 지점 **뒤**에 둔다.
 - 스크린샷: 위 체크 직후 `await t.sleep(120)` 뒤 `await t.page.screenshot({ path: `${OUT}/boss-gore.png` })`.
 
+## 구현 때 바뀐 점
+- `faceBlend` 테스트: 75%·25% 정확히 경계에서는 함수가 윗 구간 끝(`t = 1`)을 돌려준다. 보이는 양(`lo + 1 + t`)이 아랫 구간 시작과 같으므로, 경계값은 보이는 양으로 비교하고 경계 바로 아래(262.4, 87.4)에서 `lo/hi`를 확인한다.
+- e2e gore 체크: 기존 지점에서 30%를 더 깎으면 2단계(약 30%)가 된다. 그래서 "첫 겹 ≥ 둘째 겹" 대신 `alphas[stage - 1] > 0`(그 단계의 아래 겹이 켜짐)으로 본다. `phase 2 transition` 체크 바로 뒤에 넣었다.
+- GameScene `SHUTDOWN`에서 `this.boss?.destroy()`를 부르도록 추가했다(I04에서 확인하라고 한 부분, 원래 없었음).
+
 ## Acceptance Criteria
 - [ ] 보스에 탄이 맞을 때마다 맞은 자리에서 Codex 분수 그림이 아래에서 위로 솟았다가(약 0.35초) 사라지고, 피 방울 6개가 함께 튄다. 피격 모양 밖(T07)에서는 아무것도 나오지 않는다.
 - [ ] 분수 크기: 체력 >75%는 hp-75 그림을 70%로, 75~50%는 hp-75, 50~25%는 hp-50, 25% 이하는 hp-25. 탄 피격 분수는 동시에 4개까지.
@@ -628,6 +633,6 @@ Task: T08-blood-face-damage
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

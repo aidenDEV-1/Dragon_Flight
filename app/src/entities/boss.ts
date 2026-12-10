@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { ENEMY_SPRITE_SCALE } from '../logic/artScale';
 import { GAME_WIDTH } from '../config/constants';
-import { TextureKeys } from '../config/keys';
+import { BOSS_BLOOD_KEYS, TextureKeys } from '../config/keys';
+import { faceBlend, faceDamageStage } from '../logic/bossGore';
 import { BOSS_ART, bossArtScale, bossHitShape, bossMouthOffsetY, FALLBACK_MOUTH_Y, type BossHitShape } from '../logic/bossArt';
 import { applyBossDamage, BOSS, BossDamageResult, BossHealth, BossKind, bossIntervalFactor, bossMaxHp, eyeLaserBusy } from '../logic/boss';
 import { updateBossA } from './bossA';
@@ -33,6 +34,11 @@ export class Boss {
   readonly dragon: boolean;
   /** world px from the sprite centre to where shots / the eye laser start (the dragon's mouth) */
   readonly mouthOffsetY: number;
+  /** highest face damage stage reached (0..3); every boss tracks it (fountain size), only the dragon shows face blood */
+  faceStage: 0 | 1 | 2 | 3 = 0;
+  /** dragon face blood overlays (boss-dragon-blood-1..4), stacked over the sprite; empty without the files */
+  readonly faceLayers: Phaser.GameObjects.Image[] = [];
+  private readonly scene: Phaser.Scene;
   /** false after destroy(): pending telegraphs/beams check this */
   alive = true;
 
@@ -59,6 +65,40 @@ export class Boss {
     }
     this.mouthOffsetY = this.dragon ? bossMouthOffsetY(kind) : FALLBACK_MOUTH_Y[kind];
     this.sprite.setVelocity(0, (BOSS.fightY - BOSS.startY) / (BOSS.enterMs / 1000));
+    this.scene = world.scene;
+    if (this.dragon && BOSS_BLOOD_KEYS.every((k) => world.scene.textures.exists(k))) {
+      for (const key of BOSS_BLOOD_KEYS) {
+        this.faceLayers.push(world.scene.add.image(this.sprite.x, this.sprite.y, key).setScale(this.sprite.scaleX).setDepth(9).setAlpha(0));
+      }
+      // after the physics step moved the sprite, so the overlays never lag a frame behind
+      world.scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncFace, this);
+    }
+  }
+
+  /** Overlays follow the sprite; alphas from the hp ratio (continuous), times the sprite's own alpha (invulnerable blink). */
+  private syncFace(): void {
+    if (!this.alive || this.faceLayers.length === 0) return;
+    const { lo, hi, t } = faceBlend(this.health.hp, this.health.maxHp);
+    const a = this.sprite.alpha;
+    this.faceLayers.forEach((img, i) => {
+      img.setPosition(this.sprite.x, this.sprite.y);
+      img.setAlpha((i === lo ? 1 : i === hi ? t : 0) * a);
+    });
+  }
+
+  /** Raises faceStage when the hp ratio crosses 75/50/25% (may skip stages). Returns true when it went up. */
+  updateFace(): boolean {
+    const next = faceDamageStage(this.health.hp, this.health.maxHp);
+    if (next <= this.faceStage) return false;
+    this.faceStage = next;
+    return true;
+  }
+
+  /** world point of a face texture row (dragon); the sprite centre for the drawn boss */
+  facePoint(texY: number): { x: number; y: number } {
+    if (!this.dragon) return { x: this.sprite.x, y: this.sprite.y };
+    const k = bossArtScale(this.kind);
+    return { x: this.sprite.x, y: this.sprite.y + (texY - BOSS_ART.textureHeight / 2) * k };
   }
 
   /** dragon: the chest triangle + head circle in world px; null for the drawn boss (its body box is the shape) */
@@ -117,6 +157,9 @@ export class Boss {
 
   destroy(): void {
     this.alive = false;
+    this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncFace, this);
+    this.faceLayers.forEach((img) => img.destroy());
+    this.faceLayers.length = 0;
     this.sprite.destroy();
   }
 }

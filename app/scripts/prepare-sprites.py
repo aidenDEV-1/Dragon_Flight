@@ -195,6 +195,27 @@ BOSS_OUT = ROOT / 'app' / 'src' / 'assets' / 'boss' / 'boss-dragon.png'
 BOSS_CUT = 400  # source rows above this (the long tail) are dropped; wings start here
 BOSS_NECK = (530, 1277, 563, 1290)  # (x0, y0, x1, y1) source box: the dragon's neck tip under the chin, made transparent
 BOSS_TEX = (480, 448)  # texture px (2x): app/src/logic/bossArt.ts BOSS_ART.textureWidth/Height
+# Boss face blood (T08): blood marks lifted from the Codex preview (4 panels = 75/50/25/0% hp) and moved onto
+# the source face with a 3-point affine (left eye, right eye, mouth). Output has the user's face layout: gitignored.
+DMG_PREVIEW = 'boss-hp-persistent-face-damage-preview.png'  # 1754x897 RGB
+DMG_PANEL_DX = (0, 422, 845, 1271)  # x offset of each panel's face from panel 1 (eye-band template match, dy = 0)
+DMG_PREVIEW_PTS = ((216.7, 567.3), (276.0, 567.3), (246.7, 631.7))  # panel 1: left eye, right eye, mouth centre
+DMG_SOURCE_PTS = ((506, 1124), (590, 1124), (548, 1204))  # the same points in BOSS_SRC (1086x1448)
+DMG_FACE = (246.7, 610, 66, 100, 0.18)  # panel 1 ellipse (cx, cy, rx, ry, feather): blood taken inside, edge fades out
+DMG_LIPS = (246.7, 632, 26, 11)  # panel 1 ellipse left out: the lips are red too
+DMG_GAIN = 2.0  # alpha boost: the user wants it pouring, not faint
+DMG_DRIP = 1.6  # drip length factor: (18..58 px) x (panel+1)/4 x this, in source px
+DMG_DRIP_X = (470, 630)  # source columns of the face where drips run
+DMG_BROW_Y = 1110  # source row: drips start only from streak ends below the brows
+# armour cracks on the 25% (first <= 3) and 0% (all, longer) overlays: (x, y, first overlay number) in source px
+DMG_CRACKS = ((200, 620, 3), (880, 620, 3), (900, 1180, 3), (180, 1180, 4), (330, 760, 4), (750, 760, 4), (540, 560, 4))
+DMG_FACE_HOLE = (545, 1160, 125)  # source circle with no cracks (the face)
+BOSS_BLOOD_OUT = ROOT / 'app' / 'src' / 'assets' / 'boss'  # boss-dragon-blood-{1..4}.png
+
+# Blood fountains (T08): Codex art, one per hp stage + the death break; committed (no photo)
+FOUNTAIN_SRC = ('boss-blood-fountain-hp-75.png', 'boss-blood-fountain-hp-50.png',
+                'boss-blood-fountain-hp-25.png', 'boss-blood-fountain-hp-00-break.png')  # 724x724 RGBA
+FOUNTAIN_TEX = 362  # texture px (2x); app/src/logic/bossGore.ts FOUNTAIN.textureSize
 
 # Screen backgrounds (codex art without text): the game draws the text on top. JPEG, committed.
 SCREENS_OUT = ROOT / 'app' / 'public' / 'assets' / 'screens'
@@ -235,7 +256,7 @@ def boss_dragon():
     src = SRC / BOSS_SRC
     if not src.exists():
         print('skip boss-dragon.png (no', src.name, ')')
-        return
+        return None
     a = np.array(Image.open(src).convert('RGBA'))
     x0, y0, x1, y1 = BOSS_NECK
     a[y0:y1, x0:x1, 3] = 0
@@ -248,6 +269,131 @@ def boss_dragon():
     BOSS_OUT.parent.mkdir(parents=True, exist_ok=True)
     im.save(BOSS_OUT)
     print(BOSS_OUT.name, im.size, 'from box', box)
+    return box
+
+
+def boss_face_cracks(size, i):
+    """ember-lit armour cracks for overlay i (2 = 25%, 3 = 0%); same seeds so the 0% cracks extend the 25% ones"""
+    layer = Image.new('RGBA', size, (0, 0, 0, 0))
+    dr = ImageDraw.Draw(layer)
+    for n, (cx, cy, first) in enumerate(DMG_CRACKS):
+        if i + 1 < first:
+            continue
+        rr = np.random.default_rng(100 + n)
+        ang = rr.uniform(0, 2 * np.pi)
+        pts = [(cx, cy)]
+        for _ in range(5 if i == 2 else 9):
+            ang += rr.uniform(-0.7, 0.7)
+            ln = rr.uniform(22, 34)
+            pts.append((pts[-1][0] + np.cos(ang) * ln, pts[-1][1] + np.sin(ang) * ln))
+        mid = pts[len(pts) // 2]
+        bang = ang + rr.choice([-1, 1]) * 1.1
+        br = [mid]
+        for _ in range(3 if i == 2 else 5):
+            bang += rr.uniform(-0.6, 0.6)
+            br.append((br[-1][0] + np.cos(bang) * 18, br[-1][1] + np.sin(bang) * 18))
+        for line, wd in ((pts, 13), (br, 9)):
+            dr.line(line, fill=(30, 6, 6, 240), width=wd, joint='curve')
+            dr.line(line, fill=(255, 150, 60, 220), width=4, joint='curve')  # ember glow inside the crack
+    a = np.array(layer)
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    hx, hy, hr = DMG_FACE_HOLE
+    a[..., 3] = np.where((xx - hx) ** 2 + (yy - hy) ** 2 < hr ** 2, 0, a[..., 3])
+    return Image.fromarray(a, 'RGBA')
+
+
+def boss_face_blood(box):
+    """4 overlays (480x448, same crop as boss-dragon.png): the blood of each preview panel moved onto the source face,
+    running drips drawn from the streak ends, and armour cracks on the last two.
+
+    Blood kinds (measured on the preview: skin r/(g+b) <= 0.83, lips 2.35, streaks 2.3-13, smears 0.9-1.5):
+    - core: streaks, splatter, crust -> grown by 1 px, full alpha, recoloured deep wet red (keeps the shading)
+    - wash: red grime over the skin (r/(g+b) 0.88-1.02) -> up to 45% alpha, only on bright (skin) pixels
+    Reference script with the same numbers: design-assets/boss-face-blood-proto.py (args: out-dir 2.0 1.6).
+    """
+    pv_path, src_path = SRC / DMG_PREVIEW, SRC / BOSS_SRC
+    if box is None or not pv_path.exists() or not src_path.exists():
+        print('boss face blood: skipped (missing', DMG_PREVIEW, 'or', BOSS_SRC + ')')
+        return
+    pv = np.asarray(Image.open(pv_path).convert('RGB'), dtype=np.float32)
+    src = Image.open(src_path).convert('RGBA')
+    src_alpha = np.asarray(src)[..., 3].astype(np.float32) / 255
+    r, g, b = pv[..., 0], pv[..., 1], pv[..., 2]
+    ratio = r / (g + b + 1)
+    core = np.clip((ratio - 1.02) / 0.4, 0, 1) * np.clip((r - np.maximum(g, b) - 70) / 30, 0, 1)
+    grown = np.asarray(Image.fromarray((core * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)), dtype=np.float32) / 255
+    core = np.maximum(core, grown * 0.85)
+    wash = np.clip((ratio - 0.88) / 0.14, 0, 1) * 0.45 * np.clip(((r + g + b) / 3 - 90) / 40, 0, 1)
+    lum = (r + g + b) / 3 / 255
+    wet = np.dstack([70 + 130 * lum, 18 * lum, 4 + 18 * lum])  # deep wet red, shading from the preview
+    orig = np.dstack([r, g * 0.7, b * 0.7])  # wash keeps the preview colour, a little redder
+    yy, xx = np.mgrid[0:pv.shape[0], 0:pv.shape[1]]
+    A = np.array([[q[0], q[1], 1] for q in DMG_SOURCE_PTS], dtype=np.float64)
+    fx, fy, frx, fry, feather = DMG_FACE
+    lx, ly, lrx, lry = DMG_LIPS
+    rng = np.random.default_rng(7)  # drip lengths: same output every run
+    for i, dx in enumerate(DMG_PANEL_DX):
+        e = np.sqrt(((xx - fx - dx) / frx) ** 2 + ((yy - fy) / fry) ** 2)
+        lips = ((xx - lx - dx) / lrx) ** 2 + ((yy - ly) / lry) ** 2 <= 1
+        inside = np.clip((1.0 - e) / feather, 0, 1) * ~lips
+        c = np.clip(core * inside * DMG_GAIN, 0, 1)
+        a = np.clip(np.maximum(core, wash) * inside * DMG_GAIN, 0, 1)
+        k = np.clip(c * 1.2, 0, 1)[..., None]
+        col = wet * k + orig * (1 - k)
+        layer = Image.fromarray(np.dstack([np.clip(col, 0, 255), a * 255]).astype(np.uint8), 'RGBA').filter(ImageFilter.SMOOTH)
+        # Image.transform maps output (source-image) coords -> input (preview) coords
+        bx = np.array([p[0] + dx for p in DMG_PREVIEW_PTS]); by = np.array([p[1] for p in DMG_PREVIEW_PTS])
+        coeffs = tuple(np.linalg.solve(A, bx)) + tuple(np.linalg.solve(A, by))
+        warped = layer.transform(src.size, Image.AFFINE, coeffs, resample=Image.BICUBIC)
+        strong = np.asarray(Image.fromarray((c * 255).astype(np.uint8)).transform(src.size, Image.AFFINE, coeffs, resample=Image.BILINEAR)) > 150
+        # running blood: at the lowest point of each strong streak a tapering trail ending in a drop (stops at the face edge)
+        dr = ImageDraw.Draw(warped)
+        runs, cur = [], None
+        for x in range(*DMG_DRIP_X):
+            ys = np.nonzero(strong[DMG_BROW_Y:, x])[0]
+            if len(ys) == 0:
+                cur = None
+                continue
+            yb = DMG_BROW_Y + int(ys.max())
+            if cur and abs(yb - cur[2]) < 8:
+                cur[1], cur[2] = x, max(cur[2], yb)
+            else:
+                cur = [x, x, yb]
+                runs.append(cur)
+        for x0, x1, yb in runs:
+            w = min(x1 - x0 + 1, 9)
+            if w < 3:
+                continue
+            xc = (x0 + x1) / 2
+            length = int((18 + 40 * rng.random()) * (i + 1) / 4 * DMG_DRIP)
+            y = yb
+            for step in range(length):
+                yy2 = yb + step
+                if yy2 >= src.size[1] or src_alpha[yy2, int(round(xc))] < 0.5:
+                    break
+                y = yy2
+            if y - yb < 4:
+                continue
+            wl, wr = w * 0.5, w * 0.5 * 0.55
+            dr.polygon([(xc - wl, yb - 2), (xc + wl, yb - 2), (xc + wr, y), (xc - wr, y)], fill=(128, 0, 10, 240))
+            rd = max(2.0, w * 0.42)
+            dr.ellipse([xc - rd, y - rd, xc + rd, y + rd * 1.3], fill=(118, 0, 8, 245))
+        if i >= 2:
+            warped.alpha_composite(boss_face_cracks(src.size, i))
+        wa = np.array(warped)
+        wa[..., 3] = (wa[..., 3].astype(np.float32) * src_alpha).astype(np.uint8)  # never outside the sprite
+        x0, y0, x1, y1 = BOSS_NECK
+        wa[y0:y1, x0:x1, 3] = 0  # same neck trim as the sprite
+        out = clean(Image.fromarray(wa, 'RGBA').crop(box).resize(BOSS_TEX, Image.LANCZOS))
+        path = BOSS_BLOOD_OUT / f'boss-dragon-blood-{i + 1}.png'
+        out.save(path)
+        print(path.name, out.size, 'blood px', int((np.array(out)[..., 3] > 0).sum()))
+
+
+def blood_fountains():
+    for i, name in enumerate(FOUNTAIN_SRC):
+        im = Image.open(SRC / name).convert('RGBA').resize((FOUNTAIN_TEX, FOUNTAIN_TEX), Image.LANCZOS)
+        save(f'blood-fountain-{i + 1}.png', im)
 
 
 def cover_screen(im):
@@ -341,7 +487,9 @@ def main():
     save('ult-dragon-flame.png', flame.resize((round(flame.width * fh / flame.height), fh), Image.LANCZOS))
 
     ufo_sprites()
-    boss_dragon()
+    box = boss_dragon()
+    boss_face_blood(box)
+    blood_fountains()
     screen_backgrounds()
 
 

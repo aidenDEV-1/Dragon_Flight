@@ -42,6 +42,29 @@ await t.game((s) => { s.boss.health = { ...s.boss.health, hp: Math.ceil(s.boss.h
 await t.sleep(800);
 const ph2 = await t.game((s) => ({ phase: s.boss.health.phase, inv: s.boss.health.invulnUntilMs - s.run.elapsedMs, label: s.bossBar.label.text }));
 t.check('phase 2 transition', ph2.phase === 'P2' && ph2.label.endsWith('PHASE 2'), ph2);
+// gore: face stage rises with damage, face blood builds up (dragon: the stage's lower overlay is on), Codex fountains appear and hit fountains are capped
+await t.game((s) => { s.damageBoss(s.boss.health.maxHp * 0.3, s.run.elapsedMs, true); return 1; });
+await t.sleep(80); // overlays are set on POST_UPDATE
+const gore = await t.game((s) => {
+  const b = s.boss;
+  for (let i = 0; i < 8; i += 1) s.spawnFountain(0, b.sprite.x, b.sprite.y, 77, true);
+  const L = b.faceLayers;
+  return {
+    stage: b.faceStage,
+    layers: L.length,
+    alphas: L.map((o) => Math.round(o.alpha * 100) / 100),
+    capped: s.hitFountains.length,
+    big: s.children.list.filter((o) => o.texture && String(o.texture.key).startsWith('blood-fountain') && !s.hitFountains.includes(o)).length,
+    drops: s.blood.getAliveParticleCount() + s.bloodBurst.getAliveParticleCount(),
+  };
+});
+t.check(
+  'boss gore: stage up, fountains (stage-up + hit cap 4), blood drops, face blood builds (dragon)',
+  gore.stage >= 1 && gore.capped === 4 && gore.big >= 1 && gore.drops > 0 && (gore.layers === 0 || (gore.layers === 4 && gore.alphas[gore.stage - 1] > 0)),
+  gore,
+);
+await t.sleep(120);
+await t.page.screenshot({ path: `${OUT}/boss-gore.png` });
 await t.sleep(6500);
 const minions = await t.game((s) => s.enemies.getChildren().filter((e) => e.active).length);
 await t.page.screenshot({ path: `${OUT}/boss-gunship-p2.png` });
