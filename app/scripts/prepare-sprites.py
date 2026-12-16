@@ -7,7 +7,7 @@ Needs Pillow and numpy. Outputs are committed so the game build never needs Pyth
 - the dragon frames get a small brightness/contrast/saturation lift (DRAGON_BOOST) to read on the dark background
 - enemy UFOs are cut from design-assets/ufo-ref/ufo-reference*.png (navy background keyed out), each dome aligned to the game's face window
 - screen backgrounds (title / shop / hall of fame) are fitted to the 720x768 screen as JPEG in app/public/assets/screens/
-- the boss dragon is cut from design-assets/dragon-boss-*.png into app/src/assets/boss/ (gitignored: it has the user's photo)
+- the boss dragon is cut from design-assets/dragon-boss-*.png into app/src/assets/boss/ (gitignored: it has the user's photo), its red body recoloured black
 """
 from pathlib import Path
 import numpy as np
@@ -195,6 +195,16 @@ BOSS_OUT = ROOT / 'app' / 'src' / 'assets' / 'boss' / 'boss-dragon.png'
 BOSS_CUT = 400  # source rows above this (the long tail) are dropped; wings start here
 BOSS_NECK = (530, 1277, 563, 1290)  # (x0, y0, x1, y1) source box: the dragon's neck tip under the chin, made transparent
 BOSS_TEX = (480, 448)  # texture px (2x): app/src/logic/bossArt.ts BOSS_ART.textureWidth/Height
+# Black dragon (2026-12-10-black-boss): red scales + purple shading -> near-black; orange membranes, gems,
+# gold horns/claws and the face photo keep their colour (concept design-assets/boss-black-concept.png, option A)
+BOSS_BLACK = {
+    'hue': (315, 12),      # degrees, wraps through 0: the red/purple range that is recoloured
+    'sat': (0.2, 0.4),     # saturation ramp: 0 below 0.2 (greys, hair), full above 0.4
+    'gain': 0.55,          # new grey = luminance x this (keeps the shading)
+    'blue': 1.08,          # slight cold tint on the blue channel
+    'lift': 0.027,         # added to every channel so the darkest lines are not pure black
+}
+BOSS_FACE_KEEP = (548, 1150, 72, 100, 0.15)  # source ellipse (cx, cy, rx, ry, feather): the face photo is never recoloured (lips are red)
 # Boss face blood (T08): blood marks lifted from the Codex preview (4 panels = 75/50/25/0% hp) and moved onto
 # the source face with a 3-point affine (left eye, right eye, mouth). Output has the user's face layout: gitignored.
 DMG_PREVIEW = 'boss-hp-persistent-face-damage-preview.png'  # 1754x897 RGB
@@ -249,12 +259,33 @@ def ufo_sprites():
         save(f'enemy-ufo-{kind}.png', finalize(im.resize((px, px), Image.LANCZOS)))
 
 
+def boss_recolor(a):
+    """RGBA uint8 array of BOSS_SRC -> same array with the red body turned black (option A); alpha is kept."""
+    B = BOSS_BLACK
+    rgb = a[..., :3].astype(np.float32) / 255
+    hsv = np.asarray(Image.fromarray(a[..., :3]).convert('HSV'), dtype=np.float32)
+    h = hsv[..., 0] * 360 / 255
+    s = hsv[..., 1] / 255
+    lo, hi = B['hue']
+    red = (h >= lo) | (h < hi)
+    s0, s1 = B['sat']
+    cx, cy, rx, ry, feather = BOSS_FACE_KEEP
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    keep = np.clip((np.hypot((xx - cx) / rx, (yy - cy) / ry) - 1) / feather, 0, 1)  # 0 on the face, 1 outside
+    w = (red * np.clip((s - s0) / (s1 - s0), 0, 1) * keep)[..., None]
+    lum = 0.3 * rgb[..., 0] + 0.59 * rgb[..., 1] + 0.11 * rgb[..., 2]
+    black = np.clip(lum * B['gain'], 0, 1)[..., None] * np.array([1, 1, B['blue']]) + B['lift']
+    out = a.copy()
+    out[..., :3] = (np.clip(rgb * (1 - w) + black * w, 0, 1) * 255).round().astype(np.uint8)
+    return out
+
+
 def boss_dragon():
     src = SRC / BOSS_SRC
     if not src.exists():
         print('skip boss-dragon.png (no', src.name, ')')
         return None
-    a = np.array(Image.open(src).convert('RGBA'))
+    a = boss_recolor(np.array(Image.open(src).convert('RGBA')))
     x0, y0, x1, y1 = BOSS_NECK
     a[y0:y1, x0:x1, 3] = 0
     body = a[BOSS_CUT:]

@@ -1,6 +1,6 @@
 # Task: T01 보스 몸을 검정으로 다시 칠하기
 
-## Status: pending
+## Status: done
 
 ## Goal
 `python3 -I app/scripts/prepare-sprites.py`를 돌리면 `app/src/assets/boss/boss-dragon.png`(480×448)의 빨간 비늘·자주색 그림자가 검정·짙은 회색이 된다. 주황 날개막·보석, 금색 뿔·발톱, 얼굴 사진은 원래 색 그대로다. 게임에서 포격함·요새 보스와 깨지는 조각이 모두 흑룡으로 보인다. 사용자가 시안 `design-assets/boss-black-concept.png`의 A안을 골랐다.
@@ -93,6 +93,10 @@ Task: T01-recolor-boss
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
+
+## 실행 중 바뀐 점
+- 청사진대로 구현. 픽셀 검사: 알파 완전히 같음, 빨강(sat>0.4) 79 815픽셀 중 97.8%가 sat<0.25, 얼굴 타원 안 최대 차이 1. crop box (14, 400, 1074, 1389) 그대로.
+- 결과 이미지 `design-assets/boss-black-t01.png`(이전/이후/게임 화면 2장). 피 연출(2026-12-10-boss-gore-spray) 뒤에 실행해 검은 몸 위 피가 잘 보이는 것도 확인.

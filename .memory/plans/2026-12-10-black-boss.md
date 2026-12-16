@@ -6,4 +6,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 스프라이트 스크립트에서 보스 몸 다시 칠하기 | [P01](../phases/2026-12-10-black-boss/P01-black-boss/phase.md) |
+| P01 | `done` | 스프라이트 스크립트에서 보스 몸 다시 칠하기 | [P01](../phases/2026-12-10-black-boss/P01-black-boss/phase.md) |

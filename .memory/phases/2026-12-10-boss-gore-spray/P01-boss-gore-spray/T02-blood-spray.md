@@ -251,7 +251,7 @@ Task: T02-blood-spray
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 84f3bb7
 
 ## 실행 중 바뀐 점
 - 입자 회전 콜백은 `turn(p)` 도우미 하나로 묶었다(`onEmit`의 particle이 `undefined`일 수 있어 0도 반환).
