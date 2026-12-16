@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOOD, DRAGON_PIECES, faceBlend, faceDamageStage, gridPieces, hitFountain, pieceLaunch } from '../../src/logic/bossGore';
+import { DRAGON_PIECES, DRIP, faceBlend, faceDamageStage, gridPieces, pieceLaunch, SPRAY, sprayAngle } from '../../src/logic/bossGore';
 
 describe('faceDamageStage', () => {
   it('rises at 75 / 50 / 25%', () => {
@@ -43,16 +43,22 @@ describe('faceBlend', () => {
   });
 });
 
-describe('hitFountain', () => {
-  it('picks the stage image and size', () => {
-    expect(hitFountain(0)).toEqual({ index: 0, width: 77 });
-    expect(hitFountain(1)).toEqual({ index: 0, width: 110 });
-    expect(hitFountain(2)).toEqual({ index: 1, width: 110 });
-    expect(hitFountain(3)).toEqual({ index: 2, width: 110 });
+describe('blood spray', () => {
+  it('sprays to the sides and down, never straight up', () => {
+    expect(SPRAY.angleMin <= 0 && SPRAY.angleMax >= 180).toBe(true);
+    expect(SPRAY.angleMin <= 270 && 270 <= SPRAY.angleMax).toBe(false);
+    expect(SPRAY.angleMin <= -90 && -90 <= SPRAY.angleMax).toBe(false);
   });
 
-  it('sprays upward', () => {
-    expect(BLOOD.angleMin < 270 && 270 < BLOOD.angleMax).toBe(true);
+  it('rotates streaks along their flight', () => {
+    expect(sprayAngle(1, 0)).toBeCloseTo(0, 6);
+    expect(sprayAngle(0, 1)).toBeCloseTo(90, 6);
+    expect(sprayAngle(-1, 0)).toBeCloseTo(180, 6);
+    expect(sprayAngle(0, -1)).toBeCloseTo(-90, 6);
+  });
+
+  it('drips fall straight down', () => {
+    expect(DRIP.angleMin < 90 && 90 < DRIP.angleMax).toBe(true);
   });
 });
 

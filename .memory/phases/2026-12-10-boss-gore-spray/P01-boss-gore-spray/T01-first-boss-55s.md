@@ -113,7 +113,7 @@ Task: T01-first-boss-55s
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 101e94b
 
 ## 실행 중 바뀐 점
 - `app/e2e/combat.mjs` 12번(보너스 타이머) 체크도 사이클 0의 75초로 보스를 부르고 있어 `setTime(t, 54900, 54800)`으로 바꿨다(청사진 목록에 없던 곳).

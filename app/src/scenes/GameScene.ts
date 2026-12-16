@@ -2,11 +2,11 @@ import Phaser from 'phaser';
 import { ENEMY_ART_SCALE, ENEMY_SPRITE_SCALE, PLAYER_ART_SCALE, PLAYER_SPRITE_SCALE, RENDER_SCALE } from '../logic/artScale';
 import { useHdCamera } from './hdCamera';
 import { COLORS, FONT_FAMILY, GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
-import { FOUNTAIN_KEYS, AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
+import { AnimKeys, SceneKeys, TextureKeys } from '../config/keys';
 import { polygonHitsWave } from '../logic/droneWave';
 import { DRAGON_HITBOX_BOUNDS, hitboxAt, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, polygonsOverlap, type Vec } from '../logic/playerHitbox';
 import { pointInBossShape } from '../logic/bossArt';
-import { BLOOD, DRAGON_PIECES, FACE, FOUNTAIN, gridPieces, hitFountain, pieceLaunch, SHATTER } from '../logic/bossGore';
+import { DRAGON_PIECES, DRIP, FACE, gridPieces, pieceLaunch, SHATTER, SPRAY, sprayAngle } from '../logic/bossGore';
 import { CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
 import {
   advanceCycleClock,
@@ -206,10 +206,10 @@ export class GameScene extends Phaser.Scene {
   private sparkEmitters!: Map<number, Phaser.GameObjects.Particles.ParticleEmitter>;
   private blood!: Phaser.GameObjects.Particles.ParticleEmitter;
   private bloodBurst!: Phaser.GameObjects.Particles.ParticleEmitter;
-  /** bullet-hit fountains alive (oldest first), capped at FOUNTAIN.maxHitAlive */
-  private hitFountains: Phaser.GameObjects.Image[] = [];
-  /** alternates the fountain mirror without using Math.random (spawn sequences in e2e stay the same) */
-  private fountainFlip = false;
+  /** round drops falling from the chin under 25% hp */
+  private bloodDrip!: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** the face spurts at most every SPRAY.faceEveryMs */
+  private nextFaceSprayAtMs = 0;
   private nextBloodDripAtMs = 0;
   private nextGhostAtMs!: number;
   private starfield!: Phaser.GameObjects.TileSprite;
@@ -396,21 +396,35 @@ export class GameScene extends Phaser.Scene {
         .setDepth(HIT_SPARK.depth);
       this.sparkEmitters.set(color, emitter);
     }
-    // boss blood drops (normal blend: ADD would turn the red neon)
-    const bloodConfig = (speedMax: number, maxAlive: number): Phaser.Types.GameObjects.Particles.ParticleEmitterConfig => ({
-      speed: { min: BLOOD.speedMin, max: speedMax },
-      angle: { min: BLOOD.angleMin, max: BLOOD.angleMax },
-      gravityY: BLOOD.gravityY,
-      lifespan: { min: BLOOD.lifespanMinMs, max: BLOOD.lifespanMaxMs },
-      scale: { start: ENEMY_SPRITE_SCALE * 1.2, end: ENEMY_SPRITE_SCALE * 0.6 },
-      alpha: { start: 1, end: 0.25 },
+    // boss blood (normal blend: ADD would turn the red neon). Streaks turn to their flight direction.
+    const streakScale = 1 / RENDER_SCALE;
+    const turn = (p: Phaser.GameObjects.Particles.Particle | undefined): number => (p ? sprayAngle(p.velocityX, p.velocityY) : 0);
+    const sprayConfig = (min: number, max: number, speedMax: number, maxAlive: number): Phaser.Types.GameObjects.Particles.ParticleEmitterConfig => ({
+      speed: { min: SPRAY.speedMin, max: speedMax },
+      angle: { min, max },
+      gravityY: SPRAY.gravityY,
+      lifespan: { min: SPRAY.lifespanMinMs, max: SPRAY.lifespanMaxMs },
+      scale: { start: SPRAY.scaleStart * streakScale, end: SPRAY.scaleEnd * streakScale },
+      alpha: { start: 1, end: 0.2 },
+      rotate: { onEmit: (p) => turn(p), onUpdate: (p) => turn(p) },
       emitting: false,
       maxAliveParticles: maxAlive,
     });
-    this.blood = this.add.particles(0, 0, TextureKeys.BloodDrop, bloodConfig(BLOOD.speedMax, BLOOD.maxAlive)).setDepth(BLOOD.depth);
-    this.bloodBurst = this.add.particles(0, 0, TextureKeys.BloodDrop, bloodConfig(BLOOD.stageSpeedMax, 120)).setDepth(BLOOD.depth);
-    this.hitFountains = [];
-    this.fountainFlip = false;
+    this.blood = this.add.particles(0, 0, TextureKeys.BloodStreak, sprayConfig(SPRAY.angleMin, SPRAY.angleMax, SPRAY.speedMax, SPRAY.maxAlive)).setDepth(SPRAY.depth);
+    this.bloodBurst = this.add.particles(0, 0, TextureKeys.BloodStreak, sprayConfig(0, 360, SPRAY.burstSpeedMax, SPRAY.burstMaxAlive)).setDepth(SPRAY.depth);
+    this.bloodDrip = this.add
+      .particles(0, 0, TextureKeys.BloodDrop, {
+        speed: { min: DRIP.speedMin, max: DRIP.speedMax },
+        angle: { min: DRIP.angleMin, max: DRIP.angleMax },
+        gravityY: DRIP.gravityY,
+        lifespan: { min: DRIP.lifespanMinMs, max: DRIP.lifespanMaxMs },
+        scale: { start: ENEMY_SPRITE_SCALE * 1.2, end: ENEMY_SPRITE_SCALE * 0.6 },
+        alpha: { start: 1, end: 0.25 },
+        emitting: false,
+        maxAliveParticles: 40,
+      })
+      .setDepth(SPRAY.depth);
+    this.nextFaceSprayAtMs = 0;
     this.nextBloodDripAtMs = 0;
     this.nextGhostAtMs = 0;
     this.shieldRing = this.add.circle(0, 0, 20).setStrokeStyle(2, COLORS.shield, 0.9).setDepth(11).setVisible(false);
@@ -587,9 +601,9 @@ export class GameScene extends Phaser.Scene {
       if (this.boss) this.bossBar.update(this.boss.health, dt);
       // under 25% hp the dragon's chin keeps dripping
       if (this.boss && this.boss.dragon && this.boss.faceStage === 3 && this.run.elapsedMs >= this.nextBloodDripAtMs) {
-        this.nextBloodDripAtMs = this.run.elapsedMs + BLOOD.dripEveryMs;
+        this.nextBloodDripAtMs = this.run.elapsedMs + DRIP.everyMs;
         const p = this.boss.facePoint(FACE.chinY);
-        this.blood.emitParticleAt(p.x, p.y, 1);
+        this.bloodDrip.emitParticleAt(p.x, p.y, 1);
       }
     }
     this.hazards.update(
@@ -833,9 +847,13 @@ export class GameScene extends Phaser.Scene {
     const now = this.run.elapsedMs;
     if (this.boss.isEntering(now)) return;
     this.hitSpark(bullet.x, bullet.y, shot.color); // after isEntering: no sparks on an invulnerable boss
-    this.blood.explode(BLOOD.perHit, bullet.x, bullet.y);
-    const f = hitFountain(this.boss.faceStage);
-    this.spawnFountain(f.index, bullet.x, bullet.y, f.width, true);
+    // blood sprays to the sides and down from the hit, and the face spurts too (at most every SPRAY.faceEveryMs)
+    this.blood.explode(SPRAY.hitDrops, bullet.x, bullet.y);
+    if (now >= this.nextFaceSprayAtMs) {
+      this.nextFaceSprayAtMs = now + SPRAY.faceEveryMs;
+      const face = this.boss.facePoint(FACE.cy);
+      this.blood.explode(SPRAY.faceDrops, face.x, face.y);
+    }
     this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT * ultChargeMultiplier(this.run.powerLevel));
     this.damageBoss(shot.damage, now);
   }
@@ -863,10 +881,9 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(200, 0.006);
     }
     if (this.boss?.updateFace()) {
-      // stage up (75/50/25%): a big fountain of the new stage from the chin, plus drops
-      const p = this.boss.facePoint(FACE.chinY);
-      this.spawnFountain((this.boss.faceStage - 1) as 0 | 1 | 2, p.x, p.y, FOUNTAIN.stageUpWidth, false);
-      this.bloodBurst.explode(BLOOD.stageBurst, p.x, p.y);
+      // stage up (75/50/25%): a round burst from the face
+      const p = this.boss.facePoint(FACE.cy);
+      this.bloodBurst.explode(SPRAY.stageDrops, p.x, p.y);
       this.cameras.main.shake(120, 0.004);
     }
   }
@@ -881,8 +898,6 @@ export class GameScene extends Phaser.Scene {
     const pieces = boss.dragon ? DRAGON_PIECES : gridPieces(src.width, src.height);
     const k = s.scaleX; // same on both axes
     this.bloodBurst.explode(SHATTER.bloodCenter, s.x, s.y);
-    // Codex death fountain (hp-00-break) from the lower body, spraying up over the boss
-    this.spawnFountain(3, s.x, s.y + s.displayHeight * 0.3, FOUNTAIN.breakWidth, false);
     for (const p of pieces) {
       const frame = `shatter-${p.name}`;
       if (!tex.has(frame)) tex.add(frame, 0, p.x, p.y, p.w, p.h);
@@ -899,42 +914,6 @@ export class GameScene extends Phaser.Scene {
       this.bloodBurst.explode(SHATTER.bloodPerPiece, img.x, img.y);
       this.tweens.add({ targets: img, alpha: 0, delay: SHATTER.fadeFromMs, duration: SHATTER.lifeMs - SHATTER.fadeFromMs, onComplete: () => img.destroy() });
     }
-  }
-
-  /**
-   * A Codex blood fountain (index 0..3 = hp 75/50/25/break) whose burst point sits at (x, y): grows up, then fades.
-   * capped = a bullet-hit fountain (at most FOUNTAIN.maxHitAlive; the oldest goes first).
-   */
-  private spawnFountain(index: 0 | 1 | 2 | 3, x: number, y: number, width: number, capped: boolean): Phaser.GameObjects.Image {
-    if (capped) {
-      while (this.hitFountains.length >= FOUNTAIN.maxHitAlive) {
-        const old = this.hitFountains.shift()!;
-        this.tweens.killTweensOf(old);
-        old.destroy();
-      }
-    }
-    const k = width / FOUNTAIN.textureSize;
-    this.fountainFlip = !this.fountainFlip;
-    const img = this.add
-      .image(x, y, FOUNTAIN_KEYS[index])
-      .setOrigin(0.5, FOUNTAIN.originY)
-      .setDepth(FOUNTAIN.depth)
-      .setScale(k, k * FOUNTAIN.startScaleY)
-      .setFlipX(this.fountainFlip);
-    if (capped) this.hitFountains.push(img);
-    this.tweens.add({ targets: img, scaleY: k, duration: FOUNTAIN.growMs, ease: 'Quad.easeOut' });
-    this.tweens.add({
-      targets: img,
-      alpha: 0,
-      delay: FOUNTAIN.growMs + FOUNTAIN.holdMs,
-      duration: capped ? FOUNTAIN.fadeMs : FOUNTAIN.bigFadeMs,
-      onComplete: () => {
-        const i = this.hitFountains.indexOf(img);
-        if (i >= 0) this.hitFountains.splice(i, 1);
-        img.destroy();
-      },
-    });
-    return img;
   }
 
   private onBossDefeated(): void {

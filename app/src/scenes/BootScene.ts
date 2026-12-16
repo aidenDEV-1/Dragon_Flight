@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { RENDER_SCALE } from '../logic/artScale';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, HOF_FONT_FAMILY, HOF_FONT_TEXT, TITLE_FONT_FAMILY } from '../config/constants';
-import { AnimKeys, BOSS_BLOOD_KEYS, FOUNTAIN_KEYS, SceneKeys, TextureKeys } from '../config/keys';
+import { AnimKeys, BOSS_BLOOD_KEYS, SceneKeys, TextureKeys } from '../config/keys';
 import { defenderRingAlpha, type ShipKind } from '../logic/enemyStats';
 import { UFO_FACE, UFO_SIZE } from '../logic/ufoArt';
 import { composeUfo, type FaceDrawer } from '../art/ufoCanvas';
@@ -143,6 +143,21 @@ const TEXTURES: TextureSpec[] = [
       g.fillCircle(4, 4, 3.5);
       g.fillStyle(0xd32f2f, 0.9);
       g.fillCircle(3, 3, 1.2);
+    },
+  },
+  {
+    // boss blood spray: a streak pointing along +x (particles rotate it to their velocity)
+    key: TextureKeys.BloodStreak,
+    density: RENDER_SCALE,
+    width: 12,
+    height: 5,
+    draw: (g) => {
+      g.fillStyle(0x8a000c);
+      g.fillEllipse(6, 2.5, 12, 4.4);
+      g.fillStyle(0xb3001a, 0.95);
+      g.fillCircle(9.2, 2.5, 2.2); // heavier head, thin tail behind it
+      g.fillStyle(0xe53935, 0.6);
+      g.fillCircle(9.6, 1.9, 0.8);
     },
   },
   {
@@ -415,7 +430,6 @@ export class BootScene extends Phaser.Scene {
     for (const name of UFO_SPRITES) this.load.image(spriteKey(name), `${base}enemy-ufo-${name}.png`);
     FACE_URLS.forEach((url, i) => this.load.image(`face-photo-${i + 1}`, url));
     if (BOSS_DRAGON_URL) this.load.image(TextureKeys.BossDragon, BOSS_DRAGON_URL);
-    FOUNTAIN_KEYS.forEach((key, i) => this.load.image(key, `${base}blood-fountain-${i + 1}.png`));
     if (BOSS_DRAGON_URL && BOSS_BLOOD_URLS.length === BOSS_BLOOD_KEYS.length) {
       BOSS_BLOOD_KEYS.forEach((key, i) => this.load.image(key, BOSS_BLOOD_URLS[i]));
     }

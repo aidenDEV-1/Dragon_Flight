@@ -212,11 +212,6 @@ DMG_CRACKS = ((200, 620, 3), (880, 620, 3), (900, 1180, 3), (180, 1180, 4), (330
 DMG_FACE_HOLE = (545, 1160, 125)  # source circle with no cracks (the face)
 BOSS_BLOOD_OUT = ROOT / 'app' / 'src' / 'assets' / 'boss'  # boss-dragon-blood-{1..4}.png
 
-# Blood fountains (T08): Codex art, one per hp stage + the death break; committed (no photo)
-FOUNTAIN_SRC = ('boss-blood-fountain-hp-75.png', 'boss-blood-fountain-hp-50.png',
-                'boss-blood-fountain-hp-25.png', 'boss-blood-fountain-hp-00-break.png')  # 724x724 RGBA
-FOUNTAIN_TEX = 362  # texture px (2x); app/src/logic/bossGore.ts FOUNTAIN.textureSize
-
 # Screen backgrounds (codex art without text): the game draws the text on top. JPEG, committed.
 SCREENS_OUT = ROOT / 'app' / 'public' / 'assets' / 'screens'
 SCREEN_PX = (720 * DENSITY, 768 * DENSITY)  # the 720x768 world at 2x
@@ -392,12 +387,6 @@ def boss_face_blood(box):
         print(path.name, out.size, 'blood px', int((np.array(out)[..., 3] > 0).sum()))
 
 
-def blood_fountains():
-    for i, name in enumerate(FOUNTAIN_SRC):
-        im = Image.open(SRC / name).convert('RGBA').resize((FOUNTAIN_TEX, FOUNTAIN_TEX), Image.LANCZOS)
-        save(f'blood-fountain-{i + 1}.png', im)
-
-
 def cover_screen(im):
     """Fill the screen; the overflow (top/bottom for these sources) is cut evenly."""
     W, H = SCREEN_PX
@@ -495,7 +484,6 @@ def main():
     ufo_sprites()
     box = boss_dragon()
     boss_face_blood(box)
-    blood_fountains()
     screen_backgrounds()
 
 

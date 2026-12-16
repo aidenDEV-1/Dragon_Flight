@@ -42,29 +42,40 @@ await t.game((s) => { s.boss.health = { ...s.boss.health, hp: Math.ceil(s.boss.h
 await t.sleep(800);
 const ph2 = await t.game((s) => ({ phase: s.boss.health.phase, inv: s.boss.health.invulnUntilMs - s.run.elapsedMs, label: s.bossBar.label.text }));
 t.check('phase 2 transition', ph2.phase === 'P2' && ph2.label.endsWith('PHASE 2'), ph2);
-// gore: face stage rises with damage, face blood builds up (dragon: the stage's lower overlay is on), Codex fountains appear and hit fountains are capped
+// gore: face stage rises with damage, a round burst from the face, face blood builds up (dragon); no fountain images
 await t.game((s) => { s.damageBoss(s.boss.health.maxHp * 0.3, s.run.elapsedMs, true); return 1; });
 await t.sleep(80); // overlays are set on POST_UPDATE
 const gore = await t.game((s) => {
-  const b = s.boss;
-  for (let i = 0; i < 8; i += 1) s.spawnFountain(0, b.sprite.x, b.sprite.y, 77, true);
-  const L = b.faceLayers;
+  const L = s.boss.faceLayers;
   return {
-    stage: b.faceStage,
+    stage: s.boss.faceStage,
     layers: L.length,
     alphas: L.map((o) => Math.round(o.alpha * 100) / 100),
-    capped: s.hitFountains.length,
-    big: s.children.list.filter((o) => o.texture && String(o.texture.key).startsWith('blood-fountain') && !s.hitFountains.includes(o)).length,
-    drops: s.blood.getAliveParticleCount() + s.bloodBurst.getAliveParticleCount(),
+    burst: s.bloodBurst.getAliveParticleCount(),
+    fountains: s.children.list.filter((o) => o.texture && String(o.texture.key).startsWith('blood-fountain')).length,
   };
 });
 t.check(
-  'boss gore: stage up, fountains (stage-up + hit cap 4), blood drops, face blood builds (dragon)',
-  gore.stage >= 1 && gore.capped === 4 && gore.big >= 1 && gore.drops > 0 && (gore.layers === 0 || (gore.layers === 4 && gore.alphas[gore.stage - 1] > 0)),
+  'boss gore: stage up, round burst from the face, no fountain images, face blood builds (dragon)',
+  gore.stage >= 1 && gore.burst > 0 && gore.fountains === 0 && (gore.layers === 0 || (gore.layers === 4 && gore.alphas[gore.stage - 1] > 0)),
   gore,
 );
-await t.sleep(120);
+// hit spray: stand under the boss and fire; streaks from the hit and the face, flying sideways/down
+await t.game((s) => { s.player.setPosition(s.boss.sprite.x, 650); s.run.nextFireAtMs = 0; s.nextFaceSprayAtMs = 0; return 1; });
+await t.sleep(250);
+const spray = await t.game((s) => {
+  const face = s.boss.facePoint(358); // FACE.cy
+  const alive = s.blood.alive;
+  return {
+    tex: s.blood.texture.key,
+    alive: alive.length,
+    nearFace: alive.filter((p) => Math.hypot(p.x - face.x, p.y - face.y) < 120).length,
+    up: alive.filter((p) => p.velocityY < -40).length,
+  };
+});
 await t.page.screenshot({ path: `${OUT}/boss-gore.png` });
+t.check('hit spray: streaks at the hit and from the face, sideways/down (not a fountain)',
+  spray.tex === 'blood-streak' && spray.alive >= 16 && spray.nearFace >= 4 && spray.up <= spray.alive * 0.15, spray);
 await t.sleep(6500);
 const minions = await t.game((s) => s.enemies.getChildren().filter((e) => e.active).length);
 await t.page.screenshot({ path: `${OUT}/boss-gunship-p2.png` });
@@ -95,9 +106,9 @@ const k0 = await t.game((s) => { s.boss.health = { ...s.boss.health, hp: 1, invu
 for (let i = 0; i < 20; i++) { const alive = await t.game((s) => { if (s.boss) s.player.setPosition(s.boss.sprite.x, 650); return s.boss !== null; }); if (!alive) break; await t.sleep(150); }
 const dead = await t.game((s) => ({ boss: s.boss === null ? null : 'alive', kills: s.run.kills, bossScore: s.run.bossScore, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, p: s.diff.pressure, t: s.run.elapsedMs }));
 t.check('defeat: boss score +5000 (n=1), bar hidden, HUD restored', dead.boss === null && dead.bossScore >= 5000 && dead.kills < k0 + 100 && !dead.bar && dead.hpY === 10, { k0, ...dead });
-// shatter: the boss breaks into pieces with the coins (6 for the dragon, 4 for the drawn boss) and the break fountain
+// shatter: the boss breaks into pieces with the coins (6 for the dragon, 4 for the drawn boss) and a round blood burst
 const pieces0 = await t.game((s) => s.children.list.filter((o) => o.getData && o.getData('bossPiece')).length);
-const breakFx = await t.game((s) => s.children.list.filter((o) => o.texture && o.texture.key === 'blood-fountain-4').length);
+const breakFx = await t.game((s) => s.bloodBurst.getAliveParticleCount());
 await t.page.screenshot({ path: `${OUT}/boss-shatter.png` });
 const afterKill = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');
@@ -106,7 +117,7 @@ const afterKill = await t.page.evaluate(async () => {
 t.check('after the first boss dies: 2s breather at 1.0, cycle clock at its 35s mark', afterKill.boss === null && afterKill.sinceKill < 2000 && Math.abs(afterKill.p - 1.0) < 0.01 && afterKill.inCycle >= 35000 && afterKill.inCycle < 38000, afterKill);
 await t.sleep(1400);
 const pieces1 = await t.game((s) => s.children.list.filter((o) => o.getData && o.getData('bossPiece')).length);
-t.check('boss death: limbs fly apart (6 dragon / 4 drawn) with the break fountain, clear within 1.4s', (pieces0 === 6 || pieces0 === 4) && breakFx === 1 && pieces1 === 0, { pieces0, breakFx, pieces1 });
+t.check('boss death: limbs fly apart (6 dragon / 4 drawn) with a round blood burst, clear within 1.4s', (pieces0 === 6 || pieces0 === 4) && breakFx >= 60 && pieces1 === 0, { pieces0, breakFx, pieces1 });
 // restart → no boss
 await t.game((s) => { s.run.health = { hp: 1, invincibleUntilMs: 0, shield: false }; s.damagePlayer(); return 1; });
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));

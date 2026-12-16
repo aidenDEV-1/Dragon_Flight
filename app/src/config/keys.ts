@@ -63,11 +63,8 @@ export const TextureKeys = {
   BossBlood3: 'boss-dragon-blood-3',
   BossBlood4: 'boss-dragon-blood-4',
   BossDragonDead: 'boss-dragon-dead',
-  BloodFountain1: 'blood-fountain-1',
-  BloodFountain2: 'blood-fountain-2',
-  BloodFountain3: 'blood-fountain-3',
-  BloodFountain4: 'blood-fountain-4',
   BloodDrop: 'blood-drop',
+  BloodStreak: 'blood-streak',
   ScreenTitle: 'screen-title',
   ScreenShop: 'screen-shop',
   ScreenHofRank: 'screen-hof-rank',
@@ -77,4 +74,3 @@ export const TextureKeys = {
 
 /** face blood overlays 1..4 (hp 75/50/25/0%) and Codex fountains 1..4 (hp 75/50/25/break) */
 export const BOSS_BLOOD_KEYS = [TextureKeys.BossBlood1, TextureKeys.BossBlood2, TextureKeys.BossBlood3, TextureKeys.BossBlood4] as const;
-export const FOUNTAIN_KEYS = [TextureKeys.BloodFountain1, TextureKeys.BloodFountain2, TextureKeys.BloodFountain3, TextureKeys.BloodFountain4] as const;

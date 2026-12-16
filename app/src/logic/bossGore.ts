@@ -1,48 +1,54 @@
-// Boss gore (adults only, requested): blood fountains and drops, face blood that builds up with damage, death pieces (T09).
+// Boss gore (adults only, requested): blood sprays from the hit and the face, face blood that builds up with damage, death pieces.
 // Pure: must not import phaser.
 
-export const BLOOD = {
-  perHit: 6,
-  stageBurst: 40,
-  maxAlive: 300,
-  /** Phaser degrees: 270 = up; an 80° fan */
-  angleMin: 230,
-  angleMax: 310,
-  speedMin: 120,
-  speedMax: 260,
-  stageSpeedMax: 380,
-  gravityY: 600,
-  lifespanMinMs: 500,
-  lifespanMaxMs: 900,
-  /** below 25% hp: one drop falls from the chin this often (dragon only) */
-  dripEveryMs: 120,
+/**
+ * Blood spray (2026-12-10-boss-gore-spray): streaks fly out fast to the sides and down (Phaser degrees: 0 = right,
+ * 90 = down), from the bullet hit and from the face on every hit. The amount does not depend on hp: the face shows the damage.
+ */
+export const SPRAY = {
+  angleMin: -10,
+  angleMax: 190,
+  /** streaks at the bullet hit */
+  hitDrops: 16,
+  /** streaks from the face per spurt */
+  faceDrops: 16,
+  /** the face spurts at most this often (rapid fire: a steady gush, not one spurt per bullet) */
+  faceEveryMs: 70,
+  speedMin: 260,
+  speedMax: 620,
+  gravityY: 380,
+  lifespanMinMs: 280,
+  lifespanMaxMs: 560,
+  /** world scale of the blood-streak texture (12x5 world px at 1) at birth and death */
+  scaleStart: 1,
+  scaleEnd: 0.4,
+  maxAlive: 420,
+  /** stage up (75/50/25%) and death: all round (0..360) */
+  burstSpeedMax: 760,
+  stageDrops: 70,
+  burstMaxAlive: 260,
   depth: 10, // above the boss (9); the player (10 too) is created earlier, sparks are 12
 } as const;
 
+/** under 25% hp: one round drop falls from the chin this often (dragon only) */
+export const DRIP = {
+  everyMs: 120,
+  angleMin: 85,
+  angleMax: 95,
+  speedMin: 20,
+  speedMax: 60,
+  gravityY: 600,
+  lifespanMinMs: 600,
+  lifespanMaxMs: 900,
+} as const;
+
+/** a particle's rotation (degrees) for its velocity: the streak texture points along +x */
+export function sprayAngle(vx: number, vy: number): number {
+  return (Math.atan2(vy, vx) * 180) / Math.PI;
+}
+
 /** face points in the dragon texture (480x448 px) */
 export const FACE = { cx: 240, cy: 358, chinY: 397, mouthY: 364 } as const;
-
-/** Codex fountain images (blood-fountain-1..4: hp 75 / 50 / 25 / death break), drawn bottom-centred at the hit */
-export const FOUNTAIN = {
-  textureSize: 362,
-  /** burst point of the art: 645 / 724 from the top */
-  originY: 0.89,
-  /** world px width of the whole image for a bullet hit */
-  hitWidth: 110,
-  /** hp above 75%: the smallest fountain at 70% */
-  cleanFactor: 0.7,
-  stageUpWidth: 220,
-  breakWidth: 340,
-  /** bullet-hit fountains alive at once; the oldest is removed first */
-  maxHitAlive: 4,
-  growMs: 110,
-  holdMs: 60,
-  fadeMs: 180,
-  bigFadeMs: 450,
-  /** starts squashed to this vertical scale and grows up to 1 */
-  startScaleY: 0.35,
-  depth: 10,
-} as const;
 
 /** 0 = clean (> 75% hp), 1 (<= 75%), 2 (<= 50%), 3 (<= 25%) */
 export function faceDamageStage(hp: number, maxHp: number): 0 | 1 | 2 | 3 {
@@ -63,12 +69,6 @@ export function faceBlend(hp: number, maxHp: number): { lo: -1 | 0 | 1 | 2; hi: 
   if (f >= 0.5) return { lo: 0, hi: 1, t: (0.75 - f) / 0.25 };
   if (f >= 0.25) return { lo: 1, hi: 2, t: (0.5 - f) / 0.25 };
   return { lo: 2, hi: 3, t: (0.25 - f) / 0.25 };
-}
-
-/** which fountain image (0..2) and how wide for a bullet hit at a face stage */
-export function hitFountain(stage: 0 | 1 | 2 | 3): { index: 0 | 1 | 2; width: number } {
-  if (stage === 0) return { index: 0, width: FOUNTAIN.hitWidth * FOUNTAIN.cleanFactor };
-  return { index: (stage - 1) as 0 | 1 | 2, width: FOUNTAIN.hitWidth };
 }
 
 export interface BossPiece {
@@ -111,8 +111,8 @@ export const SHATTER = {
   spinMaxDeg: 540,
   lifeMs: 1100,
   fadeFromMs: 500,
-  bloodCenter: 60,
-  bloodPerPiece: 10,
+  bloodCenter: 120,
+  bloodPerPiece: 14,
   depth: 9,
 } as const;
 

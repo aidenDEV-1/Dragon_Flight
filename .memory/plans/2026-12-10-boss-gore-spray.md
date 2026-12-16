@@ -6,4 +6,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 보스 시점과 피 연출 | [P01](../phases/2026-12-10-boss-gore-spray/P01-boss-gore-spray/phase.md) |
+| P01 | `done` | 보스 시점과 피 연출 | [P01](../phases/2026-12-10-boss-gore-spray/P01-boss-gore-spray/phase.md) |
