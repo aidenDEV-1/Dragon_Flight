@@ -95,7 +95,7 @@ Task: T01-recolor-boss
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: d90eb11
 
 ## 실행 중 바뀐 점
 - 청사진대로 구현. 픽셀 검사: 알파 완전히 같음, 빨강(sat>0.4) 79 815픽셀 중 97.8%가 sat<0.25, 얼굴 타원 안 최대 차이 1. crop box (14, 400, 1074, 1389) 그대로.
