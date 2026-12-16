@@ -12,7 +12,7 @@ export const OUT = process.env.E2E_OUT ?? join(dirname(fileURLToPath(import.meta
 mkdirSync(OUT, { recursive: true });
 /**
  * Jump game time to `ms` and align the cycle clock to plain 180s cycles.
- * `prevMs` is the previous frame's time: pass a value just below 75s of a cycle to trigger that cycle's boss,
+ * `prevMs` is the previous frame's time: pass a value just below the boss mark (cycle 0: 55s, later: 75s) to trigger that cycle's boss,
  * or leave it equal to `ms` to jump without crossing the boss mark.
  */
 export function setTime(t, ms, prevMs = ms) {

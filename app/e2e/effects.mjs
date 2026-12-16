@@ -81,7 +81,7 @@ t.check('sparks fade within 0.3s', faded === 0, faded);
 // boss intro: short freeze with a WARNING banner, then the fight resumes
 await isolate();
 await t.game((s) => { s.bossIntroMs = 900; s.run.nextFireAtMs = 1e12; return 1; });
-await setTime(t, 74900, 74800);
+await setTime(t, 54900, 54800);
 await t.sleep(150);
 const i0 = await t.game((s) => ({ left: s.bossIntroLeftMs, paused: s.physics.world.isPaused, shown: s.bossIntroLayer.visible, name: s.bossIntroName.text, ms: s.run.elapsedMs, boss: !!s.boss }));
 await t.page.screenshot({ path: `${OUT}/effects-boss-intro.png` });

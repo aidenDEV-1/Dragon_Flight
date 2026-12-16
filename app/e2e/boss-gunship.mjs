@@ -1,11 +1,11 @@
-// Gunship boss: 75s spawn, HP bar, first-boss pressure ramp, phases, ultimate damage, boss score (+5000 for the 1st kill), restart.
+// Gunship boss: 55s spawn, HP bar, first-boss pressure ramp, phases, ultimate damage, boss score (+5000 for the 1st kill), restart.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 await t.start();
-await t.game((s) => { s.run.elapsedMs = 74500; s.run.health.invincibleUntilMs = 1e12; s.run.powerLevel = 8; return 1; });
+await t.game((s) => { s.run.elapsedMs = 54500; s.run.health.invincibleUntilMs = 1e12; s.run.powerLevel = 8; return 1; });
 await t.sleep(1000);
 const spawned = await t.game((s) => ({ boss: !!s.boss, kind: s.boss?.kind, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y, label: s.bossBar.label.text }));
-t.check('boss appears at 75s with bar and HUD offset', spawned.boss && spawned.kind === 'A' && spawned.bar && spawned.hpY >= 40, spawned);
+t.check('boss appears at 55s with bar and HUD offset', spawned.boss && spawned.kind === 'A' && spawned.bar && spawned.hpY >= 40, spawned);
 // dragon art when app/src/assets/boss/boss-dragon.png exists (gitignored), otherwise the drawn gunship
 const art = await t.game((s) => ({ key: s.boss.sprite.texture.key, w: Math.round(s.boss.sprite.displayWidth), h: Math.round(s.boss.sprite.displayHeight), mouth: s.boss.mouthOffsetY, bodyW: Math.round(s.boss.sprite.body.width) }));
 t.check('gunship art: 240px dragon firing from the mouth (or the drawn gunship without the file)',
@@ -25,7 +25,7 @@ await t.sleep(2500); // entering done
 const grace = await t.game((s) => { s.run.elapsedMs = 100000; return 1; });
 await t.sleep(100);
 const p1 = await t.game((s) => ({ p: s.diff.pressure, kinds: [...new Set(s.enemies.getChildren().filter((e) => e.active).map((e) => e.getData('state').kind))] }));
-t.check('first boss: pressure ramps (2.0 at 100s), simple minions only', Math.abs(p1.p - 2.0) < 0.02 && p1.kinds.every((k) => k === 'normal' || k === 'charger'), p1);
+t.check('first boss: pressure ramps (2.15 at 100s), simple minions only', Math.abs(p1.p - 2.145) < 0.02 && p1.kinds.every((k) => k === 'normal' || k === 'charger'), p1);
 await t.game((s) => { s.run.elapsedMs = 112000; return 1; });
 await t.sleep(100);
 const p2 = await t.game((s) => s.diff.pressure);

@@ -1,5 +1,5 @@
 // Ultimate gauge charge, Space usage, kill credit, invincibility, bullets kept.
-import { open, OUT } from './lib.mjs';
+import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 await t.start();
 await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; return 1; });
@@ -11,7 +11,8 @@ await t.sleep(100);
 const notUsed = await t.game((s) => s.run.ultGauge);
 t.check('Space below 100% does nothing', notUsed >= g1, notUsed);
 // let enemies come, then fire ultimate
-await t.game((s) => { s.run.elapsedMs = 60000; s.run.health.invincibleUntilMs = 1e12; return 1; });
+await setTime(t, 60000); // the previous frame moves too: the 55s boss mark is not crossed
+await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; return 1; });
 await t.sleep(4000);
 const sniperId = await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');

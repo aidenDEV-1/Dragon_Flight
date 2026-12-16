@@ -56,7 +56,7 @@ t.check('charger drops 2 coins', elite === 2, elite);
 
 // 4. boss scatters 30
 await isolate();
-await setTime(t, 74900, 74800);
+await setTime(t, 54900, 54800);
 await t.sleep(3500); // entering
 await t.game((s) => { s.player.setPosition(60, 760); s.boss.health = { ...s.boss.health, hp: 1, invulnUntilMs: 0 }; s.onBossDamaged(s.boss.hit(5, s.run.elapsedMs)); return 1; });
 await t.sleep(150);

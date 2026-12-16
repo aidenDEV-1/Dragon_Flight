@@ -4,7 +4,7 @@ const t = await open();
 await t.page.evaluate(() => localStorage.removeItem('skyadventure.localBest'));
 await t.start();
 await t.game((s) => { s.finaleOn = true; s.run.bossesDefeated = 2; s.run.health.invincibleUntilMs = 1e12; s.run.nextFireAtMs = 1e12; s.player.setPosition(360, 700); return 1; });
-await setTime(t, 74900, 74800); // the 3rd boss comes at its 75s mark
+await setTime(t, 54900, 54800); // the boss comes at the cycle-0 mark (55s); bossesDefeated = 2 makes it the 3rd
 await t.sleep(3500); // entering
 await t.page.evaluate(async () => {
   const s = window.__SKY_GAME__.scene.getScene('Game');

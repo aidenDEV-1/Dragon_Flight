@@ -1,4 +1,4 @@
-// Boss pacing: the first boss at 75s, every later boss 40s after the previous kill; after-kill pressure schedule.
+// Boss pacing: the first boss at 55s, every later boss 40s after the previous kill; after-kill pressure schedule.
 import { open, OUT, setTime } from './lib.mjs';
 
 const t = await open();
@@ -8,7 +8,7 @@ const kill = () => t.game((s) => { const now = s.run.elapsedMs; s.onBossDamaged(
 const resetKills = () => t.game((s) => { s.run.bossesDefeated = 0; s.run.lastBossKillAtMs = -Infinity; return 1; });
 
 // on-time kill: the next cycle starts at its 35s mark
-await setTime(t, 74500, 74000);
+await setTime(t, 54500, 54000);
 await t.sleep(600);
 const killAt = await kill();
 await t.sleep(100);
@@ -38,7 +38,7 @@ await t.sleep(100);
 await resetKills();
 
 // late kill: boss of cycle 0 survives past 180s
-await setTime(t, 74500, 74000);
+await setTime(t, 54500, 54000);
 await t.sleep(600);
 await t.game((s) => { s.run.elapsedMs = 200000; return 1; });
 await t.sleep(300);

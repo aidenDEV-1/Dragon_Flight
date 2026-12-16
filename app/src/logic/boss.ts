@@ -1,6 +1,6 @@
 // Pure: must not import phaser.
 import { GAME_WIDTH } from '../config/constants';
-import { BOSS_SPAWN_IN_CYCLE_MS, type CycleTime } from './difficulty';
+import { bossSpawnMarkMs, type CycleTime } from './difficulty';
 
 export type BossKind = 'A' | 'B';
 export type BossPhase = 'P1' | 'P2' | 'FINAL';
@@ -79,11 +79,12 @@ export function bossPhaseFor(hp: number, maxHp: number): BossPhase {
   return 'FINAL';
 }
 
-/** True when the cycle time crosses its 75s mark this frame and no boss is alive. */
+/** True when the cycle time crosses its boss mark (cycle 0: 55s, later: 75s) this frame and no boss is alive. */
 export function shouldSpawnBoss(a: CycleTime, b: CycleTime, bossAlive: boolean): boolean {
   if (bossAlive) return false;
-  if (a.cycle === b.cycle) return a.inCycleMs < BOSS_SPAWN_IN_CYCLE_MS && b.inCycleMs >= BOSS_SPAWN_IN_CYCLE_MS;
-  return b.inCycleMs >= BOSS_SPAWN_IN_CYCLE_MS;
+  const mark = bossSpawnMarkMs(b.cycle);
+  if (a.cycle === b.cycle) return a.inCycleMs < mark && b.inCycleMs >= mark;
+  return b.inCycleMs >= mark;
 }
 
 export interface BossHealth {

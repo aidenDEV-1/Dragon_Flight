@@ -12,6 +12,7 @@ import {
   EnemyKind,
   FIRST_BOSS_CAP_PRESSURE,
   firstBossPressure,
+  bossSpawnMarkMs,
   getPressure,
   kindWeights,
   paramsFromPressure,
@@ -58,11 +59,13 @@ describe('getPressure', () => {
     expect(getPressure(toCycleTime(100_000), noBoss)).toBeCloseTo(2.2, 6);
   });
 
-  it('ramps the first boss fight from 1.0 to 2.4 by 110s, then holds until the boss dies', () => {
+  it('ramps the first boss fight from 1.0 at 55s to 2.4 by 110s, then holds until the boss dies', () => {
+    expect(bossSpawnMarkMs(0)).toBe(55_000);
+    expect(bossSpawnMarkMs(1)).toBe(75_000);
     expect(FIRST_BOSS_CAP_PRESSURE).toBeCloseTo(curvePressure(110), 6);
     expect(curvePressure(110)).toBeCloseTo(2.4, 6);
-    expect(getPressure(toCycleTime(75_000), boss)).toBeCloseTo(1.0, 6);
-    expect(getPressure(toCycleTime(92_500), boss)).toBeCloseTo(1.7, 6);
+    expect(getPressure(toCycleTime(55_000), boss)).toBeCloseTo(1.0, 6);
+    expect(getPressure(toCycleTime(82_500), boss)).toBeCloseTo(1.7, 6);
     expect(getPressure(toCycleTime(110_000), boss)).toBeCloseTo(2.4, 6);
     expect(getPressure(toCycleTime(150_000), boss)).toBeCloseTo(2.4, 6);
     expect(getPressure(toCycleTime(150_000), noBoss)).toBeCloseTo(3.0, 6); // killed: the curve resumes

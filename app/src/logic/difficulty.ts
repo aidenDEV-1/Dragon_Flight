@@ -19,10 +19,17 @@ export const CURVE_POINTS: ReadonlyArray<readonly [number, number]> = [
 /** = 3.8 - 0.4: each cycle continues from the previous cycle's end value. */
 export const CYCLE_PRESSURE_STEP = 3.4;
 export const BOSS_SPAWN_IN_CYCLE_MS = 75_000;
+/** The first boss (cycle 0) comes earlier than the cycle mark of later bosses (2026-12-10: 75s -> 55s). */
+export const FIRST_BOSS_SPAWN_MS = 55_000;
 export const BOSS_GRACE_END_IN_CYCLE_MS = 110_000;
 export const BOSS_FIGHT_PRESSURE = 1.0;
-/** First boss only: pressure ramps from BOSS_FIGHT_PRESSURE to the curve value at the defender unlock (110s), then holds until the boss dies. */
+/** First boss only: pressure ramps from BOSS_FIGHT_PRESSURE (at its 55s spawn) to the curve value at the defender unlock (110s), then holds until the boss dies. */
 export const FIRST_BOSS_CAP_PRESSURE = curvePressure(BOSS_GRACE_END_IN_CYCLE_MS / 1000); // 2.4
+
+/** In-cycle time at which this cycle's boss appears: cycle 0 = FIRST_BOSS_SPAWN_MS, later cycles = BOSS_SPAWN_IN_CYCLE_MS. */
+export function bossSpawnMarkMs(cycle: number): number {
+  return cycle === 0 ? FIRST_BOSS_SPAWN_MS : BOSS_SPAWN_IN_CYCLE_MS;
+}
 
 export interface CycleTime {
   cycle: number;
@@ -101,7 +108,7 @@ export function advanceCycleClock(clock: CycleClock, elapsedMs: number, bossAliv
   return cycle === clock.cycle ? clock : { cycle, startMs };
 }
 
-/** After a boss dies the next one comes this long later (the first boss still comes at 75s). */
+/** After a boss dies the next one comes this long later (the first boss comes at FIRST_BOSS_SPAWN_MS). */
 export const NEXT_BOSS_DELAY_MS = 40_000;
 
 /** Until the 2nd boss appears (no kill yet, or one kill and no boss on screen): the gentler early rules apply. */
@@ -137,12 +144,12 @@ function inBossGrace(inCycleMs: number, ctx: DifficultyContext): boolean {
 
 /** The cycle-0 boss is alive (from its spawn mark on, even past the cycle end while the clock holds). */
 function isFirstBossFight(ct: CycleTime, ctx: DifficultyContext): boolean {
-  return ct.cycle === 0 && ctx.bossAlive && ct.inCycleMs >= BOSS_SPAWN_IN_CYCLE_MS;
+  return ct.cycle === 0 && ctx.bossAlive && ct.inCycleMs >= FIRST_BOSS_SPAWN_MS;
 }
 
 export function firstBossPressure(inCycleMs: number): number {
-  const span = BOSS_GRACE_END_IN_CYCLE_MS - BOSS_SPAWN_IN_CYCLE_MS;
-  const t = Math.min(1, Math.max(0, (inCycleMs - BOSS_SPAWN_IN_CYCLE_MS) / span));
+  const span = BOSS_GRACE_END_IN_CYCLE_MS - FIRST_BOSS_SPAWN_MS;
+  const t = Math.min(1, Math.max(0, (inCycleMs - FIRST_BOSS_SPAWN_MS) / span));
   return BOSS_FIGHT_PRESSURE + (FIRST_BOSS_CAP_PRESSURE - BOSS_FIGHT_PRESSURE) * t;
 }
 

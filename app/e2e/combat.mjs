@@ -6,15 +6,16 @@ const setT = async (ms) => { await setTime(t, ms); await t.game((s) => { s.run.h
 const pressure = async (ms) => { await setT(ms); await t.sleep(60); return t.game((s) => s.diff.pressure); };
 await t.start();
 
-// 1. curve (no boss: prevElapsed=ms so the 75s crossing is not triggered)
+// 1. curve (no boss: prevElapsed=ms so the boss mark is not crossed)
 const pts = [[0, 0.4], [30000, 1.0], [60000, 1.6], [100000, 2.2], [135000, 1.8], [180000, 3.8]];
 const got = [];
 for (const [ms] of pts) got.push(await pressure(ms));
 t.check('1 curve values', pts.every(([, p], i) => near(got[i], p)), got.map((v) => v.toFixed(2)).join(' '));
 
 // 2. unlocks
-const seenAt = async (ms, watch) => {
+const seenAt = async (ms, watch, noBoss = false) => {
   await setT(ms);
+  if (noBoss) await t.game((s) => { s.__origSpawnBoss = s.spawnBoss; s.spawnBoss = () => {}; return 1; });
   // record every spawn (sampling the screen misses short-lived enemies)
   await t.game((s) => {
     s.enemies.getChildren().forEach((e) => e.active && e.disableBody(true, true));
@@ -34,26 +35,26 @@ const seenAt = async (ms, watch) => {
     mines = Math.max(mines, await t.game((s) => s.hazards.mines.length));
   }
   const kinds = await t.page.evaluate(() => [...new Set(window.__seen)].sort());
-  await t.game((s) => { s.spawnByKind = s.__origSpawnByKind; return 1; });
+  await t.game((s) => { s.spawnByKind = s.__origSpawnByKind; if (s.__origSpawnBoss) { s.spawnBoss = s.__origSpawnBoss; delete s.__origSpawnBoss; } return 1; });
   return { kinds, mines };
 };
-const u20 = await seenAt(20000, 4000), u40 = await seenAt(32000, 16000) /* 32–48s: before the 50s sniper unlock */, u60 = await seenAt(52000, 20000) /* 52–72s: sniper unlocked, before the 75s boss */, u125 = await seenAt(125000, 25000);
+const u20 = await seenAt(20000, 4000), u40 = await seenAt(32000, 16000) /* 32–48s: before the 50s sniper unlock */, u60 = await seenAt(52000, 20000, true) /* 52–72s: sniper unlocked, boss spawning held off */, u125 = await seenAt(125000, 25000);
 t.check('2 unlock schedule', u20.kinds.join() === 'normal' && u40.kinds.includes('charger') && u60.kinds.includes('sniper') && u125.mines > 0,
   { u20: u20.kinds, u40: u40.kinds, u60: u60.kinds, mines125: u125.mines });
 
-// 3. boss at 75s
-await setTime(t, 74500, 74000);
+// 3. boss at 55s
+await setTime(t, 54500, 54000);
 await t.game((s) => { s.run.powerLevel = 6; return 1; });
 await t.sleep(900);
 const b3 = await t.game((s) => ({ boss: !!s.boss, kind: s.boss?.kind, bar: s.bossBar.g.visible, hpY: s.hud.hpText.y }));
-t.check('3 boss appears at 75s', b3.boss && b3.kind === 'A' && b3.bar && b3.hpY >= 40, b3);
+t.check('3 boss appears at 55s', b3.boss && b3.kind === 'A' && b3.bar && b3.hpY >= 40, b3);
 
 // 4. first boss: pressure ramps to the 110s level, then holds
 await t.game((s) => { s.run.elapsedMs = 100000; return 1; }); await t.sleep(60);
 const g1 = await t.game((s) => s.diff.pressure);
 await t.game((s) => { s.run.elapsedMs = 112000; return 1; }); await t.sleep(60);
 const g2 = await t.game((s) => s.diff.pressure);
-t.check('4 first boss ramps (2.0 at 100s) then holds 2.4 at 112s', near(g1, 2.0) && near(g2, 2.4), { g1, g2 });
+t.check('4 first boss ramps (2.15 at 100s) then holds 2.4 at 112s', near(g1, 2.145) && near(g2, 2.4), { g1, g2 });
 
 // 5. phases (with invulnerability right after a transition)
 await t.sleep(2000);
@@ -130,7 +131,7 @@ await t.game((s) => { s.powerups.getChildren().forEach((p) => p.active && p.disa
 await t.sleep(300);
 const bonus = await t.game((s) => ({ xs: s.powerups.getChildren().filter((p) => p.active).map((p) => Math.round(p.x)), next: Math.round(s.run.nextBonusAtMs - s.run.elapsedMs) }));
 await t.game((s) => { s.run.nextBonusAtMs = s.run.elapsedMs + 60000; s.run.health.invincibleUntilMs = 1e12; return 1; });
-await setTime(t, 74900, 74800);
+await setTime(t, 54900, 54800);
 await t.sleep(300);
 const bossBonus = await t.game((s) => ({ boss: !!s.boss, next: Math.round(s.run.nextBonusAtMs - s.run.elapsedMs) }));
 t.check('12 bonus drop from the top; boss pulls the timer closer', bonus.xs.length === 1 && bonus.xs[0] >= 40 && bonus.xs[0] <= 680 && bonus.next >= 14000 && bossBonus.boss && bossBonus.next <= 12000, { bonus, bossBonus });

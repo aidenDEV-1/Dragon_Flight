@@ -28,10 +28,11 @@ describe('bossPhaseFor', () => {
 });
 
 describe('shouldSpawnBoss', () => {
-  it('fires when crossing 75s of a cycle with no boss alive', () => {
-    expect(shouldSpawnBoss(toCycleTime(74_990), toCycleTime(75_005), false)).toBe(true);
-    expect(shouldSpawnBoss(toCycleTime(75_005), toCycleTime(75_020), false)).toBe(false);
-    expect(shouldSpawnBoss(toCycleTime(74_990), toCycleTime(75_005), true)).toBe(false);
+  it('fires when crossing 55s in cycle 0 and 75s in later cycles', () => {
+    expect(shouldSpawnBoss(toCycleTime(54_990), toCycleTime(55_005), false)).toBe(true);
+    expect(shouldSpawnBoss(toCycleTime(55_005), toCycleTime(55_020), false)).toBe(false);
+    expect(shouldSpawnBoss(toCycleTime(54_990), toCycleTime(55_005), true)).toBe(false);
+    expect(shouldSpawnBoss(toCycleTime(74_990), toCycleTime(75_005), false)).toBe(false);
     expect(shouldSpawnBoss(toCycleTime(254_990), toCycleTime(255_010), false)).toBe(true);
     expect(shouldSpawnBoss(toCycleTime(10_000), toCycleTime(76_000), false)).toBe(true);
   });
