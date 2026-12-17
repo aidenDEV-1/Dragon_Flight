@@ -1,12 +1,12 @@
-// Shop: title button → shop scene, buy shield (50) and ultimate (150), max one each, coin checks, back to title.
+// Shop: title button → shop scene, buy shield (50) and ultimate (150), items stack, coin checks, back to title.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 const ls = () => t.page.evaluate(() => ({ coins: localStorage.getItem('skyadventure.coins'), shop: JSON.parse(localStorage.getItem('skyadventure.shop') ?? 'null') }));
 const active = (key) => t.page.evaluate((k) => window.__SKY_GAME__.scene.isActive(k), key);
 
-// 200 coins, empty inventory, redraw the title so it shows them
+// 400 coins, empty inventory, redraw the title so it shows them
 await t.page.evaluate(() => {
-  localStorage.setItem('skyadventure.coins', '200');
+  localStorage.setItem('skyadventure.coins', '400');
   localStorage.removeItem('skyadventure.shop');
   localStorage.removeItem('skyadventure.hof');
   window.__SKY_GAME__.scene.getScene('Title').scene.restart();
@@ -29,25 +29,27 @@ t.check('shop hover: the ult card, then back, react alone', sh1.ult === 1 && sh1
 await t.page.mouse.click(219, 402); // shield card
 await t.sleep(100);
 const s1 = await ls();
-t.check('buy shield: 200 → 150, shield 1', s1.coins === '150' && s1.shop?.shield === 1 && s1.shop?.ult === 0, s1);
-await t.page.mouse.click(219, 402); // again: already held
+t.check('buy shield: 400 → 350, shield 1', s1.coins === '350' && s1.shop?.shield === 1 && s1.shop?.ult === 0, s1);
+await t.page.mouse.click(219, 402); // again: items stack
 await t.sleep(100);
 const s2 = await ls();
 const msg2 = await t.page.evaluate(() => window.__SKY_GAME__.scene.getScene('Shop').messageText.text);
-t.check('second shield refused (max 1), coins kept', s2.coins === '150' && s2.shop.shield === 1 && msg2.includes('이미'), { s2, msg2 });
+t.check('second shield stacks: 350 → 300, shield 2', s2.coins === '300' && s2.shop.shield === 2 && msg2.includes('구매 완료'), { s2, msg2 });
+const owned2 = await t.page.evaluate(() => window.__SKY_GAME__.scene.getScene('Shop').ownedTexts.shield.text);
+t.check('the shield card shows 보유 2개', owned2 === '보유 2개', owned2);
 await t.page.mouse.click(500, 402); // ultimate card
 await t.sleep(100);
 const s3 = await ls();
-t.check('buy ultimate: 150 → 0, ult 1', s3.coins === '0' && s3.shop.ult === 1, s3);
-// not enough coins: clear the ult, try again with 0 coins
-await t.page.evaluate(() => localStorage.setItem('skyadventure.shop', JSON.stringify({ shield: 1, ult: 0 })));
+t.check('buy ultimate: 300 → 150, ult 1', s3.coins === '150' && s3.shop.ult === 1, s3);
+// not enough coins: 100 coins, try the ult again
+await t.page.evaluate(() => localStorage.setItem('skyadventure.coins', '100'));
 await t.page.mouse.click(500, 402);
 await t.sleep(100);
 const s4 = await ls();
 const msg4 = await t.page.evaluate(() => window.__SKY_GAME__.scene.getScene('Shop').messageText.text);
-t.check('short of coins: refused, nothing changes', s4.coins === '0' && s4.shop.ult === 0 && msg4.includes('부족'), { s4, msg4 });
+t.check('short of coins: refused, nothing changes', s4.coins === '100' && s4.shop.ult === 1 && msg4.includes('부족'), { s4, msg4 });
 const hofBuys = await t.page.evaluate(() => JSON.parse(localStorage.getItem('skyadventure.hof') ?? '{}').shopBuys);
-t.check('hall of fame counts shop purchases', hofBuys === 2, hofBuys);
+t.check('hall of fame counts shop purchases', hofBuys === 3, hofBuys);
 
 await t.page.keyboard.press('Escape');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));

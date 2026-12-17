@@ -60,7 +60,7 @@ export class ShopScene extends Phaser.Scene {
     this.add.image(0, 0, TextureKeys.ScreenShop).setOrigin(0).setScale(1 / RENDER_SCALE).setDepth(-1);
     text(cx, L.titleY, '상점', 30, GOLD, true);
     this.coinText = text(L.coinTextX, L.coinY, '', 18, '#ffe9a8', true).setOrigin(0, 0.5);
-    text(cx, L.hintY, '카드를 클릭해서 구매 (각 1개까지)', 12, '#c9d1e8');
+    text(cx, L.hintY, '카드를 클릭해서 구매 (여러 개 보관 가능)', 12, '#c9d1e8');
 
     for (const item of ['shield', 'ult'] as const) {
       const def = SHOP_ITEMS[item];
@@ -91,8 +91,7 @@ export class ShopScene extends Phaser.Scene {
     if (r.ok) {
       recordShopBuy();
       this.showMessage(`${SHOP_ITEMS[item].title} 구매 완료!`, COLORS.accent);
-    } else if (r.reason === 'owned') this.showMessage('이미 보유 중입니다 (1개까지)', COLORS.muted);
-    else this.showMessage('코인이 부족합니다', COLORS.danger);
+    } else this.showMessage('코인이 부족합니다', COLORS.danger);
     this.refresh();
   }
 
@@ -104,8 +103,8 @@ export class ShopScene extends Phaser.Scene {
     this.coinText.setText(`보유 코인  ${loadCoinBank()}`);
     const inv = loadInventory();
     for (const item of ['shield', 'ult'] as const) {
-      const owned = inv[item] >= SHOP_ITEMS[item].max;
-      this.ownedTexts[item].setText(owned ? '보유 중' : '미보유').setColor(owned ? COLORS.accent : COLORS.muted);
+      const n = inv[item];
+      this.ownedTexts[item].setText(n > 0 ? `보유 ${n}개` : '미보유').setColor(n > 0 ? COLORS.accent : COLORS.muted);
     }
   }
 }

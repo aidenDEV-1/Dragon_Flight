@@ -1,6 +1,6 @@
 # Task: T02 스킨 저장 · 추첨 · 쉴드/궁극기 쌓기 · 스킨 색표
 
-## Status: pending
+## Status: done
 
 ## Goal
 순수 로직(Phaser 없이 Vitest로 검증)이 생긴다: ① 스킨 보유·장착·뽑힌 횟수 저장, ② 500코인 추첨(꽝 57 / 쉴드 25 / 궁극기 15 / 용 3), ③ 쉴드·궁극기 보유 개수 제한 없음, ④ 스킨별 효과 색표. 상점 화면은 "1개까지" 문구를 보유 개수 표시로 바꾼다. 추첨·장착 화면은 만들지 않는다(상점 디자인 대기).
@@ -252,9 +252,9 @@ export const SKIN_PALETTES: Record<SkinId, SkinPalette> = {
 - 게임 안 부분(START 뒤 ULT ×1, Q 쉴드)은 T04에서 바꾼다 — 이 Task에서는 그대로 통과해야 한다(자동 궁극기 사용은 T04 전까지 유지).
 
 ## Acceptance Criteria
-- [ ] `npx vitest run` 전부 통과(새 테스트 포함).
-- [ ] 상점에서 쉴드를 여러 번 살 수 있고 "보유 N개"가 보인다.
-- [ ] `pullGacha`로 받은 쉴드·궁극기는 상점 보유 개수에 더해지고, 용은 `skyadventure.skins`의 pulls에 쌓인다.
+- [x] `npx vitest run` 전부 통과(새 테스트 포함).
+- [x] 상점에서 쉴드를 여러 번 살 수 있고 "보유 N개"가 보인다.
+- [x] `pullGacha`로 받은 쉴드·궁극기는 상점 보유 개수에 더해지고, 용은 `skyadventure.skins`의 pulls에 쌓인다.
 
 ## Validation
 - `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"; cd app && npx tsc --noEmit && npx vitest run` — 통과.
@@ -275,6 +275,6 @@ Task: T02-skins-gacha-logic
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
