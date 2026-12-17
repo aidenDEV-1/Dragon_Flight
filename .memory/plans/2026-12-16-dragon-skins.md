@@ -6,4 +6,4 @@ jade·ice·ember·pearl·obsidian 5종이 장착값에 따라 게임 안에서 �
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 그림 배포 → 저장·추첨 로직 → 게임 반영 → 입장 창 | [P01](../phases/2026-12-16-dragon-skins/P01-dragon-skins/phase.md) |
+| P01 | `done` | 그림 배포 → 저장·추첨 로직 → 게임 반영 → 입장 창 | [P01](../phases/2026-12-16-dragon-skins/P01-dragon-skins/phase.md) |
