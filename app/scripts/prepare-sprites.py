@@ -8,8 +8,10 @@ Needs Pillow and numpy. Outputs are committed so the game build never needs Pyth
 - enemy UFOs are cut from design-assets/ufo-ref/ufo-reference*.png (navy background keyed out), each dome aligned to the game's face window
 - screen backgrounds (title / shop / hall of fame) are fitted to the 720x768 screen as JPEG in app/public/assets/screens/
 - the boss dragon is cut from design-assets/dragon-boss-*.png into app/src/assets/boss/ (gitignored: it has the user's photo), its red body recoloured black
+- dragon skins (jade / ice / ember / pearl / obsidian) are copied from design-assets/dragon-variants/ into app/public/assets/skins/<skin>/ (same names and sizes as the violet sprites) with a hue-turned leaf and a 512px shop portrait
 """
 from pathlib import Path
+import shutil
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageStat
 
@@ -234,6 +236,23 @@ SCREENS = {  # output name: (source, mode[, source whose top replaces this one's
 }
 HOF_TOP_SEAM_Y = 446  # source px: night sky between the dragon bar and the first row frame on both sheets
 
+# Dragon skins (2026-12-16-dragon-skins): finished game-size variants, copied as they are into app/public/assets/skins/<skin>/
+SKINS_SRC = SRC / 'dragon-variants'
+SKINS_OUT = ROOT / 'app' / 'public' / 'assets' / 'skins'
+SKIN_IDS = ('jade', 'ice', 'ember', 'pearl', 'obsidian')
+SKIN_FILES = {  # sub folder in dragon-variants/<skin>/ -> file names (same names as app/public/assets/sprites/)
+    'flight': [f'player-dragon-{i}.png' for i in range(4)],
+    'attacks': ['breath-early-1.png', 'breath-early-6.png', 'breath-early-7.png', 'breath-early-8.png',
+                'breath-evo-3.png', 'breath-evo-4.png', 'breath-evo-5.png', 'breath-evo-14.png', 'breath-evo-15.png', 'breath-evo-16.png',
+                'breath-dragon-17.png', 'breath-dragon-18.png', 'breath-dragon-19.png', 'breath-dragon-20.png', 'breath-dragon-21.png',
+                'breath-wing-l.png', 'breath-wing-r.png'],
+    'ultimate': ['ult-dragon-flame.png'],
+}
+# the green Lv4-8 leaf has no variant: rotated to the hue of the skin's breath-dragon-17 (measured; violet leaf is 140 deg)
+SKIN_LEAF_HUE = {'jade': 125, 'ice': 191, 'ember': 8, 'pearl': 41, 'obsidian': 160}
+SKIN_LEAF_FROM = 140
+SKIN_SHOP_PX = 512  # shop portrait (design-assets/dragon-shop-<skin>.png, 1254 square) for the future shop screen
+
 
 def ufo_keyed(path, bg, labels_y):
     """Whole illustration as RGBA: background keyed out, edge colours un-mixed from it, labels removed."""
@@ -451,6 +470,38 @@ def screen_backgrounds():
         print(name, out.size)
 
 
+def recolor_hue(im, from_deg, to_deg):
+    """RGBA image with every hue turned by (to - from) degrees; saturation, value and alpha kept."""
+    im = im.convert('RGBA')
+    hsv = np.asarray(im.convert('RGB').convert('HSV')).copy()
+    shift = round((to_deg - from_deg) % 360 / 360 * 255)
+    hsv[..., 0] = ((hsv[..., 0].astype(np.int16) + shift) % 256).astype(np.uint8)
+    out = Image.fromarray(hsv, 'HSV').convert('RGB').convert('RGBA')
+    out.putalpha(im.getchannel('A'))
+    return out
+
+
+def dragon_skins():
+    if not SKINS_SRC.exists():
+        print('skip dragon skins')
+        return
+    leaf = Image.open(OUT / 'breath-leaf.png')
+    for skin in SKIN_IDS:
+        dst = SKINS_OUT / skin
+        dst.mkdir(parents=True, exist_ok=True)
+        for sub, names in SKIN_FILES.items():
+            for name in names:
+                src = SKINS_SRC / skin / sub / name
+                ref = Image.open(OUT / name)
+                im = Image.open(src)
+                assert im.size == ref.size, (skin, name, im.size, ref.size)  # T03 swaps textures under the same keys
+                shutil.copyfile(src, dst / name)
+        recolor_hue(leaf, SKIN_LEAF_FROM, SKIN_LEAF_HUE[skin]).save(dst / 'breath-leaf.png')
+        shop = Image.open(SRC / f'dragon-shop-{skin}.png').convert('RGBA').resize((SKIN_SHOP_PX, SKIN_SHOP_PX), Image.LANCZOS)
+        finalize(shop).save(dst / 'shop.png', optimize=True)
+        print('skin', skin, len(list(dst.glob('*.png'))), 'files')
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
 
@@ -516,6 +567,7 @@ def main():
     box = boss_dragon()
     boss_face_blood(box)
     screen_backgrounds()
+    dragon_skins()
 
 
 if __name__ == '__main__':
