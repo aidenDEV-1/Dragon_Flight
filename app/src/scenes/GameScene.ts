@@ -7,7 +7,10 @@ import { polygonHitsWave } from '../logic/droneWave';
 import { DRAGON_HITBOX_BOUNDS, hitboxAt, polygonHitsBeam, polygonHitsCircle, polygonHitsRect, polygonsOverlap, type Vec } from '../logic/playerHitbox';
 import { pointInBossShape } from '../logic/bossArt';
 import { DRAGON_PIECES, DRIP, FACE, gridPieces, pieceLaunch, SHATTER, SPRAY, sprayAngle } from '../logic/bossGore';
-import { CRESCENT_STYLES, isCrescentLook } from '../config/crescent';
+import { isCrescentLook } from '../config/crescent';
+import { SKIN_PALETTES, type SkinPalette } from '../config/skins';
+import { loadSkins, type SkinId } from '../logic/skins';
+import { finishSkinSwap, queueSkinSwap } from './skinTextures';
 import {
   advanceCycleClock,
   createCycleClock,
@@ -137,7 +140,6 @@ interface ShotData {
 }
 
 /** one particle emitter per spark color (bolts, leaves, each breath level) */
-const SPARK_COLORS: readonly number[] = [COLORS.playerBullet, COLORS.leaf, ...Object.values(CRESCENT_STYLES).map((s) => s.color)];
 
 export class GameScene extends Phaser.Scene {
   // Declared without initializers: the scene instance is reused on restart, so all state is reset in create().
@@ -203,6 +205,9 @@ export class GameScene extends Phaser.Scene {
   private bossIntroStripes!: [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Rectangle];
   private bossIntroTitle!: Phaser.GameObjects.Text;
   private bossIntroName!: Phaser.GameObjects.Text;
+  /** the dragon skin of this run (e2e reads it) */
+  skin!: SkinId;
+  private palette!: SkinPalette;
   private sparkEmitters!: Map<number, Phaser.GameObjects.Particles.ParticleEmitter>;
   private blood!: Phaser.GameObjects.Particles.ParticleEmitter;
   private bloodBurst!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -223,6 +228,10 @@ export class GameScene extends Phaser.Scene {
 
   constructor() {
     super(SceneKeys.Game);
+  }
+
+  preload(): void {
+    queueSkinSwap(this, loadSkins().equipped);
   }
 
   /** Arrow field: the same reference is passed to on() and off(). */
@@ -327,6 +336,9 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     useHdCamera(this);
+    // the equipped dragon skin: textures swapped under the same keys (or kept when a file failed), effect colors follow it
+    this.skin = finishSkinSwap(this, loadSkins().equipped);
+    this.palette = SKIN_PALETTES[this.skin];
     this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT); // world stays 720x768 (the canvas is 2x)
     this.run = createRunState();
     // shop items: a bought ultimate is spent now (the run starts with ULT ×1); a bought shield waits for Q
@@ -380,7 +392,7 @@ export class GameScene extends Phaser.Scene {
     this.ultFlame = this.add.image(0, 0, TextureKeys.UltFlame).setBlendMode(Phaser.BlendModes.ADD).setDepth(ULT_FLAME.depth).setVisible(false);
     // display objects die on shutdown, so emitters are rebuilt on every create()
     this.sparkEmitters = new Map();
-    for (const color of SPARK_COLORS) {
+    for (const color of new Set([this.palette.playerBullet, this.palette.leaf, ...Object.values(this.palette.crescent)])) {
       const emitter = this.add
         .particles(0, 0, TextureKeys.Spark, {
           speed: { min: HIT_SPARK.speedMin, max: HIT_SPARK.speedMax },
@@ -671,19 +683,19 @@ export class GameScene extends Phaser.Scene {
 
   /** "Swoosh": a fading afterimage left on the dash path. */
   private spawnDashGhost(): void {
-    const ghost = this.add.image(this.player.x, this.player.y, this.player.texture.key).setAlpha(0.45).setTint(COLORS.pet).setDepth(9).setScale(PLAYER_SPRITE_SCALE);
+    const ghost = this.add.image(this.player.x, this.player.y, this.player.texture.key).setAlpha(0.45).setTint(this.palette.pet).setDepth(9).setScale(PLAYER_SPRITE_SCALE);
     this.tweens.add({ targets: ghost, alpha: 0, duration: 180, onComplete: () => ghost.destroy() });
   }
 
   private fireWeapon(): void {
     const spec = getWeaponSpec(this.run.powerLevel);
     const texture = BULLET_TEXTURES[spec.look];
-    const color = isCrescentLook(spec.look) ? CRESCENT_STYLES[spec.look].color : COLORS.playerBullet;
+    const color = isCrescentLook(spec.look) ? this.palette.crescent[spec.look] : this.palette.playerBullet;
     const volleyId = ++this.volleyCounter;
     // before the loop: it returns early when the pool runs dry
     if (isCrescentLook(spec.look)) {
       this.muzzleFlashAtMs = this.run.elapsedMs;
-      this.muzzleFlash.setTint(CRESCENT_STYLES[spec.look].color);
+      this.muzzleFlash.setTint(this.palette.crescent[spec.look]);
       let n = 0; // main lines only (Lv25+ wings carry their own look and come last)
       for (const sh of spec.shots) if (!sh.look) n += 1;
       const spacing = n > 1 ? (spec.shots[n - 1].offsetX - spec.shots[0].offsetX) / (n - 1) : CRESCENT_SPACING_PX;
@@ -692,7 +704,7 @@ export class GameScene extends Phaser.Scene {
     for (const shot of spec.shots) {
       const look = shot.look ?? spec.look;
       const shotTexture = shot.look ? BULLET_TEXTURES[shot.look] : texture;
-      const shotColor = shot.look === 'leaf' ? COLORS.leaf : color;
+      const shotColor = shot.look === 'leaf' ? this.palette.leaf : color;
       const bullet = this.playerBullets.get() as Sprite | null;
       if (!bullet) return;
       bullet.enableBody(true, this.player.x + shot.offsetX * PLAYER_ART_SCALE, this.player.y + ((shot.offsetY ?? 0) - 18) * PLAYER_ART_SCALE, true, true);

@@ -4,6 +4,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH, HOF_FONT_FAMILY, HOF_FONT_TEXT, TITLE_
 import { AnimKeys, BOSS_BLOOD_KEYS, SceneKeys, TextureKeys } from '../config/keys';
 import { defenderRingAlpha, type ShipKind } from '../logic/enemyStats';
 import { UFO_FACE, UFO_SIZE } from '../logic/ufoArt';
+import { createDragonFlyAnim, LOADED_SKIN_KEY, loadSkinTextures } from './skinTextures';
 import { composeUfo, type FaceDrawer } from '../art/ufoCanvas';
 import { coverCrop, FACE_COUNT_KEY, faceTextureKey } from '../logic/faces';
 
@@ -401,32 +402,7 @@ export class BootScene extends Phaser.Scene {
   /** Image sprites (app/public/assets/sprites, made by app/scripts/prepare-sprites.py). Same keys as drawn textures skip the drawing. */
   preload(): void {
     const base = 'assets/sprites/';
-    this.load.image(TextureKeys.Player, `${base}player-dragon-0.png`);
-    this.load.image(TextureKeys.PlayerF1, `${base}player-dragon-1.png`);
-    this.load.image(TextureKeys.PlayerF2, `${base}player-dragon-2.png`);
-    this.load.image(TextureKeys.PlayerF3, `${base}player-dragon-3.png`);
-    this.load.image(TextureKeys.UltFlame, `${base}ult-dragon-flame.png`);
-    // player shots: breath sprites under the old bolt / crescent keys (weapon look ids unchanged)
-    this.load.image(TextureKeys.PlayerBullet, `${base}breath-early-1.png`);
-    this.load.image(TextureKeys.PlayerBolt5, `${base}breath-early-6.png`);
-    this.load.image(TextureKeys.PlayerBolt6, `${base}breath-early-7.png`);
-    this.load.image(TextureKeys.PlayerBolt7, `${base}breath-early-8.png`);
-    this.load.image(TextureKeys.Leaf, `${base}breath-leaf.png`); // Lv4-8 side shots (green leaf)
-    this.load.image(TextureKeys.Crescent, `${base}breath-evo-3.png`); // Lv9-10, 3 lines
-    this.load.image(TextureKeys.CrescentAmber, `${base}breath-evo-4.png`); // Lv11-12, 4 lines
-    this.load.image(TextureKeys.CrescentOrange, `${base}breath-evo-5.png`); // Lv13, 5 lines
-    this.load.image(TextureKeys.CrescentEmber, `${base}breath-evo-14.png`);
-    this.load.image(TextureKeys.CrescentBlaze, `${base}breath-evo-15.png`);
-    this.load.image(TextureKeys.CrescentInferno, `${base}breath-evo-16.png`);
-    // Lv17-21: dragon-emblem capsules (design-assets/dragon-breath-level-04..08)
-    this.load.image(TextureKeys.DragonBreath17, `${base}breath-dragon-17.png`);
-    this.load.image(TextureKeys.DragonBreath18, `${base}breath-dragon-18.png`);
-    this.load.image(TextureKeys.DragonBreath19, `${base}breath-dragon-19.png`);
-    this.load.image(TextureKeys.DragonBreath20, `${base}breath-dragon-20.png`);
-    this.load.image(TextureKeys.DragonBreath21, `${base}breath-dragon-21.png`);
-    // Lv25+: violet wings fired with the Lv21 capsules (design-assets/mockup-lv22-skill/combo-A4.png)
-    this.load.image(TextureKeys.WingL, `${base}breath-wing-l.png`);
-    this.load.image(TextureKeys.WingR, `${base}breath-wing-r.png`);
+    loadSkinTextures(this.load, 'violet'); // the equipped skin replaces these when a run starts (skinTextures.ts)
     for (const name of UFO_SPRITES) this.load.image(spriteKey(name), `${base}enemy-ufo-${name}.png`);
     FACE_URLS.forEach((url, i) => this.load.image(`face-photo-${i + 1}`, url));
     if (BOSS_DRAGON_URL) this.load.image(TextureKeys.BossDragon, BOSS_DRAGON_URL);
@@ -466,14 +442,8 @@ export class BootScene extends Phaser.Scene {
         tex.refresh();
       }
     }
-    if (!this.anims.exists(AnimKeys.DragonFly)) {
-      this.anims.create({
-        key: AnimKeys.DragonFly,
-        frames: [TextureKeys.Player, TextureKeys.PlayerF1, TextureKeys.PlayerF2, TextureKeys.PlayerF3].map((key) => ({ key })),
-        frameRate: 10,
-        repeat: -1,
-      });
-    }
+    this.registry.set(LOADED_SKIN_KEY, 'violet');
+    if (!this.anims.exists(AnimKeys.DragonFly)) createDragonFlyAnim(this.anims);
     // canvas text keeps the fallback font if a font arrives later: wait for them (at most 1.5s)
     const fonts = document.fonts
       ? Promise.all([

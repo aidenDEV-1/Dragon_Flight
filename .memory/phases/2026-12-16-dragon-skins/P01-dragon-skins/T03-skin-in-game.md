@@ -1,6 +1,6 @@
 # Task: T03 장착 스킨을 게임에 반영
 
-## Status: pending
+## Status: done
 
 ## Goal
 `skyadventure.skins`의 장착 스킨이 jade면, 다음 판이 시작될 때 GameScene이 jade 그림 23장만 불러와 같은 텍스처 키로 바꾸고, 비행 애니메이션·공격·필살기·잎이 jade로 보이며, 불꽃·발사 섬광·기본 총알 불꽃·잎 불꽃·대시 잔상 색이 jade 색표를 쓴다. 장착이 보라면 지금과 똑같다. 그림 하나라도 못 불러오면 바꾸지 않고 이전 스킨으로 계속한다.
@@ -232,10 +232,10 @@ await t.finish();
 - `getSourceImage().src`는 절대 URL(`http://localhost:5180/assets/...`)이라 `includes`로 비교.
 
 ## Acceptance Criteria
-- [ ] 장착 jade → 다음 판의 비행 4프레임·공격 그림·필살기·잎이 jade, 효과 색이 jade 색표.
-- [ ] 장착 보라 또는 미보유 → 지금과 같은 보라(그림 URL이 `assets/sprites/`).
-- [ ] 스킨 파일 하나가 실패하면 이전 스킨 유지, 임시 텍스처가 남지 않는다.
-- [ ] 다른 e2e 전부 통과(보라 기본값이라 영향 없음).
+- [x] 장착 jade → 다음 판의 비행 4프레임·공격 그림·필살기·잎이 jade, 효과 색이 jade 색표.
+- [x] 장착 보라 또는 미보유 → 지금과 같은 보라(그림 URL이 `assets/sprites/`).
+- [x] 스킨 파일 하나가 실패하면 이전 스킨 유지, 임시 텍스처가 남지 않는다.
+- [x] 다른 e2e 전부 통과(보라 기본값이라 영향 없음).
 
 ## Validation
 - `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"; cd app && npx tsc --noEmit && npx vitest run` — 통과.
@@ -257,6 +257,6 @@ Task: T03-skin-in-game
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
