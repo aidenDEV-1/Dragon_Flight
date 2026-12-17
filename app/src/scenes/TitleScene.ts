@@ -142,6 +142,6 @@ export class TitleScene extends Phaser.Scene {
   private startGame(): void {
     if (this.state !== 'guide' || this.time.now - this.guideOpenedAt < TITLE_LAYOUT.guideInputDelayMs) return;
     this.state = 'leaving';
-    this.scene.start(SceneKeys.Game);
+    this.scene.start(SceneKeys.Loadout);
   }
 }

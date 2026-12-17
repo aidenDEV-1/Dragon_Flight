@@ -1,6 +1,6 @@
 # Task: T04 입장 아이템 창
 
-## Status: pending
+## Status: done
 
 ## Goal
 판을 시작할 때(시작 화면 START → 안내 뒤, 게임 오버 뒤 Enter) 쉴드나 궁극기를 1개 이상 가지고 있으면 "아이템 선택" 창이 뜬다. 쉴드("이번 판에 가져가기")와 궁극기("ULT ×1로 시작")를 각각 켜고 끈 뒤 시작한다. 켠 것만 판당 1개 쓰인다. 둘 다 없으면 창 없이 바로 시작한다. 지금의 "궁극기 자동 사용"을 이 선택으로 바꾼다.
@@ -190,10 +190,10 @@ export class LoadoutScene extends Phaser.Scene {
 - 1행 주석에 "loadout window" 추가.
 
 ## Acceptance Criteria
-- [ ] 아이템이 있으면 START/다시 하기 뒤 창이 뜨고, 1·2·클릭으로 켜고 끄며 Enter/Space/클릭으로 시작, ESC로 타이틀.
-- [ ] 궁극기 ON → ULT ×1로 시작하고 1개 빠짐, OFF → 안 빠짐. 쉴드 ON → HUD "Q 쉴드", Q로 썼을 때만 빠짐. OFF → Q 안 됨.
-- [ ] 아이템이 없으면 창 없이 바로 시작.
-- [ ] 다른 e2e 전부 통과.
+- [x] 아이템이 있으면 START/다시 하기 뒤 창이 뜨고, 1·2·클릭으로 켜고 끄며 Enter/Space/클릭으로 시작, ESC로 타이틀.
+- [x] 궁극기 ON → ULT ×1로 시작하고 1개 빠짐, OFF → 안 빠짐. 쉴드 ON → HUD "Q 쉴드", Q로 썼을 때만 빠짐. OFF → Q 안 됨.
+- [x] 아이템이 없으면 창 없이 바로 시작.
+- [x] 다른 e2e 전부 통과.
 
 ## Validation
 - `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"; cd app && npx tsc --noEmit && npx vitest run` — 통과.
@@ -215,6 +215,6 @@ Task: T04-loadout
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

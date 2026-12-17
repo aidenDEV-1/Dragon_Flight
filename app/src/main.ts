@@ -8,6 +8,7 @@ import { BootScene } from './scenes/BootScene';
 import { GameOverScene } from './scenes/GameOverScene';
 import { GameScene } from './scenes/GameScene';
 import { HallOfFameScene } from './scenes/HallOfFameScene';
+import { LoadoutScene } from './scenes/LoadoutScene';
 import { PauseScene } from './scenes/PauseScene';
 import { ShopScene } from './scenes/ShopScene';
 import { TitleScene } from './scenes/TitleScene';
@@ -26,7 +27,7 @@ const game = new Phaser.Game({
   backgroundColor: COLORS.background,
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 0 }, debug: false } },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, TitleScene, ShopScene, HallOfFameScene, GameScene, PauseScene, GameOverScene],
+  scene: [BootScene, TitleScene, ShopScene, HallOfFameScene, LoadoutScene, GameScene, PauseScene, GameOverScene],
 });
 
 // Dev-only hook for local automated checks; stripped from production builds.

@@ -1,4 +1,4 @@
-// Shop: title button → shop scene, buy shield (50) and ultimate (150), items stack, coin checks, back to title.
+// Shop + loadout window: title button → shop scene, buy shield (50) and ultimate (150), items stack, coin checks, back to title.
 import { open, OUT } from './lib.mjs';
 const t = await open();
 const ls = () => t.page.evaluate(() => ({ coins: localStorage.getItem('skyadventure.coins'), shop: JSON.parse(localStorage.getItem('skyadventure.shop') ?? 'null') }));
@@ -54,20 +54,30 @@ t.check('hall of fame counts shop purchases', hofBuys === 3, hofBuys);
 await t.page.keyboard.press('Escape');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));
 t.check('ESC returns to the title', await active('Title'), '');
-// in game: bought ultimate → ULT ×1 at start, bought shield → Q
+// in game: held items → loadout window after START (both on by default); ult off keeps it, shield waits for Q
 await t.page.evaluate(() => localStorage.setItem('skyadventure.shop', JSON.stringify({ shield: 1, ult: 1 })));
 await t.page.screenshot({ path: `${OUT}/title.png` });
 await t.page.mouse.click(360, 526); // START ADVENTURE button
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.getScene('Title').state === 'guide');
 await t.sleep(200);
 await t.page.mouse.click(360, 384); // anywhere on the guide
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Loadout'));
+await t.sleep(200);
+const lo = await t.page.evaluate(() => window.__SKY_GAME__.scene.getScene('Loadout').choice);
+await t.page.screenshot({ path: `${OUT}/loadout.png` });
+t.check('loadout opens with held items, both on', lo.shield && lo.ult, lo);
+await t.page.keyboard.press('2');
+await t.sleep(50);
+const lo2 = await t.page.evaluate(() => window.__SKY_GAME__.scene.getScene('Loadout').choice);
+t.check('2 turns the ultimate off', lo2.shield && !lo2.ult, lo2);
+await t.page.keyboard.press('Enter');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
-t.check('START click opens the guide, a click starts the game', await active('Game'), '');
+t.check('Enter starts the game', await active('Game'), '');
 await t.sleep(200);
 const g0 = await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; return { ult: s.run.ultCharges, stock: s.run.shopShield, shield: s.run.health.shield, hud: s.hud.shopShieldText.visible }; });
 const i0 = await ls();
-t.check('bought ultimate: the run starts with ULT x1 and the shop copy is spent', g0.ult === 1 && i0.shop.ult === 0, { g0, i0 });
-t.check('bought shield waits for Q (HUD shows Q 쉴드)', g0.stock === 1 && !g0.shield && g0.hud && i0.shop.shield === 1, { g0, i0 });
+t.check('ult off: the run starts without ULT, the ult stays held', g0.ult === 0 && i0.shop.ult === 1, { g0, i0 });
+t.check('shield on: waits for Q (HUD shows Q 쉴드)', g0.stock === 1 && !g0.shield && g0.hud && i0.shop.shield === 1, { g0, i0 });
 await t.page.keyboard.press('q');
 await t.sleep(50);
 const g1 = await t.game((s) => ({ stock: s.run.shopShield, shield: s.run.health.shield, hud: s.hud.shopShieldText.visible }));
@@ -81,4 +91,27 @@ await t.sleep(50);
 const g2 = await t.game((s) => ({ stock: s.run.shopShield, shield: s.run.health.shield }));
 const i2 = await ls();
 t.check('Q with a shield already on keeps the item', g2.shield && g2.stock === 1 && i2.shop.shield === 1, { g2, i2 });
+// game over → Enter goes through the window again; ult on this time
+const gameOver = async () => {
+  await t.game((s) => { s.run.health = { ...s.run.health, hp: 1, invincibleUntilMs: 0, shield: false }; s.damagePlayer(); return 1; });
+  await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'));
+  await t.sleep(200);
+};
+await gameOver();
+await t.page.evaluate(() => localStorage.setItem('skyadventure.shop', JSON.stringify({ shield: 0, ult: 1 })));
+await t.page.keyboard.press('Enter');
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Loadout'));
+await t.sleep(200);
+await t.page.keyboard.press('Enter');
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
+await t.sleep(200);
+const g3 = await t.game((s) => ({ ult: s.run.ultCharges, stock: s.run.shopShield }));
+const i3 = await ls();
+t.check('restart goes through the window; ult on: ULT x1, ult spent', g3.ult === 1 && g3.stock === 0 && i3.shop.ult === 0, { g3, i3 });
+await gameOver();
+await t.page.evaluate(() => localStorage.setItem('skyadventure.shop', JSON.stringify({ shield: 0, ult: 0 })));
+await t.page.keyboard.press('Enter');
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Game'));
+await t.sleep(100);
+t.check('no held items: no window, straight into the run', (await active('Game')) && !(await active('Loadout')), '');
 await t.finish();

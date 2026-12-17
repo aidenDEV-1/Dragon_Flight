@@ -259,4 +259,4 @@ Task: T03-skin-in-game
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: fca688a

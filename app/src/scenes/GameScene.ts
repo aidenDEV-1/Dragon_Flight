@@ -58,6 +58,7 @@ import {
 } from '../logic/ultimate';
 import { Hud } from '../ui/Hud';
 import type { GameOverData } from './GameOverScene';
+import type { LoadoutChoice } from './LoadoutScene';
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
 
@@ -334,19 +335,20 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.resetKeys();
   };
 
-  create(): void {
+  create(data?: Partial<LoadoutChoice>): void {
     useHdCamera(this);
     // the equipped dragon skin: textures swapped under the same keys (or kept when a file failed), effect colors follow it
     this.skin = finishSkinSwap(this, loadSkins().equipped);
     this.palette = SKIN_PALETTES[this.skin];
     this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT); // world stays 720x768 (the canvas is 2x)
     this.run = createRunState();
-    // shop items: a bought ultimate is spent now (the run starts with ULT ×1); a bought shield waits for Q
-    if (takeItem('ult')) {
+    // held items chosen in the loadout window (none when started another way): the ultimate is spent now, the shield waits for Q
+    const choice = { shield: data?.shield === true, ult: data?.ult === true };
+    if (choice.ult && takeItem('ult')) {
       this.run.ultCharges += 1;
       this.run.counters.items += 1;
     }
-    this.run.shopShield = loadInventory().shield;
+    this.run.shopShield = choice.shield && loadInventory().shield > 0 ? 1 : 0;
     this.powerCapOn = true;
     this.ultGuaranteeOn = true;
     this.finaleOn = true;

@@ -59,7 +59,7 @@ export class GameOverScene extends Phaser.Scene {
     text(GAME_HEIGHT - 40, 'Enter: 다시 하기   ESC: 타이틀', 18, COLORS.muted);
 
     const kb = this.input.keyboard!;
-    kb.once('keydown-ENTER', () => this.scene.start(SceneKeys.Game));
+    kb.once('keydown-ENTER', () => this.scene.start(SceneKeys.Loadout));
     kb.once('keydown-ESC', () => this.scene.start(SceneKeys.Title));
   }
 }

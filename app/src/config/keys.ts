@@ -1,6 +1,7 @@
 export const SceneKeys = {
   Boot: 'Boot',
   Title: 'Title',
+  Loadout: 'Loadout',
   Game: 'Game',
   Pause: 'Pause',
   GameOver: 'GameOver',
