@@ -11,6 +11,7 @@ api/local.settings.json
 app/e2e/out/
 
 design-assets/
+/reference/
 dragon-preview.png
 
 # employee profile photos (Entra ID): never commit

@@ -4,12 +4,16 @@ Run from the repository root:  python3 -I app/scripts/prepare-sprites.py
 Needs Pillow and numpy. Outputs are committed so the game build never needs Python (except the boss dragon).
 - near-transparent noise (alpha < 40) becomes fully transparent
 - frames / projectiles are trimmed and sized in 1x units, saved at DENSITY (2x) pixels
-- the dragon frames get a small brightness/contrast/saturation lift (DRAGON_BOOST) to read on the dark background
+- the dragon frames get a small brightness/contrast/saturation lift (DRAGON_BOOST) to read on the dark background (every skin and stage)
 - enemy UFOs are cut from design-assets/ufo-ref/ufo-reference*.png (navy background keyed out), each dome aligned to the game's face window
 - screen backgrounds (title / shop / hall of fame) are fitted to the 720x768 screen as JPEG in app/public/assets/screens/
 - the boss dragon is cut from design-assets/dragon-boss-*.png into app/src/assets/boss/ (gitignored: it has the user's photo), its red body recoloured black
-- dragon skins (jade / ice / ember / pearl / obsidian) are copied from design-assets/dragon-variants/ into app/public/assets/skins/<skin>/ (same names and sizes as the violet sprites) with a hue-turned leaf and a 512px shop portrait
+- dragon skins (jade / ice / ember / pearl / obsidian) are copied from design-assets/dragon-variants/ into app/public/assets/skins/<skin>/ (same names and sizes as the violet sprites) with a hue-turned leaf
+- the shop (2026-12-18): the reference background / egg / shield / orb from reference/sky_adventure_shop_source/, 512px dragon portraits for 3 stages and the stage 2-3 flight frames per skin
 """
+import base64
+import io
+import re
 from pathlib import Path
 import shutil
 import numpy as np
@@ -229,7 +233,6 @@ SCREENS_OUT = ROOT / 'app' / 'public' / 'assets' / 'screens'
 SCREEN_PX = (720 * DENSITY, 768 * DENSITY)  # the 720x768 world at 2x
 SCREENS = {  # output name: (source, mode[, source whose top replaces this one's])
     'title.jpg': ('dragon-main-menu-hof-background.png', 'cover'),
-    'shop.jpg': ('dragon-shop-hof-background.png', 'cover'),
     'hof-rank.jpg': ('dragon-hall-of-fame-ranking-background.png', 'tall'),
     # the records sheet has no title frame: its top (title frame, banners, dragon bar) comes from the ranking sheet
     'hof-records.jpg': ('dragon-hall-of-fame-background.png', 'tall', 'dragon-hall-of-fame-ranking-background.png'),
@@ -251,7 +254,16 @@ SKIN_FILES = {  # sub folder in dragon-variants/<skin>/ -> file names (same name
 # the green Lv4-8 leaf has no variant: rotated to the hue of the skin's breath-dragon-17 (measured; violet leaf is 140 deg)
 SKIN_LEAF_HUE = {'jade': 125, 'ice': 191, 'ember': 8, 'pearl': 41, 'obsidian': 160}
 SKIN_LEAF_FROM = 140
-SKIN_SHOP_PX = 512  # shop portrait (design-assets/dragon-shop-<skin>.png, 1254 square) for the future shop screen
+
+# Shop (2026-12-18-dragon-shop): reference art (not committed) -> app/public/assets/screens/shop.jpg and app/public/assets/shop/
+REF = ROOT / 'reference' / 'sky_adventure_shop_source'
+SHOP_OUT = ROOT / 'app' / 'public' / 'assets' / 'shop'
+SHOP_BG_CROP_X = 150  # canvas px cut from the left of the 2304x1536 scaled background: the magic platform lands at world (220, 485)
+SHOP_ICON_PX = 240  # shield / orb fitted into this square (shown at most 120 world px)
+SHOP_REF_ALTS = {'shield.png': '은색 방패', 'ult.png': '푸른 마법 보호막'}  # images that only exist inside the html (data URI)
+PORTRAIT_SKINS = ('violet',) + SKIN_IDS
+PORTRAIT_PX = 512
+PORTRAIT_BOX = 480  # the trimmed dragon is fitted into this square, centred, its feet on y = PORTRAIT_PX - 16
 
 
 def ufo_keyed(path, bg, labels_y):
@@ -495,11 +507,109 @@ def dragon_skins():
                 ref = Image.open(OUT / name)
                 im = Image.open(src)
                 assert im.size == ref.size, (skin, name, im.size, ref.size)  # T03 swaps textures under the same keys
-                shutil.copyfile(src, dst / name)
+                if sub == 'flight':
+                    boosted_flight(src).save(dst / name)
+                else:
+                    shutil.copyfile(src, dst / name)
         recolor_hue(leaf, SKIN_LEAF_FROM, SKIN_LEAF_HUE[skin]).save(dst / 'breath-leaf.png')
-        shop = Image.open(SRC / f'dragon-shop-{skin}.png').convert('RGBA').resize((SKIN_SHOP_PX, SKIN_SHOP_PX), Image.LANCZOS)
-        finalize(shop).save(dst / 'shop.png', optimize=True)
         print('skin', skin, len(list(dst.glob('*.png'))), 'files')
+    dragon_portraits()
+    stage_flights()
+
+
+def boosted_flight(path):
+    """A finished 91x112 flight frame with the same DRAGON_BOOST lift as the violet stage I frames (every skin and stage reads alike)."""
+    return finalize(boost(Image.open(path).convert('RGBA'), **DRAGON_BOOST))
+
+
+def ref_image_by_alt(alt):
+    """An <img> embedded in the reference html as a data URI, found by its alt text."""
+    html = (REF / 'sky_adventure_shop.html').read_text(encoding='utf-8')
+    m = re.search(r'src="data:image/\w+;base64,([^"]+)" alt="' + re.escape(alt) + '"', html)
+    assert m, alt
+    return Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert('RGBA')
+
+
+def shop_screen():
+    """Reference background fitted to the screen height (x1.5), the left SHOP_BG_CROP_X px cut: platform on the left, sky on the right."""
+    W, H = SCREEN_PX
+    bg = Image.open(REF / 'assets' / 'background.webp').convert('RGB')
+    s = H / bg.height
+    r = bg.resize((round(bg.width * s), H), Image.LANCZOS)
+    assert r.width >= SHOP_BG_CROP_X + W, r.size
+    out = r.crop((SHOP_BG_CROP_X, 0, SHOP_BG_CROP_X + W, H))
+    out.save(SCREENS_OUT / 'shop.jpg', quality=88, optimize=True)
+    print('shop.jpg', out.size)
+
+
+def shop_icons():
+    SHOP_OUT.mkdir(parents=True, exist_ok=True)
+    finalize(Image.open(REF / 'assets' / 'egg.webp').convert('RGBA')).save(SHOP_OUT / 'egg.png', optimize=True)  # 296x332 as it is
+    for name, alt in SHOP_REF_ALTS.items():
+        im = trim(clean(ref_image_by_alt(alt)))
+        im.thumbnail((SHOP_ICON_PX, SHOP_ICON_PX), Image.LANCZOS)
+        finalize(im).save(SHOP_OUT / name, optimize=True)
+    print('shop icons', sorted(p.name for p in SHOP_OUT.glob('*.png')))
+
+
+def drop_slivers(im, gap=8):
+    """Keeps the heaviest run of columns / rows with pixels: bits of a neighbouring picture cut into the edge of a sheet crop go."""
+    a = np.asarray(im).copy()
+    for axis in (0, 1):  # 0: columns, 1: rows
+        weight = (a[..., 3] > ALPHA_MIN).sum(axis=axis)
+        idx = np.where(weight > 0)[0]
+        if len(idx) == 0:
+            continue
+        runs, start = [], idx[0]
+        for p, q in zip(idx[:-1], idx[1:]):
+            if q - p > gap:
+                runs.append((start, p))
+                start = q
+        runs.append((start, idx[-1]))
+        lo, hi = max(runs, key=lambda r: weight[r[0]:r[1] + 1].sum())
+        keep = np.zeros(len(weight), bool)
+        keep[lo:hi + 1] = True
+        if axis == 0:
+            a[:, ~keep, 3] = 0
+        else:
+            a[~keep, :, 3] = 0
+    return Image.fromarray(a, 'RGBA')
+
+
+def fit_portrait(path):
+    """Dragon art trimmed to its pixels and fitted into PORTRAIT_BOX on a PORTRAIT_PX square, centred, feet near the bottom."""
+    im = trim(drop_slivers(clean(Image.open(path))))
+    s = PORTRAIT_BOX / max(im.width, im.height)
+    im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+    out = Image.new('RGBA', (PORTRAIT_PX, PORTRAIT_PX), (0, 0, 0, 0))
+    out.paste(im, ((PORTRAIT_PX - im.width) // 2, PORTRAIT_PX - 16 - im.height), im)
+    return finalize(out)
+
+
+def dragon_portraits():
+    for skin in PORTRAIT_SKINS:
+        dst = SKINS_OUT / skin
+        dst.mkdir(parents=True, exist_ok=True)
+        first = SRC / ('dragon-shop-character.png' if skin == 'violet' else f'dragon-shop-{skin}.png')
+        fit_portrait(first).save(dst / 'shop-1.png', optimize=True)
+        for stage in (2, 3):
+            fit_portrait(SKINS_SRC / skin / 'evolution' / f'stage-{stage}.png').save(dst / f'shop-{stage}.png', optimize=True)
+        old = dst / 'shop.png'  # 2026-12-16 portrait, replaced by shop-1.png
+        if old.exists():
+            old.unlink()
+
+
+def stage_flights():
+    ref = Image.open(OUT / 'player-dragon-0.png').size
+    for skin in PORTRAIT_SKINS:
+        for stage in (2, 3):
+            src = SKINS_SRC / skin / 'evolution' / f'stage-{stage}-flight'
+            dst = SKINS_OUT / skin / f'stage-{stage}'
+            dst.mkdir(parents=True, exist_ok=True)
+            for i in range(4):
+                name = f'player-dragon-{i}.png'
+                assert Image.open(src / name).size == ref, (skin, stage, name)  # T03 swaps them under the Player keys
+                boosted_flight(src / name).save(dst / name)
 
 
 def main():
@@ -567,6 +677,11 @@ def main():
     box = boss_dragon()
     boss_face_blood(box)
     screen_backgrounds()
+    if REF.exists():
+        shop_screen()
+        shop_icons()
+    else:
+        print('skip shop reference art')
     dragon_skins()
 
 
