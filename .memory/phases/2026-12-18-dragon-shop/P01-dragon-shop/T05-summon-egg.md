@@ -397,7 +397,7 @@ Task: T05-summon-egg
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 4e8b792
 
 ## 실행 중 바뀐 점
 - e2e 7a 뒤 jade가 이미 3마리라 T04의 9단계 체크를 'Ⅲ단계는 8마리 필요'로 바꿨다. 마지막 hof.shopBuys 기대값은 6이다.

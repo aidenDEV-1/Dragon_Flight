@@ -11,4 +11,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 그림 준비 → 저장·추첨·진화 로직 → 게임 안 단계 반영 → 상점 화면 → 알 깨기 연출 | [P01](../phases/2026-12-18-dragon-shop/P01-dragon-shop/phase.md) |
+| P01 | `done` | 그림 준비 → 저장·추첨·진화 로직 → 게임 안 단계 반영 → 상점 화면 → 알 깨기 연출 | [P01](../phases/2026-12-18-dragon-shop/P01-dragon-shop/phase.md) |
