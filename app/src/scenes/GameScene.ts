@@ -9,7 +9,7 @@ import { pointInBossShape } from '../logic/bossArt';
 import { DRAGON_PIECES, DRIP, FACE, gridPieces, pieceLaunch, SHATTER, SPRAY, sprayAngle } from '../logic/bossGore';
 import { isCrescentLook } from '../config/crescent';
 import { SKIN_PALETTES, type SkinPalette } from '../config/skins';
-import { loadSkins, type SkinId } from '../logic/skins';
+import { equippedLook, loadSkins, type DragonStage, type SkinId } from '../logic/skins';
 import { finishSkinSwap, queueSkinSwap } from './skinTextures';
 import {
   advanceCycleClock,
@@ -208,6 +208,8 @@ export class GameScene extends Phaser.Scene {
   private bossIntroName!: Phaser.GameObjects.Text;
   /** the dragon skin of this run (e2e reads it) */
   skin!: SkinId;
+  /** the chosen stage of this run's dragon (e2e reads it) */
+  stage!: DragonStage;
   private palette!: SkinPalette;
   private sparkEmitters!: Map<number, Phaser.GameObjects.Particles.ParticleEmitter>;
   private blood!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -232,7 +234,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
-    queueSkinSwap(this, loadSkins().equipped);
+    queueSkinSwap(this, equippedLook(loadSkins()));
   }
 
   /** Arrow field: the same reference is passed to on() and off(). */
@@ -338,7 +340,9 @@ export class GameScene extends Phaser.Scene {
   create(data?: Partial<LoadoutChoice>): void {
     useHdCamera(this);
     // the equipped dragon skin: textures swapped under the same keys (or kept when a file failed), effect colors follow it
-    this.skin = finishSkinSwap(this, loadSkins().equipped);
+    const look = finishSkinSwap(this, equippedLook(loadSkins()));
+    this.skin = look.skin;
+    this.stage = look.stage;
     this.palette = SKIN_PALETTES[this.skin];
     this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT); // world stays 720x768 (the canvas is 2x)
     this.run = createRunState();

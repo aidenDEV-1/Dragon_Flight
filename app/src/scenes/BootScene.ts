@@ -4,7 +4,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH, HOF_FONT_FAMILY, HOF_FONT_TEXT, TITLE_
 import { AnimKeys, BOSS_BLOOD_KEYS, SceneKeys, TextureKeys } from '../config/keys';
 import { defenderRingAlpha, type ShipKind } from '../logic/enemyStats';
 import { UFO_FACE, UFO_SIZE } from '../logic/ufoArt';
-import { createDragonFlyAnim, LOADED_SKIN_KEY, loadSkinTextures } from './skinTextures';
+import { createDragonFlyAnim, LOADED_SKIN_KEY, loadSkinTextures, lookId } from './skinTextures';
 import { composeUfo, type FaceDrawer } from '../art/ufoCanvas';
 import { coverCrop, FACE_COUNT_KEY, faceTextureKey } from '../logic/faces';
 
@@ -402,7 +402,7 @@ export class BootScene extends Phaser.Scene {
   /** Image sprites (app/public/assets/sprites, made by app/scripts/prepare-sprites.py). Same keys as drawn textures skip the drawing. */
   preload(): void {
     const base = 'assets/sprites/';
-    loadSkinTextures(this.load, 'violet'); // the equipped skin replaces these when a run starts (skinTextures.ts)
+    loadSkinTextures(this.load, { skin: 'violet', stage: 1 }); // the equipped skin replaces these when a run starts (skinTextures.ts)
     for (const name of UFO_SPRITES) this.load.image(spriteKey(name), `${base}enemy-ufo-${name}.png`);
     FACE_URLS.forEach((url, i) => this.load.image(`face-photo-${i + 1}`, url));
     if (BOSS_DRAGON_URL) this.load.image(TextureKeys.BossDragon, BOSS_DRAGON_URL);
@@ -442,7 +442,7 @@ export class BootScene extends Phaser.Scene {
         tex.refresh();
       }
     }
-    this.registry.set(LOADED_SKIN_KEY, 'violet');
+    this.registry.set(LOADED_SKIN_KEY, lookId({ skin: 'violet', stage: 1 }));
     if (!this.anims.exists(AnimKeys.DragonFly)) createDragonFlyAnim(this.anims);
     // canvas text keeps the fallback font if a font arrives later: wait for them (at most 1.5s)
     const fonts = document.fonts

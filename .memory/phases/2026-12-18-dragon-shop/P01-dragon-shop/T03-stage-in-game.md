@@ -1,6 +1,6 @@
 # Task: T03 고른 진화 단계를 게임 안 비행 모습에 반영
 
-## Status: pending
+## Status: done
 
 ## Goal
 `skyadventure.skins`에 jade 2단계가 장착되어 있으면 다음 판 시작 때 비행 4프레임(`player`, `player-f1..f3`)은 `assets/skins/jade/stage-2/`에서, 나머지 19장(공격·필살기·잎)은 `assets/skins/jade/`에서 불러와 바꾼다. 1단계면 지금과 똑같다. 같은 스킨이라도 단계가 바뀌면 다시 불러온다.
@@ -145,10 +145,10 @@
 - 그다음 반복문(`['ice','ember','pearl','obsidian','violet']`)은 저장 `stage`를 주지 않으므로 1단계다. 그대로 둔다.
 
 ## Acceptance Criteria
-- [ ] 2·3단계 장착 → 비행 4프레임이 단계 그림, 공격 그림은 스킨 그림.
-- [ ] 1단계와 기본 보라는 지금과 같다.
-- [ ] 열리지 않은 단계 저장값은 열린 최고 단계로 동작한다.
-- [ ] 다른 e2e 전부 통과.
+- [x] 2·3단계 장착 → 비행 4프레임이 단계 그림, 공격 그림은 스킨 그림.
+- [x] 1단계와 기본 보라는 지금과 같다.
+- [x] 열리지 않은 단계 저장값은 열린 최고 단계로 동작한다.
+- [x] 다른 e2e 전부 통과.
 
 ## Validation
 - `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"; cd app && npx tsc --noEmit && npx vitest run` — 통과.
@@ -170,6 +170,6 @@ Task: T03-stage-in-game
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { AnimKeys, TextureKeys } from '../config/keys';
-import type { SkinId } from '../logic/skins';
+import { SKIN_IDS, type DragonStage, type SkinId, type SkinLook } from '../logic/skins';
 
 /** texture key -> file name: the 23 images that change with the dragon skin (same names in every skin folder) */
 export const SKIN_TEXTURE_FILES: ReadonlyArray<readonly [string, string]> = [
@@ -29,17 +29,33 @@ export const SKIN_TEXTURE_FILES: ReadonlyArray<readonly [string, string]> = [
   [TextureKeys.WingR, 'breath-wing-r.png'],
 ];
 
-/** game registry: which skin the textures above hold now (unset = violet from the boot) */
-export const LOADED_SKIN_KEY = 'loadedSkin';
+  /** the 4 flight frames: they follow the chosen stage (assets/skins/<skin>/stage-<n>/), the rest follows the skin only */
+  export const FLIGHT_KEYS: readonly string[] = [TextureKeys.Player, TextureKeys.PlayerF1, TextureKeys.PlayerF2, TextureKeys.PlayerF3];
 
-export function skinAssetDir(skin: SkinId): string {
-  return skin === 'violet' ? 'assets/sprites/' : `assets/skins/${skin}/`;
-}
+  /** game registry: which look the textures above hold now, as lookId() (unset = 'violet:1' from the boot) */
+  export const LOADED_SKIN_KEY = 'loadedSkin';
+  export const lookId = (look: SkinLook): string => `${look.skin}:${look.stage}`;
+  export function parseLookId(id: unknown): SkinLook {
+    const [skin, stage] = typeof id === 'string' ? id.split(':') : [];
+    const n = Number(stage);
+    return (SKIN_IDS as readonly string[]).includes(skin) && (n === 1 || n === 2 || n === 3)
+      ? { skin: skin as SkinId, stage: n as DragonStage }
+      : { skin: 'violet', stage: 1 };
+  }
 
-/** BootScene: the violet set under the real keys */
-export function loadSkinTextures(load: Phaser.Loader.LoaderPlugin, skin: SkinId): void {
-  for (const [key, file] of SKIN_TEXTURE_FILES) load.image(key, `${skinAssetDir(skin)}${file}`);
-}
+  export function skinAssetDir(skin: SkinId): string {
+    return skin === 'violet' ? 'assets/sprites/' : `assets/skins/${skin}/`;
+  }
+
+  export function skinFileUrl(look: SkinLook, key: string, file: string): string {
+    if (look.stage > 1 && FLIGHT_KEYS.includes(key)) return `assets/skins/${look.skin}/stage-${look.stage}/${file}`;
+    return `${skinAssetDir(look.skin)}${file}`;
+  }
+
+  /** BootScene: a look under the real keys (violet stage I) */
+  export function loadSkinTextures(load: Phaser.Loader.LoaderPlugin, look: SkinLook): void {
+    for (const [key, file] of SKIN_TEXTURE_FILES) load.image(key, skinFileUrl(look, key, file));
+  }
 
 /** (Re)builds the 4-frame flight animation: its frames point at the texture objects, so it must follow a swap. */
 export function createDragonFlyAnim(anims: Phaser.Animations.AnimationManager): void {
@@ -52,35 +68,36 @@ export function createDragonFlyAnim(anims: Phaser.Animations.AnimationManager): 
   });
 }
 
-const tmpKey = (key: string, skin: SkinId) => `${key}@${skin}`;
+  const tmpKey = (key: string, look: SkinLook) => `${key}@${lookId(look)}`;
+  const loadedLook = (scene: Phaser.Scene) => parseLookId(scene.registry.get(LOADED_SKIN_KEY));
 
-/** GameScene.preload: queue the equipped skin under temporary keys when it is not the one loaded. */
-export function queueSkinSwap(scene: Phaser.Scene, skin: SkinId): void {
-  const loaded = (scene.registry.get(LOADED_SKIN_KEY) as SkinId | undefined) ?? 'violet';
-  if (loaded === skin) return;
-  for (const [key, file] of SKIN_TEXTURE_FILES) {
-    if (!scene.textures.exists(tmpKey(key, skin))) scene.load.image(tmpKey(key, skin), `${skinAssetDir(skin)}${file}`);
+  /** GameScene.preload: queue the equipped look under temporary keys when it is not the one loaded. */
+  export function queueSkinSwap(scene: Phaser.Scene, look: SkinLook): void {
+    if (lookId(loadedLook(scene)) === lookId(look)) return;
+    for (const [key, file] of SKIN_TEXTURE_FILES) {
+      if (!scene.textures.exists(tmpKey(key, look))) scene.load.image(tmpKey(key, look), skinFileUrl(look, key, file));
+    }
   }
-}
 
-/**
- * GameScene.create (first thing): when all 23 temporary textures arrived, they replace the real keys.
- * Otherwise (a file failed) the loaded skin stays and the leftovers are dropped. Returns the skin now loaded.
- */
-export function finishSkinSwap(scene: Phaser.Scene, skin: SkinId): SkinId {
-  const loaded = (scene.registry.get(LOADED_SKIN_KEY) as SkinId | undefined) ?? 'violet';
-  if (loaded === skin) return loaded;
-  const tmps = SKIN_TEXTURE_FILES.map(([key]) => tmpKey(key, skin));
-  if (!tmps.every((t) => scene.textures.exists(t))) {
-    for (const t of tmps) if (scene.textures.exists(t)) scene.textures.remove(t);
-    console.warn(`skin ${skin}: some images failed to load, keeping ${loaded}`);
-    return loaded;
+  /**
+   * GameScene.create (first thing): when all 23 temporary textures arrived, they replace the real keys.
+   * Otherwise (a file failed) the loaded look stays and the leftovers are dropped. Returns the look now loaded.
+   */
+  export function finishSkinSwap(scene: Phaser.Scene, look: SkinLook): SkinLook {
+    const loaded = loadedLook(scene);
+    if (lookId(loaded) === lookId(look)) return loaded;
+    const tmps = SKIN_TEXTURE_FILES.map(([key]) => tmpKey(key, look));
+    if (!tmps.every((t) => scene.textures.exists(t))) {
+      for (const t of tmps) if (scene.textures.exists(t)) scene.textures.remove(t);
+      console.warn(`skin ${lookId(look)}: some images failed to load, keeping ${lookId(loaded)}`);
+      return loaded;
+    }
+    SKIN_TEXTURE_FILES.forEach(([key], i) => {
+      if (scene.textures.exists(key)) scene.textures.remove(key);
+      scene.textures.renameTexture(tmps[i], key);
+    });
+    createDragonFlyAnim(scene.anims);
+    scene.registry.set(LOADED_SKIN_KEY, lookId(look));
+    return look;
   }
-  SKIN_TEXTURE_FILES.forEach(([key], i) => {
-    if (scene.textures.exists(key)) scene.textures.remove(key);
-    scene.textures.renameTexture(tmps[i], key);
-  });
-  createDragonFlyAnim(scene.anims);
-  scene.registry.set(LOADED_SKIN_KEY, skin);
-  return skin;
-}
+  
