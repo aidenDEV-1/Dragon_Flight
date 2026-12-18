@@ -12,6 +12,7 @@ import {
   DRAGON_STAGES, equipSkin, isSkinOwned, loadSkins, maxStage, nextStage, SKIN_IDS, skinCopies, STAGE_COPIES,
   type DragonStage, type SkinId, type SkinState,
 } from '../logic/skins';
+import { buildEggBreak, shardLaunch, shardPose, SUMMON_FX, type EggBreak } from '../logic/summonFx';
 import { checkBadge, coinIcon, gem, goldButton, goldFrame, gradientBox, lockIcon, SHOP_ART } from '../ui/shopArt';
 
 export type ShopTab = 'dragons' | 'items';
@@ -35,7 +36,20 @@ export const SHOP_LAYOUT = {
     titleY: -150, artY: -72, artSize: 120, descY: 20, stockY: 70, buyY: 128, buyW: 132, buyH: 40, footerY: 620,
   },
   toast: { x: 360, y: 726, h: 40, padX: 22, showMs: 2600 },
+  summonFx: {
+    window: { x: 360, y: 384, w: 440, h: 500 },
+    titleY: 168,
+    egg: { x: 360, y: 352, scale: 0.62 }, // egg.png 296x332 -> about 184x206 world
+    circleR: 132,
+    floor: { y: 452, w: 300, h: 70 },
+    prizeBox: 230, itemBox: 150,
+    textY: 520,
+    buttons: { y: 590, h: 42, confirm: { x: 290, w: 120 }, equip: { x: 440, w: 170 }, single: { x: 360, w: 140 } },
+  },
 } as const;
+
+type PullOk = Extract<GachaResult, { ok: true }>;
+const SHARD_KEY = (i: number) => `shop-egg-shard-${i}`;
 
 const fmt = (n: number) => n.toLocaleString('ko-KR');
 const ITEMS: readonly ShopItem[] = ['shield', 'ult'];
@@ -85,6 +99,29 @@ export class ShopScene extends Phaser.Scene {
   private toastBox!: Phaser.GameObjects.Container;
   private toastBg!: Phaser.GameObjects.Graphics;
   private toastTimer?: Phaser.Time.TimerEvent;
+  /** idle | appear | shake | shakeFast | crack1 | crack2 | crack3 | break | reveal | done */
+  fxPhase = 'idle';
+  /** phases in the order they ran, for the e2e */
+  fxLog: string[] = [];
+  /** crack segments drawn now (e2e) */
+  fxCrackCount = 0;
+  fxShards: Phaser.GameObjects.Image[] = [];
+  overlay!: Phaser.GameObjects.Container;
+  eggBox!: Phaser.GameObjects.Container;
+  fxTitle!: Phaser.GameObjects.Text;
+  fxText!: Phaser.GameObjects.Text;
+  fxButtons!: Phaser.GameObjects.Container;
+  private fxBlocker!: Phaser.GameObjects.Rectangle;
+  private egg!: Phaser.GameObjects.Image;
+  private eggGlow!: Phaser.GameObjects.Image;
+  private crackG!: Phaser.GameObjects.Graphics;
+  private fxTemp: Phaser.GameObjects.GameObject[] = []; // shards, prize, flash, rays, particles: destroyed on close
+  private fxEvents: Phaser.Time.TimerEvent[] = [];
+  /** the tiny jitter loop between the fast shake and the break (stopped by breakEgg) */
+  private tremble?: Phaser.Time.TimerEvent;
+  private eggBreak!: EggBreak & { visible: [Phaser.Math.Vector2, Phaser.Math.Vector2][] };
+  private shardBoxes: { bx: number; by: number; bw: number; bh: number }[] = [];
+  private revealPull: PullOk | null = null;
 
   constructor() {
     super(SceneKeys.Shop);
@@ -115,6 +152,14 @@ export class ShopScene extends Phaser.Scene {
     this.itemStock = {} as typeof this.itemStock;
     this.summonHover = false;
     this.toastTimer = undefined;
+    this.fxPhase = 'idle';
+    this.fxLog = [];
+    this.fxCrackCount = 0;
+    this.fxShards = [];
+    this.fxTemp = [];
+    this.fxEvents = [];
+    this.tremble = undefined;
+    this.revealPull = null;
     this.skins = loadSkins();
     this.add.image(0, 0, TextureKeys.ScreenShop).setOrigin(0).setScale(1 / RENDER_SCALE).setDepth(-1);
     this.buildTopBar();
@@ -123,9 +168,17 @@ export class ShopScene extends Phaser.Scene {
     this.buildDragonTab();
     this.buildItemTab();
     this.buildToast();
-    this.input.keyboard!.on('keydown-ESC', () => {
-      if (!this.busy) this.scene.start(SceneKeys.Title);
+    this.buildSummonFx();
+    const kb = this.input.keyboard!;
+    kb.on('keydown-ESC', () => {
+      if (this.fxPhase === 'done') this.closeReveal(false);
+      else if (!this.busy) this.scene.start(SceneKeys.Title);
     });
+    const confirm = () => {
+      if (this.fxPhase === 'done') this.closeReveal(false);
+    };
+    kb.on('keydown-ENTER', confirm);
+    kb.on('keydown-SPACE', confirm);
     this.showTab('dragons');
     this.refresh();
   }
@@ -431,17 +484,20 @@ export class ShopScene extends Phaser.Scene {
     this.toast(`${DRAGON_INFO[skin].name} ${STAGE_LABEL[stage]}단계 선택`);
   }
 
-  /** pays and shows the prize as a toast */
+  /** pays (the prize is saved now), then plays the egg in the summon window */
   private summon(): void {
+    if (this.busy) return;
     const r = pullGacha(this.rand);
     this.lastPull = r;
     if (!r.ok) {
       this.toast('소환에 필요한 코인이 부족합니다.');
       return;
     }
+    this.busy = true; // first: a second click (same frame or later) is ignored by zone()
     recordShopBuy();
-    this.refresh();
-    this.toast(this.describePull(r));
+    this.skins = loadSkins();
+    this.refresh(); // coins drop now; the overlay hides the panel
+    this.playSummon(r);
   }
 
   /** one line for the result */
@@ -525,6 +581,331 @@ export class ShopScene extends Phaser.Scene {
       this.itemStock[item].setText(`보유 ${inv[item]}개`);
       this.drawItemButton(item);
     }
+  }
+
+  // ---------- summon window (the egg breaks) ----------
+
+  private eggSize(): { w: number; h: number } {
+    const src = this.textures.get(TextureKeys.ShopEgg).getSourceImage() as HTMLImageElement;
+    return { w: src.width, h: src.height };
+  }
+
+  /** the spark texture and the 20 shard textures cut from the egg art along the crack lines (made once per game) */
+  private ensureFxTextures(): void {
+    if (!this.textures.exists(TextureKeys.ShopGlow)) {
+      const g = this.make.graphics({ x: 0, y: 0 }, false);
+      for (let r = 8; r >= 1; r--) g.fillStyle(0xffffff, 0.14 + (8 - r) * 0.1).fillCircle(8, 8, r);
+      g.generateTexture(TextureKeys.ShopGlow, 16, 16);
+      g.destroy();
+    }
+    const src = this.textures.get(TextureKeys.ShopEgg).getSourceImage() as HTMLImageElement;
+    const { w, h } = this.eggSize();
+    const egg = buildEggBreak(w, h);
+    // only cracks over the egg's pixels are drawn (the grid also covers the transparent corners)
+    const solid = (p: { x: number; y: number }) => (this.textures.getPixelAlpha(Math.round(p.x), Math.round(p.y), TextureKeys.ShopEgg) ?? 0) >= 200;
+    const visible = egg.cracks
+      .filter(([a, b]) => solid({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }))
+      .map(([a, b]) => [new Phaser.Math.Vector2(a.x, a.y), new Phaser.Math.Vector2(b.x, b.y)] as [Phaser.Math.Vector2, Phaser.Math.Vector2]);
+    this.eggBreak = { ...egg, visible };
+    this.shardBoxes = egg.shards.map((s, i) => {
+      const xs = s.points.map((p) => p.x);
+      const ys = s.points.map((p) => p.y);
+      const bx = Math.floor(Math.min(...xs));
+      const by = Math.floor(Math.min(...ys));
+      const bw = Math.max(1, Math.ceil(Math.max(...xs)) - bx);
+      const bh = Math.max(1, Math.ceil(Math.max(...ys)) - by);
+      const key = SHARD_KEY(i);
+      if (!this.textures.exists(key)) {
+        const tex = this.textures.createCanvas(key, bw, bh);
+        if (tex) {
+          const ctx = tex.getContext();
+          ctx.beginPath();
+          s.points.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x - bx, p.y - by) : ctx.lineTo(p.x - bx, p.y - by)));
+          ctx.closePath();
+          ctx.clip();
+          ctx.drawImage(src, -bx, -by);
+          tex.refresh();
+        }
+      }
+      return { bx, by, bw, bh };
+    });
+  }
+
+  private buildSummonFx(): void {
+    this.ensureFxTextures();
+    const L = SHOP_LAYOUT.summonFx;
+    const Wn = L.window;
+    const E = L.egg;
+    this.overlay = this.add.container(0, 0).setDepth(100).setVisible(false);
+    // swallows clicks so nothing under the window reacts (switched with the window: hidden objects still take input)
+    this.fxBlocker = this.add.rectangle(360, 384, 720, 768, 0x050815, 0.82).setInteractive();
+    this.fxBlocker.input!.enabled = false;
+    const haze = this.add.graphics();
+    for (let k = 0; k < 6; k++) haze.fillStyle(0x341f57, 0.06).fillCircle(Wn.x, Wn.y, 340 - k * 56);
+    const box = this.add.graphics();
+    gradientBox(box, Wn.x, Wn.y, Wn.w, Wn.h, 0x1d3055, 0x17112c, 0.97, 14);
+    goldFrame(box, Wn.x, Wn.y, Wn.w, Wn.h, 14);
+    gem(box, Wn.x, Wn.y - Wn.h / 2, 8);
+    this.fxTitle = this.label(Wn.x, L.titleY, '', 24, '#ffdfa0', true);
+
+    const circle = this.add.graphics({ x: E.x, y: E.y });
+    circle.lineStyle(2, 0xfed98a, 0.65);
+    for (let k = 0; k < 24; k++) {
+      const a = Phaser.Math.DegToRad(k * 15);
+      circle.beginPath().arc(0, 0, L.circleR, a, a + Phaser.Math.DegToRad(7)).strokePath();
+    }
+    const arcs: [number, number, number][] = [[18, 25, 0xf4c965], [108, 118, 0x7ad8ff], [205, 216, 0xf4c965], [295, 306, 0x7ad8ff]];
+    for (const [from, to, color] of arcs) {
+      circle.lineStyle(4, color, 0.7).beginPath().arc(0, 0, L.circleR + 8, Phaser.Math.DegToRad(from), Phaser.Math.DegToRad(to)).strokePath();
+    }
+    circle.lineStyle(1.5, 0xe4bafa, 0.25).strokeCircle(0, 0, L.circleR * 0.8);
+    this.tweens.add({ targets: circle, angle: 360, duration: 3000, repeat: -1 });
+    const floor = this.add.ellipse(E.x, L.floor.y, L.floor.w, L.floor.h, 0xa1ebff, 0.35).setBlendMode(Phaser.BlendModes.ADD);
+
+    this.egg = this.add.image(0, 0, TextureKeys.ShopEgg).setScale(E.scale);
+    this.eggGlow = this.add.image(0, 0, TextureKeys.ShopEgg).setScale(E.scale).setTintFill(0xfff6d8).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.crackG = this.add.graphics();
+    this.eggBox = this.add.container(E.x, E.y, [this.egg, this.eggGlow, this.crackG]);
+    this.fxText = this.label(Wn.x, L.textY, '', 15, '#dce3fa').setWordWrapWidth(400);
+    this.fxButtons = this.add.container(0, 0);
+    this.overlay.add([this.fxBlocker, haze, box, this.fxTitle, circle, floor, this.eggBox, this.fxText, this.fxButtons]);
+  }
+
+  private playSummon(r: PullOk): void {
+    const F = SUMMON_FX;
+    const E = SHOP_LAYOUT.summonFx.egg;
+    this.revealPull = r;
+    this.fxLog = [];
+    this.fxCrackCount = 0;
+    this.crackG.clear();
+    this.fxButtons.removeAll(true);
+    this.fxText.setText('고대의 알에 마력이 모이고 있습니다...').setColor('#dce3fa');
+    this.fxTitle.setText('용을 소환하는 중');
+    this.overlay.setVisible(true);
+    this.fxBlocker.input!.enabled = true;
+    this.eggBox.setVisible(true).setPosition(E.x, E.y).setAngle(0);
+    this.eggGlow.setAlpha(0);
+    const phase = (name: string) => {
+      this.fxPhase = name;
+      this.fxLog.push(name);
+    };
+    const at = (ms: number, fn: () => void) => this.fxEvents.push(this.time.delayedCall(ms, fn));
+
+    phase('appear');
+    this.egg.setScale(E.scale * 0.5).setAlpha(0);
+    this.tweens.add({ targets: this.egg, scale: E.scale, alpha: 1, duration: F.appearMs, ease: 'Back.easeOut' });
+
+    const swing = (swings: number, swingMs: number, deg: number) =>
+      this.tweens.addCounter({
+        from: 0, to: 1, duration: swings * swingMs,
+        onUpdate: (tw) => {
+          const a = deg * Math.sin(Math.PI * swings * (tw.getValue() ?? 0));
+          this.eggBox.setAngle(a).setX(E.x + a * 0.6);
+        },
+      });
+    const slowEnd = F.appearMs + F.slowSwings * F.slowSwingMs;
+    const fastEnd = slowEnd + F.fastSwings * F.fastSwingMs;
+    at(F.appearMs, () => {
+      phase('shake');
+      swing(F.slowSwings, F.slowSwingMs, F.slowDeg);
+    });
+    at(slowEnd, () => {
+      phase('shakeFast');
+      swing(F.fastSwings, F.fastSwingMs, F.fastDeg);
+    });
+    F.crackAtMs.forEach((ms, k) =>
+      at(ms, () => {
+        phase(`crack${k + 1}`);
+        this.drawCracks(F.crackShare[k]);
+        this.tweens.add({ targets: this.eggGlow, alpha: { from: 0.45, to: this.eggGlow.alpha }, duration: 160 }); // a blink on each crack
+        this.cameras.main.shake(80, 0.002);
+      }),
+    );
+    at(fastEnd, () => {
+      this.tremble = this.time.addEvent({
+        delay: F.trembleMs, loop: true,
+        callback: () => this.eggBox.setAngle(0).setX(E.x + Phaser.Math.Between(-F.tremblePx, F.tremblePx)),
+      });
+    });
+    at(F.glowFromMs, () => this.tweens.add({ targets: this.eggGlow, alpha: 0.85, duration: F.breakAtMs - F.glowFromMs, ease: 'Quad.easeIn' }));
+    at(F.breakAtMs, () => {
+      phase('break');
+      this.breakEgg(r);
+    });
+    at(F.revealAtMs, () => {
+      phase('reveal');
+      this.revealPrize(r);
+    });
+    at(F.doneAtMs, () => {
+      phase('done');
+      this.finishReveal(r);
+    });
+  }
+
+  /** draws the first `share` of the visible crack segments (they start near the top centre and spread) */
+  private drawCracks(share: number): void {
+    const s = SHOP_LAYOUT.summonFx.egg.scale;
+    const { w, h } = this.eggSize();
+    const ox = w / 2;
+    const oy = h / 2;
+    const segs = this.eggBreak.visible.slice(0, Math.ceil(this.eggBreak.visible.length * share));
+    this.crackG.clear();
+    for (const [width, color, alpha] of [[5, 0xffe08a, 0.35], [2, 0x2a0e04, 1]] as const) {
+      this.crackG.lineStyle(width, color, alpha);
+      for (const [a, b] of segs) this.crackG.lineBetween((a.x - ox) * s, (a.y - oy) * s, (b.x - ox) * s, (b.y - oy) * s);
+    }
+    this.fxCrackCount = segs.length;
+  }
+
+  /** the egg is swapped for its 20 shards, which fly apart; flash, rays and sparks */
+  private breakEgg(r: PullOk): void {
+    const F = SUMMON_FX;
+    const E = SHOP_LAYOUT.summonFx.egg;
+    this.tremble?.remove(false); // the reveal / done calls booked in playSummon stay
+    this.tremble = undefined;
+    this.eggBox.setVisible(false).setAngle(0).setX(E.x);
+    const { w, h } = this.eggSize();
+    this.fxShards = this.eggBreak.shards.map((shard, i) => {
+      const b = this.shardBoxes[i];
+      const sx = E.x + (b.bx + b.bw / 2 - w / 2) * E.scale;
+      const sy = E.y + (b.by + b.bh / 2 - h / 2) * E.scale;
+      const img = this.add.image(sx, sy, SHARD_KEY(i)).setScale(E.scale).setDepth(101);
+      const launch = shardLaunch(shard, w, h, E.scale, i);
+      this.tweens.addCounter({
+        from: 0, to: F.shardMs, duration: F.shardMs,
+        onUpdate: (tw) => {
+          const p = shardPose(launch, tw.getValue() ?? 0);
+          img.setPosition(sx + p.dx, sy + p.dy).setAngle(p.angle).setAlpha(p.alpha);
+        },
+      });
+      this.fxTemp.push(img);
+      return img;
+    });
+    const flash = this.add.circle(E.x, E.y, 60, 0xffffff, 0.95).setBlendMode(Phaser.BlendModes.ADD).setDepth(102);
+    this.tweens.add({ targets: flash, scale: 4, alpha: 0, duration: F.flashMs, ease: 'Quad.easeOut' });
+    const rays = this.add.graphics({ x: E.x, y: E.y }).setBlendMode(Phaser.BlendModes.ADD).setDepth(101);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const d = Phaser.Math.DegToRad(4);
+      rays.fillStyle(0xfff3c4, 0.5).fillTriangle(0, 0, Math.cos(a - d) * 260, Math.sin(a - d) * 260, Math.cos(a + d) * 260, Math.sin(a + d) * 260);
+    }
+    this.tweens.add({ targets: rays, angle: 40, alpha: { from: 0.9, to: 0 }, duration: F.raysMs, ease: 'Sine.easeOut' });
+    const p = r.prize;
+    const tint = p.kind === 'dragon' ? Phaser.Display.Color.HexStringToColor(DRAGON_INFO[p.skin].color).color : p.kind === 'miss' ? 0x9aa0ad : 0x9fe8ff;
+    const sparks = this.add
+      .particles(E.x, E.y, TextureKeys.ShopGlow, {
+        speed: { min: 120, max: 340 }, angle: { min: 0, max: 360 }, scale: { start: 0.9, end: 0 }, alpha: { start: 1, end: 0 },
+        lifespan: { min: 600, max: 1100 }, gravityY: 160, tint: [0xfff0aa, 0xffd360, 0x9fe8ff, tint], blendMode: 'ADD', emitting: false,
+      })
+      .setDepth(103);
+    sparks.explode(p.kind === 'miss' ? Math.round(F.particles / 3) : F.particles);
+    this.cameras.main.shake(140, 0.004);
+    this.fxTemp.push(flash, rays, sparks);
+  }
+
+  /** the prize pops out of the light (a miss is only a puff of smoke) */
+  private revealPrize(r: PullOk): void {
+    const F = SUMMON_FX;
+    const L = SHOP_LAYOUT.summonFx;
+    const E = L.egg;
+    const p = r.prize;
+    if (p.kind === 'miss') {
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const d = Phaser.Math.Between(40, 90);
+        const puff = this.add.circle(E.x, E.y, Phaser.Math.Between(10, 18), 0x8a8fa0, 0.6).setDepth(102);
+        this.tweens.add({ targets: puff, x: E.x + Math.cos(a) * d, y: E.y + Math.sin(a) * d, alpha: 0, scale: 1.6, duration: 500, ease: 'Quad.easeOut' });
+        this.fxTemp.push(puff);
+      }
+      return;
+    }
+    const img = this.add.image(E.x, E.y, p.kind === 'dragon' ? this.portraitKey(p.skin, r.dragon!.stage) : ITEM_ICON[p.kind]).setDepth(102);
+    const size = p.kind === 'dragon' ? L.prizeBox : L.itemBox;
+    this.fitImage(img, size, size);
+    const s = img.scale;
+    img.setScale(s * 0.2).setAlpha(0).setTintFill(0xffffff);
+    this.tweens.chain({
+      targets: img,
+      tweens: [
+        { scale: s * 1.1, alpha: 1, duration: F.revealMs * 0.65, ease: 'Back.easeOut' },
+        { scale: s, duration: F.revealMs * 0.35, ease: 'Sine.easeOut' },
+        { y: E.y - 4, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' },
+      ],
+    });
+    this.fxEvents.push(this.time.delayedCall(120, () => img.clearTint()));
+    this.fxTemp.push(img);
+  }
+
+  private finishReveal(r: PullOk): void {
+    const p = r.prize;
+    const d = r.dragon;
+    this.fxTitle.setText(p.kind === 'dragon' ? (d!.isNew ? '새로운 용 해금!' : d!.evolved ? '진화!' : '용 소환 성공') : p.kind === 'miss' ? '꽝…' : '아이템 획득!');
+    this.fxText.setText(this.describePull(r)).setColor(p.kind === 'dragon' ? DRAGON_INFO[p.skin].color : '#dce3fa');
+    if (p.kind === 'dragon') {
+      const E = SHOP_LAYOUT.summonFx.egg;
+      const glitter = this.add
+        .particles(E.x, E.y, TextureKeys.ShopGlow, {
+          frequency: 70, lifespan: 900, speed: { min: 20, max: 60 }, quantity: 1, scale: { start: 0.7, end: 0 }, alpha: { start: 1, end: 0 },
+          tint: [0xfff0aa, Phaser.Display.Color.HexStringToColor(DRAGON_INFO[p.skin].color).color], blendMode: 'ADD',
+          emitZone: { type: 'edge', source: new Phaser.Geom.Circle(0, 0, 110), quantity: 24 },
+        })
+        .setDepth(103);
+      this.fxEvents.push(this.time.delayedCall(1200, () => glitter.stop()));
+      this.fxTemp.push(glitter);
+    }
+    this.showFxButtons(r);
+  }
+
+  /** result buttons: plain zones (zone() drops clicks while busy, and the window is busy until closed) */
+  private showFxButtons(r: PullOk): void {
+    const B = SHOP_LAYOUT.summonFx.buttons;
+    const add = (x: number, w: number, text: string, gold: boolean, equip: boolean) => {
+      const g = this.add.graphics();
+      const draw = (hover: boolean) => {
+        g.clear();
+        if (gold) goldButton(g, x, B.y, w, B.h, true, hover);
+        else {
+          gradientBox(g, x, B.y, w, B.h, hover ? 0x34405f : 0x27304b, 0x161b2c, 1, 7);
+          g.lineStyle(1, 0xcbac6d, 1).strokeRoundedRect(x - w / 2, B.y - B.h / 2, w, B.h, 7);
+        }
+      };
+      draw(false);
+      const label = this.label(x, B.y, text, 16, gold ? '#30170b' : '#f8dfad', true);
+      if (gold) label.setStroke('#ffe9a8', 0);
+      const z = this.add.zone(x, B.y, w, B.h).setInteractive({ useHandCursor: true });
+      z.on('pointerdown', () => this.closeReveal(equip));
+      z.on('pointerover', () => draw(true));
+      z.on('pointerout', () => draw(false));
+      this.fxButtons.add([g, label, z]);
+    };
+    if (r.prize.kind === 'dragon') {
+      add(B.confirm.x, B.confirm.w, '확인', false, false);
+      add(B.equip.x, B.equip.w, '이 용 선택하기', true, true);
+    } else add(B.single.x, B.single.w, '확인', true, false);
+  }
+
+  private closeReveal(equip: boolean): void {
+    const r = this.revealPull;
+    if (this.fxPhase !== 'done' || !r) return;
+    if (equip && r.prize.kind === 'dragon') {
+      equipSkin({ skin: r.prize.skin, stage: r.dragon!.stage });
+      this.toast(`${DRAGON_INFO[r.prize.skin].name} ${STAGE_LABEL[r.dragon!.stage]}단계 선택 완료`);
+    }
+    for (const o of this.fxTemp) o.destroy();
+    this.fxTemp = [];
+    this.fxShards = [];
+    this.tremble?.remove(false);
+    this.tremble = undefined;
+    for (const e of this.fxEvents) e.remove(false);
+    this.fxEvents = [];
+    this.fxButtons.removeAll(true);
+    this.overlay.setVisible(false);
+    this.fxBlocker.input!.enabled = false;
+    this.revealPull = null;
+    this.fxPhase = 'idle';
+    this.busy = false;
+    this.skins = loadSkins();
+    this.refresh();
   }
 
   /** e2e: what each card shows */
