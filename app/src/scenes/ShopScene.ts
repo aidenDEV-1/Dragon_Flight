@@ -1,110 +1,542 @@
 import Phaser from 'phaser';
 import { useHdCamera } from './hdCamera';
-import { addHover, type Hover } from './hover';
-import { COLORS, FONT_FAMILY, GAME_WIDTH } from '../config/constants';
-import { SceneKeys, TextureKeys } from '../config/keys';
+import { FONT_FAMILY } from '../config/constants';
+import { dragonPortraitKey, SceneKeys, TextureKeys } from '../config/keys';
+import { DRAGON_INFO, STAGE_LABEL } from '../config/dragons';
 import { RENDER_SCALE } from '../logic/artScale';
 import { loadCoinBank } from '../logic/coinBank';
+import { GACHA, pullGacha, type GachaResult } from '../logic/gacha';
 import { recordShopBuy } from '../logic/hallOfFame';
 import { buyItem, loadInventory, SHOP_ITEMS, type ShopItem } from '../logic/shop';
+import {
+  DRAGON_STAGES, equipSkin, isSkinOwned, loadSkins, maxStage, nextStage, SKIN_IDS, skinCopies, STAGE_COPIES,
+  type DragonStage, type SkinId, type SkinState,
+} from '../logic/skins';
+import { checkBadge, coinIcon, gem, goldButton, goldFrame, gradientBox, lockIcon, SHOP_ART } from '../ui/shopArt';
 
-/** world coords on screens/shop.jpg (design-assets/dragon-shop-hof-background.png x 0.60453, y - 15): shield left, ultimate right */
+export type ShopTab = 'dragons' | 'items';
+
+/** world layout over screens/shop.jpg (reference background, platform top centre at (220, 485)); boxes are centre x/y + size */
 export const SHOP_LAYOUT = {
-  titleY: 94,
-  coinY: 155,
-  coinTextX: 312, // left edge, right of the coin drawn at x 293
-  hintY: 186,
-  cardY: 402,
-  cardW: 257,
-  cardH: 350,
-  cardX: { shield: 219, ult: 500 } as Record<ShopItem, number>,
-  nameY: 261,
-  descY: 437,
-  priceY: 499,
-  priceX: { shield: 233, ult: 515 } as Record<ShopItem, number>,
-  ownedY: 542,
-  messageY: 602,
-  backY: 633,
-  backW: 239,
-  /** half extents of the painted card / back plate with their gems: the hover lifts this much */
-  cardReach: { x: 131, y: 184 },
-  backReach: { x: 122, y: 25 },
-  cardArrowGap: -24, // the cards are 20px apart: the arrows sit on the card frame instead of between them
+  title: { x: 360, y: 48, w: 180, h: 52 },
+  back: { x: 84, y: 48, w: 136, h: 36 },
+  wallet: { x: 606, y: 48, w: 196, h: 40 },
+  stage: { x: 216, footY: 484, maxW: 280, maxH: 260, bobPx: 6, bobMs: 1700, glow: { y: 480, w: 210, h: 48 } },
+  stageButtons: { y: 600, xs: { 1: 160, 2: 216, 3: 272 } as Record<DragonStage, number>, w: 48, h: 30 },
+  nameplate: { x: 196, y: 688, w: 340, h: 108, tagY: 650, nameY: 676, descY: 702, evoY: 724 },
+  panel: { x: 543, y: 427, w: 326, h: 650 },
+  tabs: { y: 140, w: 150, h: 40, xs: { dragons: 465, items: 621 } as Record<ShopTab, number> },
+  dividerY: 168,
+  heading: { y: 190, x: 394, countX: 692 },
+  grid: { xs: [435, 543, 651], ys: [300, 478], w: 100, h: 170, artY: -22, artW: 92, artH: 104, nameY: 50, statusY: 68 },
+  summon: { dividerY: 578, noteY: 600, button: { x: 543, y: 650, w: 296, h: 50 } },
+  items: {
+    xs: { shield: 463, ult: 623 } as Record<ShopItem, number>, y: 410, w: 150, h: 360,
+    titleY: -150, artY: -72, artSize: 120, descY: 20, stockY: 70, buyY: 128, buyW: 132, buyH: 40, footerY: 620,
+  },
+  toast: { x: 360, y: 726, h: 40, padX: 22, showMs: 2600 },
 } as const;
 
-const GOLD = '#f3d38b';
+const fmt = (n: number) => n.toLocaleString('ko-KR');
+const ITEMS: readonly ShopItem[] = ['shield', 'ult'];
+const ITEM_ICON: Record<ShopItem, string> = { shield: TextureKeys.ShopShield, ult: TextureKeys.ShopUlt };
+const TABS: readonly ShopTab[] = ['dragons', 'items'];
+const TAB_LABEL: Record<ShopTab, string> = { dragons: '✦ 용 소환', items: '◆ 전투 아이템' };
+
+interface DragonCard {
+  skin: SkinId;
+  x: number;
+  y: number;
+  box: Phaser.GameObjects.Graphics;
+  art: Phaser.GameObjects.Image;
+  marks: Phaser.GameObjects.Graphics;
+  name: Phaser.GameObjects.Text;
+  status: Phaser.GameObjects.Text;
+  hover: boolean;
+}
 
 export class ShopScene extends Phaser.Scene {
-  private coinText!: Phaser.GameObjects.Text;
-  private messageText!: Phaser.GameObjects.Text;
-  private ownedTexts = {} as Record<ShopItem, Phaser.GameObjects.Text>;
-  hovers = {} as Record<ShopItem | 'back', Hover>;
+  tab: ShopTab = 'dragons';
+  /** a summon is running: every input is ignored */
+  busy = false;
+  /** e2e replaces it to force a prize */
+  rand: () => number = Math.random;
+  lastPull: GachaResult | null = null;
+  stageImage!: Phaser.GameObjects.Image;
+  toastText!: Phaser.GameObjects.Text;
+  coinText!: Phaser.GameObjects.Text;
+  countText!: Phaser.GameObjects.Text;
+  nameText!: Phaser.GameObjects.Text;
+  itemStock = {} as Record<ShopItem, Phaser.GameObjects.Text>;
+  private skins!: SkinState;
+  private descText!: Phaser.GameObjects.Text;
+  private evoText!: Phaser.GameObjects.Text;
+  private stageButtons = {} as Record<DragonStage, { g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text }>;
+  private tabArt = {} as Record<ShopTab, { g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text }>;
+  private panels = {} as Record<ShopTab, Phaser.GameObjects.Container>;
+  /** zones inside each tab: switched off with their tab (hidden containers can still take clicks) */
+  private tabZones: Record<ShopTab, Phaser.GameObjects.Zone[]> = { dragons: [], items: [] };
+  private cards: DragonCard[] = [];
+  private summonG!: Phaser.GameObjects.Graphics;
+  private summonLabel!: Phaser.GameObjects.Text;
+  private summonNote!: Phaser.GameObjects.Text;
+  private summonHover = false;
+  private itemButtons = {} as Record<ShopItem, { g: Phaser.GameObjects.Graphics; hover: boolean }>;
+  private toastBox!: Phaser.GameObjects.Container;
+  private toastBg!: Phaser.GameObjects.Graphics;
+  private toastTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super(SceneKeys.Shop);
   }
 
+  preload(): void {
+    for (const skin of SKIN_IDS) {
+      for (const stage of DRAGON_STAGES) {
+        const key = dragonPortraitKey(skin, stage);
+        if (!this.textures.exists(key)) this.load.image(key, `assets/skins/${skin}/shop-${stage}.png`);
+      }
+    }
+    const icons: [string, string][] = [[TextureKeys.ShopEgg, 'egg.png'], [TextureKeys.ShopShield, 'shield.png'], [TextureKeys.ShopUlt, 'ult.png']];
+    for (const [key, file] of icons) if (!this.textures.exists(key)) this.load.image(key, `assets/shop/${file}`);
+  }
+
   create(): void {
     useHdCamera(this);
-    this.hovers = {} as Record<ShopItem | 'back', Hover>; // the last visit's objects are destroyed
-    const L = SHOP_LAYOUT;
-    const cx = GAME_WIDTH / 2;
-    const text = (x: number, y: number, value: string, size: number, color: string, bold = false) =>
-      this.add
-        .text(x, y, value, {
-          fontFamily: FONT_FAMILY, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', align: 'center',
-          stroke: '#1a0608', strokeThickness: 3,
-        })
-        .setOrigin(0.5);
-
+    // a new visit: the last visit's objects are destroyed
+    this.busy = false;
+    this.lastPull = null;
+    this.cards = [];
+    this.tabZones = { dragons: [], items: [] };
+    this.stageButtons = {} as typeof this.stageButtons;
+    this.tabArt = {} as typeof this.tabArt;
+    this.panels = {} as typeof this.panels;
+    this.itemButtons = {} as typeof this.itemButtons;
+    this.itemStock = {} as typeof this.itemStock;
+    this.summonHover = false;
+    this.toastTimer = undefined;
+    this.skins = loadSkins();
     this.add.image(0, 0, TextureKeys.ScreenShop).setOrigin(0).setScale(1 / RENDER_SCALE).setDepth(-1);
-    text(cx, L.titleY, '상점', 30, GOLD, true);
-    this.coinText = text(L.coinTextX, L.coinY, '', 18, '#ffe9a8', true).setOrigin(0, 0.5);
-    text(cx, L.hintY, '카드를 클릭해서 구매 (여러 개 보관 가능)', 12, '#c9d1e8');
+    this.buildTopBar();
+    this.buildStage();
+    this.buildPanel();
+    this.buildDragonTab();
+    this.buildItemTab();
+    this.buildToast();
+    this.input.keyboard!.on('keydown-ESC', () => {
+      if (!this.busy) this.scene.start(SceneKeys.Title);
+    });
+    this.showTab('dragons');
+    this.refresh();
+  }
 
-    for (const item of ['shield', 'ult'] as const) {
-      const def = SHOP_ITEMS[item];
-      const x = L.cardX[item];
-      const name = text(x, L.nameY, def.title, 20, GOLD, true);
-      const desc = text(x, L.descY, def.desc, 14, '#e8ecf8');
-      const price = text(L.priceX[item], L.priceY, `${def.price}`, 20, '#ffe9a8', true);
-      this.ownedTexts[item] = text(x, L.ownedY, '', 13, COLORS.muted);
-      // the card frame is drawn in the art: an invisible zone takes the click
-      const card = this.add.zone(x, L.cardY, L.cardW, L.cardH).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.buy(item));
-      this.hovers[item] = addHover(this, card, { x, y: L.cardY, w: L.cardW, h: L.cardH }, {
-        art: TextureKeys.ScreenShop, grow: [name, desc, price, this.ownedTexts[item]], reach: L.cardReach, arrowGap: L.cardArrowGap,
-      });
+  // ---------- helpers ----------
+
+  private label(x: number, y: number, value: string, size: number, color: string, bold = false): Phaser.GameObjects.Text {
+    return this.add
+      .text(x, y, value, {
+        fontFamily: FONT_FAMILY, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', align: 'center',
+        stroke: '#0a0612', strokeThickness: 3,
+      })
+      .setOrigin(0.5);
+  }
+
+  /** clickable box; clicks are ignored while busy */
+  private zone(x: number, y: number, w: number, h: number, onClick: () => void, onHover?: (on: boolean) => void): Phaser.GameObjects.Zone {
+    const z = this.add.zone(x, y, w, h).setInteractive({ useHandCursor: true });
+    z.on('pointerdown', () => {
+      if (!this.busy) onClick();
+    });
+    if (onHover) {
+      z.on('pointerover', () => onHover(true));
+      z.on('pointerout', () => onHover(false));
+    }
+    return z;
+  }
+
+  /** a portrait that failed to load falls back to stage I, then to the flight sprite */
+  protected portraitKey(skin: SkinId, stage: DragonStage): string {
+    const key = dragonPortraitKey(skin, stage);
+    if (this.textures.exists(key)) return key;
+    const first = dragonPortraitKey(skin, 1);
+    return this.textures.exists(first) ? first : TextureKeys.Player;
+  }
+
+  /** scales `img` to fit w x h world px (textures are in canvas px; the camera zoom is already the 2x) */
+  protected fitImage(img: Phaser.GameObjects.Image, w: number, h: number): void {
+    const f = img.frame;
+    img.setScale(Math.min(w / f.width, h / f.height));
+  }
+
+  // ---------- build ----------
+
+  private buildTopBar(): void {
+    const L = SHOP_LAYOUT;
+    const g = this.add.graphics();
+    const T = L.title;
+    gradientBox(g, T.x, T.y, T.w, T.h, SHOP_ART.crimsonTop, SHOP_ART.crimsonBottom, 1, 9);
+    goldFrame(g, T.x, T.y, T.w, T.h, 9);
+    gem(g, T.x - T.w / 2, T.y, 7);
+    gem(g, T.x + T.w / 2, T.y, 7);
+    this.label(T.x, T.y, '상점', 30, '#fff0bb', true);
+
+    const W = L.wallet;
+    const left = W.x - W.w / 2;
+    gradientBox(g, W.x, W.y, W.w, W.h, 0x283550, 0x0b1529, 1, 7);
+    g.lineStyle(1.5, 0xc49c58, 1).strokeRoundedRect(left, W.y - W.h / 2, W.w, W.h, 7);
+    coinIcon(g, left + 20, W.y, 9);
+    this.label(left + 36, W.y, '보유 코인', 13, '#e9dcc0').setOrigin(0, 0.5);
+    this.coinText = this.label(W.x + W.w / 2 - 14, W.y, '', 18, '#fff0c1', true).setOrigin(1, 0.5);
+
+    const B = L.back;
+    const bg = this.add.graphics();
+    const drawBack = (hover: boolean) => {
+      bg.clear();
+      gradientBox(bg, B.x, B.y, B.w, B.h, hover ? 0x46557a : SHOP_ART.tabOffTop, SHOP_ART.tabOffBottom, 1, 6);
+      goldFrame(bg, B.x, B.y, B.w, B.h, 6, SHOP_ART.gold, 1.5);
+    };
+    drawBack(false);
+    this.label(B.x, B.y, '← 돌아가기', 15, '#f8dfad', true);
+    this.zone(B.x, B.y, B.w, B.h, () => this.scene.start(SceneKeys.Title), drawBack);
+  }
+
+  private buildStage(): void {
+    const S = SHOP_LAYOUT.stage;
+    const glow = this.add.ellipse(S.x, S.glow.y, S.glow.w, S.glow.h, 0x9fe8ff, 0.22).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: glow, alpha: { from: 0.12, to: 0.3 }, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.stageImage = this.add.image(S.x, S.footY, this.portraitKey('violet', 1)).setOrigin(0.5, 1);
+    // idle: the dragon floats over the platform
+    this.tweens.add({ targets: this.stageImage, y: S.footY - S.bobPx, duration: S.bobMs, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+    const SB = SHOP_LAYOUT.stageButtons;
+    for (const stage of DRAGON_STAGES) {
+      const x = SB.xs[stage];
+      const g = this.add.graphics();
+      const label = this.label(x, SB.y, STAGE_LABEL[stage], 16, '#fff0bb', true);
+      this.stageButtons[stage] = { g, label };
+      this.zone(x, SB.y, SB.w, SB.h, () => this.chooseStage(stage));
     }
 
-    this.messageText = text(cx, L.messageY, '', 16, COLORS.text, true);
+    const N = SHOP_LAYOUT.nameplate;
+    const g = this.add.graphics();
+    gradientBox(g, N.x, N.y, N.w, N.h, SHOP_ART.plateTop, SHOP_ART.plateBottom, 0.95, 9);
+    goldFrame(g, N.x, N.y, N.w, N.h, 9);
+    gem(g, N.x - N.w / 2, N.y, 6);
+    gem(g, N.x + N.w / 2, N.y, 6);
+    this.label(N.x, N.tagY, '✓ 현재 선택된 용', 12, '#a5d8a0', true);
+    this.nameText = this.label(N.x, N.nameY, '', 24, '#fef3cf', true);
+    this.descText = this.label(N.x, N.descY, '', 13, '#d6d6de');
+    this.evoText = this.label(N.x, N.evoY, '', 12, '#ffe59c');
+  }
 
-    const backText = text(cx, L.backY, '← 돌아가기 (ESC)', 17, '#e8ecf8');
-    const back = this.add.zone(cx, L.backY, L.backW, 44).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.scene.start(SceneKeys.Title));
-    this.hovers.back = addHover(this, back, { x: cx, y: L.backY, w: L.backW, h: 44 }, { art: TextureKeys.ScreenShop, grow: [backText], reach: L.backReach });
-    this.input.keyboard!.once('keydown-ESC', () => this.scene.start(SceneKeys.Title));
+  private buildPanel(): void {
+    const P = SHOP_LAYOUT.panel;
+    const g = this.add.graphics();
+    gradientBox(g, P.x, P.y, P.w, P.h, SHOP_ART.panelTop, SHOP_ART.panelBottom, 0.96, 12);
+    goldFrame(g, P.x, P.y, P.w, P.h, 12);
+    gem(g, P.x, P.y - P.h / 2, 8);
+    const T = SHOP_LAYOUT.tabs;
+    for (const tab of TABS) {
+      const tg = this.add.graphics();
+      const label = this.label(T.xs[tab], T.y, TAB_LABEL[tab], 16, '#cbd0e0', true);
+      this.tabArt[tab] = { g: tg, label };
+      this.zone(T.xs[tab], T.y, T.w, T.h, () => this.showTab(tab));
+    }
+    const H = SHOP_LAYOUT.heading;
+    g.lineStyle(1, SHOP_ART.divider, 0.35).lineBetween(H.x, SHOP_LAYOUT.dividerY, H.countX, SHOP_LAYOUT.dividerY);
+    for (const tab of TABS) this.panels[tab] = this.add.container(0, 0);
+  }
 
+  private drawTab(tab: ShopTab): void {
+    const T = SHOP_LAYOUT.tabs;
+    const { g, label } = this.tabArt[tab];
+    const on = this.tab === tab;
+    g.clear();
+    gradientBox(g, T.xs[tab], T.y, T.w, T.h, on ? SHOP_ART.tabOnTop : SHOP_ART.tabOffTop, on ? SHOP_ART.tabOnBottom : SHOP_ART.tabOffBottom, 1, 6);
+    g.lineStyle(on ? 2 : 1, on ? SHOP_ART.tabOnBorder : SHOP_ART.tabOffBorder, 1).strokeRoundedRect(T.xs[tab] - T.w / 2, T.y - T.h / 2, T.w, T.h, 6);
+    label.setColor(on ? '#fff0bb' : '#cbd0e0');
+  }
+
+  private showTab(tab: ShopTab): void {
+    this.tab = tab;
+    for (const t of TABS) {
+      this.panels[t].setVisible(t === tab);
+      for (const z of this.tabZones[t]) if (z.input) z.input.enabled = t === tab;
+      this.drawTab(t);
+    }
+  }
+
+  private buildDragonTab(): void {
+    const c = this.panels.dragons;
+    const H = SHOP_LAYOUT.heading;
+    const G = SHOP_LAYOUT.grid;
+    c.add(this.label(H.x, H.y, '보유 용', 17, '#f8dd9e', true).setOrigin(0, 0.5));
+    this.countText = this.label(H.countX, H.y, '', 13, '#dcd7b9').setOrigin(1, 0.5);
+    c.add(this.countText);
+    SKIN_IDS.forEach((skin, i) => {
+      const x = G.xs[i % 3];
+      const y = G.ys[Math.floor(i / 3)];
+      const card: DragonCard = {
+        skin, x, y, hover: false,
+        box: this.add.graphics(),
+        art: this.add.image(x, y + G.artY, this.portraitKey(skin, 1)),
+        marks: this.add.graphics(),
+        name: this.label(x, y + G.nameY, DRAGON_INFO[skin].name, 13, '#fff0ce', true),
+        status: this.label(x, y + G.statusY, '', 11, '#a5adc6'),
+      };
+      const z = this.zone(x, y, G.w, G.h, () => this.equip(skin), (on) => {
+        card.hover = on;
+        this.drawCard(card);
+      });
+      c.add([card.box, card.art, card.marks, card.name, card.status, z]);
+      this.tabZones.dragons.push(z);
+      this.cards.push(card);
+    });
+
+    const S = SHOP_LAYOUT.summon;
+    const B = S.button;
+    const g = this.add.graphics();
+    g.lineStyle(1, SHOP_ART.divider, 0.35).lineBetween(H.x, S.dividerY, H.countX, S.dividerY);
+    this.summonNote = this.label(B.x, S.noteY, '', 12, '#bfc8df');
+    this.summonG = this.add.graphics();
+    this.summonLabel = this.label(B.x - 30, B.y, '✦ 용 소환하기', 18, '#30170b', true).setStroke('#ffe9a8', 0);
+    const price = this.add.graphics();
+    price.lineStyle(1, 0x975b29, 0.4).lineBetween(B.x + 60, B.y - 14, B.x + 60, B.y + 14);
+    coinIcon(price, B.x + 78, B.y, 8);
+    const priceText = this.label(B.x + 104, B.y, `${GACHA.price}`, 18, '#30170b', true).setStroke('#ffe9a8', 0);
+    const z = this.zone(B.x, B.y, B.w, B.h, () => this.summon(), (on) => {
+      this.summonHover = on;
+      this.drawSummon();
+    });
+    c.add([g, this.summonNote, this.summonG, this.summonLabel, price, priceText, z]);
+    this.tabZones.dragons.push(z);
+  }
+
+  private drawCard(card: DragonCard): void {
+    const G = SHOP_LAYOUT.grid;
+    const owned = isSkinOwned(this.skins, card.skin);
+    const selected = this.skins.equipped === card.skin;
+    const stage = this.skins.stage[card.skin];
+    const { x, y, box, art, marks } = card;
+    box.clear();
+    marks.clear();
+    const [top, bottom, border, width] = !owned
+      ? [SHOP_ART.lockedTop, SHOP_ART.lockedBottom, SHOP_ART.lockedBorder, 1.5]
+      : selected
+        ? [SHOP_ART.selectedTop, SHOP_ART.selectedBottom, SHOP_ART.selectedBorder, 2]
+        : [SHOP_ART.cardTop, SHOP_ART.cardBottom, SHOP_ART.cardBorder, 1.5];
+    if (selected) box.lineStyle(6, 0xffc256, 0.18).strokeRoundedRect(x - G.w / 2 - 2, y - G.h / 2 - 2, G.w + 4, G.h + 4, 9);
+    gradientBox(box, x, y, G.w, G.h, top, bottom, 1, 7);
+    box.lineStyle(width, card.hover ? SHOP_ART.hoverBorder : border, 1).strokeRoundedRect(x - G.w / 2, y - G.h / 2, G.w, G.h, 7);
+    art.setTexture(this.portraitKey(card.skin, owned ? stage : 1));
+    this.fitImage(art, G.artW, G.artH);
+    if (!owned) {
+      art.setTint(0x2b2f3d).setAlpha(0.96); // dark silhouette
+      lockIcon(marks, x, y + G.artY + 6);
+      card.name.setColor('#bdc2d1');
+      card.status.setText('미해금').setColor('#a5adc6');
+    } else {
+      art.clearTint().setAlpha(1);
+      card.name.setColor('#fff0ce');
+      if (selected) {
+        checkBadge(marks, x + G.w / 2 - 13, y - G.h / 2 + 13);
+        card.status.setText(`선택 중 · ${STAGE_LABEL[stage]}`).setColor('#ffe2a0');
+      } else {
+        card.status.setText(`보유 ${skinCopies(this.skins, card.skin)}마리 · ${STAGE_LABEL[maxStage(this.skins, card.skin) as DragonStage]}`).setColor('#97d3a3');
+      }
+    }
+  }
+
+  private drawSummon(): void {
+    const B = SHOP_LAYOUT.summon.button;
+    const enough = loadCoinBank() >= GACHA.price;
+    goldButton(this.summonG.clear(), B.x, B.y, B.w, B.h, enough && !this.busy, this.summonHover && enough);
+    const w = GACHA.weights;
+    this.summonNote.setText(enough ? `꽝 ${w.miss}% · 쉴드 ${w.shield}% · 궁극기 ${w.ult}% · 용 ${w.dragon}%` : '소환에 필요한 코인이 부족합니다.');
+    this.summonLabel.setText(this.busy ? '소환 중…' : '✦ 용 소환하기');
+  }
+
+  private buildItemTab(): void {
+    const c = this.panels.items;
+    const H = SHOP_LAYOUT.heading;
+    const I = SHOP_LAYOUT.items;
+    c.add(this.label(H.x, H.y, '전투 보조 아이템', 17, '#f8dd9e', true).setOrigin(0, 0.5));
+    for (const item of ITEMS) {
+      const x = I.xs[item];
+      const y = I.y;
+      const def = SHOP_ITEMS[item];
+      const g = this.add.graphics();
+      gradientBox(g, x, y, I.w, I.h, SHOP_ART.itemTop, SHOP_ART.itemBottom, 1, 8);
+      g.lineStyle(1.5, SHOP_ART.itemBorder, 1).strokeRoundedRect(x - I.w / 2, y - I.h / 2, I.w, I.h, 8);
+      g.lineStyle(2, 0x4b3320, 1).strokeRoundedRect(x - I.w / 2 + 3, y - I.h / 2 + 3, I.w - 6, I.h - 6, 6);
+      g.fillStyle(0x000000, 0.4).fillRoundedRect(x - 50, y + I.stockY - 12, 100, 24, 4);
+      g.lineStyle(1, 0xa1844c, 0.5).strokeRoundedRect(x - 50, y + I.stockY - 12, 100, 24, 4);
+      const title = this.label(x, y + I.titleY, def.title, 20, '#ffe4ab', true);
+      const icon = this.add.image(x, y + I.artY, ITEM_ICON[item]);
+      this.fitImage(icon, I.artSize, I.artSize);
+      const s = icon.scale;
+      this.tweens.add({ targets: icon, scale: { from: s * 0.92, to: s }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      const desc = this.label(x, y + I.descY, def.desc, 12, '#d5dbed').setLineSpacing(4);
+      this.itemStock[item] = this.label(x, y + I.stockY, '', 13, '#fff0bd', true);
+      const bg = this.add.graphics();
+      this.itemButtons[item] = { g: bg, hover: false };
+      const buy = this.label(x - 26, y + I.buyY, '구매', 16, '#30170b', true).setStroke('#ffe9a8', 0);
+      const coin = this.add.graphics();
+      coinIcon(coin, x + 14, y + I.buyY, 7);
+      const price = this.label(x + 38, y + I.buyY, `${def.price}`, 16, '#30170b', true).setStroke('#ffe9a8', 0);
+      const z = this.zone(x, y + I.buyY, I.buyW, I.buyH, () => this.buy(item), (on) => {
+        this.itemButtons[item].hover = on;
+        this.drawItemButton(item);
+      });
+      c.add([g, title, icon, desc, this.itemStock[item], bg, buy, coin, price, z]);
+      this.tabZones.items.push(z);
+    }
+    c.add(this.label(H.x + (H.countX - H.x) / 2, I.footerY, '구매한 아이템은 보관되고, 판을 시작할 때 쓸지 고릅니다.', 12, '#b9c4dd'));
+  }
+
+  private drawItemButton(item: ShopItem): void {
+    const I = SHOP_LAYOUT.items;
+    const b = this.itemButtons[item];
+    const enough = loadCoinBank() >= SHOP_ITEMS[item].price;
+    goldButton(b.g.clear(), I.xs[item], I.y + I.buyY, I.buyW, I.buyH, enough, b.hover && enough);
+  }
+
+  private buildToast(): void {
+    const T = SHOP_LAYOUT.toast;
+    this.toastBg = this.add.graphics();
+    this.toastText = this.label(0, 0, '', 14, '#fff0c1', true);
+    this.toastBox = this.add.container(T.x, T.y, [this.toastBg, this.toastText]).setDepth(50).setAlpha(0);
+  }
+
+  // ---------- actions ----------
+
+  private equip(skin: SkinId): void {
+    if (!isSkinOwned(this.skins, skin)) {
+      this.toast('아직 해금하지 않은 용입니다. 용 소환으로 만나세요!');
+      return;
+    }
+    equipSkin({ skin });
     this.refresh();
+    this.toast(`${DRAGON_INFO[skin].name} 선택 완료`);
+  }
+
+  private chooseStage(stage: DragonStage): void {
+    const skin = this.skins.equipped;
+    if (stage > maxStage(this.skins, skin)) {
+      this.toast(`${STAGE_LABEL[stage]}단계는 같은 용 ${STAGE_COPIES[stage]}마리가 필요합니다 (보유 ${skinCopies(this.skins, skin)}마리)`);
+      return;
+    }
+    equipSkin({ skin, stage });
+    this.refresh();
+    this.toast(`${DRAGON_INFO[skin].name} ${STAGE_LABEL[stage]}단계 선택`);
+  }
+
+  /** pays and shows the prize as a toast */
+  private summon(): void {
+    const r = pullGacha(this.rand);
+    this.lastPull = r;
+    if (!r.ok) {
+      this.toast('소환에 필요한 코인이 부족합니다.');
+      return;
+    }
+    recordShopBuy();
+    this.refresh();
+    this.toast(this.describePull(r));
+  }
+
+  /** one line for the result */
+  describePull(r: Extract<GachaResult, { ok: true }>): string {
+    const p = r.prize;
+    if (p.kind === 'miss') return '꽝! 알이 비어 있었습니다';
+    if (p.kind === 'shield') return '쉴드 1개 획득! 보관함에 추가되었습니다';
+    if (p.kind === 'ult') return '궁극기 1개 획득! 보관함에 추가되었습니다';
+    const name = DRAGON_INFO[p.skin].name;
+    const d = r.dragon!;
+    if (d.isNew) return `새로운 용 해금! ${name}`;
+    if (d.evolved) return `${name} ${STAGE_LABEL[d.stage]}단계 진화! (보유 ${d.copies}마리)`;
+    const next = nextStage(loadSkins(), p.skin);
+    return next ? `${name} +1 (보유 ${d.copies}마리 · ${STAGE_LABEL[next.stage]}단계까지 ${next.copies - d.copies}마리)` : `${name} +1 (보유 ${d.copies}마리)`;
   }
 
   private buy(item: ShopItem): void {
     const r = buyItem(item);
     if (r.ok) {
       recordShopBuy();
-      this.showMessage(`${SHOP_ITEMS[item].title} 구매 완료!`, COLORS.accent);
-    } else this.showMessage('코인이 부족합니다', COLORS.danger);
+      this.toast(`${SHOP_ITEMS[item].title} 1개 구매 완료`);
+    } else this.toast('보유 코인이 부족합니다.');
     this.refresh();
   }
 
-  private showMessage(message: string, color: string): void {
-    this.messageText.setText(message).setColor(color);
+  toast(message: string): void {
+    const T = SHOP_LAYOUT.toast;
+    this.toastText.setText(message);
+    const w = this.toastText.width + T.padX * 2;
+    this.toastBg.clear().fillStyle(0x172344, 0.96).fillRoundedRect(-w / 2, -T.h / 2, w, T.h, 9);
+    this.toastBg.lineStyle(1, 0xc5a267, 1).strokeRoundedRect(-w / 2, -T.h / 2, w, T.h, 9);
+    this.tweens.killTweensOf(this.toastBox);
+    this.toastBox.setAlpha(0).setY(T.y + 10);
+    this.tweens.add({ targets: this.toastBox, alpha: 1, y: T.y, duration: 180, ease: 'Quad.easeOut' });
+    this.toastTimer?.remove(false);
+    this.toastTimer = this.time.delayedCall(T.showMs, () => this.tweens.add({ targets: this.toastBox, alpha: 0, duration: 200 }));
   }
 
-  private refresh(): void {
-    this.coinText.setText(`보유 코인  ${loadCoinBank()}`);
-    const inv = loadInventory();
-    for (const item of ['shield', 'ult'] as const) {
-      const n = inv[item];
-      this.ownedTexts[item].setText(n > 0 ? `보유 ${n}개` : '미보유').setColor(n > 0 ? COLORS.accent : COLORS.muted);
+  protected refresh(): void {
+    this.skins = loadSkins();
+    const coins = loadCoinBank();
+    this.coinText.setText(fmt(coins));
+    this.countText.setText(`해금 ${SKIN_IDS.filter((id) => isSkinOwned(this.skins, id)).length} / ${SKIN_IDS.length}`);
+
+    const eq = this.skins.equipped;
+    const stage = this.skins.stage[eq];
+    const S = SHOP_LAYOUT.stage;
+    this.stageImage.setTexture(this.portraitKey(eq, stage));
+    this.fitImage(this.stageImage, S.maxW, S.maxH);
+    this.nameText.setText(DRAGON_INFO[eq].name);
+    this.descText.setText(DRAGON_INFO[eq].desc);
+    const copies = skinCopies(this.skins, eq);
+    const next = nextStage(this.skins, eq);
+    this.evoText.setText(next ? `진화 ${copies} / ${next.copies}마리 → ${STAGE_LABEL[next.stage]}단계` : `최종 Ⅲ단계 · 보유 ${copies}마리`);
+
+    const SB = SHOP_LAYOUT.stageButtons;
+    const max = maxStage(this.skins, eq);
+    for (const s of DRAGON_STAGES) {
+      const { g, label } = this.stageButtons[s];
+      const x = SB.xs[s];
+      g.clear();
+      if (s === stage) {
+        gradientBox(g, x, SB.y, SB.w, SB.h, SHOP_ART.tabOnTop, SHOP_ART.tabOnBottom, 1, 5);
+        g.lineStyle(2, SHOP_ART.tabOnBorder, 1).strokeRoundedRect(x - SB.w / 2, SB.y - SB.h / 2, SB.w, SB.h, 5);
+        label.setColor('#fff0bb');
+      } else if (s <= max) {
+        gradientBox(g, x, SB.y, SB.w, SB.h, SHOP_ART.tabOffTop, SHOP_ART.tabOffBottom, 1, 5);
+        g.lineStyle(1.5, SHOP_ART.cardBorder, 1).strokeRoundedRect(x - SB.w / 2, SB.y - SB.h / 2, SB.w, SB.h, 5);
+        label.setColor('#e8dcc0');
+      } else {
+        g.fillStyle(SHOP_ART.greyBottom, 0.95).fillRoundedRect(x - SB.w / 2, SB.y - SB.h / 2, SB.w, SB.h, 5);
+        g.lineStyle(1.5, SHOP_ART.lockedBorder, 1).strokeRoundedRect(x - SB.w / 2, SB.y - SB.h / 2, SB.w, SB.h, 5);
+        label.setColor('#7d8496');
+      }
     }
+
+    for (const card of this.cards) this.drawCard(card);
+    this.drawSummon();
+    const inv = loadInventory();
+    for (const item of ITEMS) {
+      this.itemStock[item].setText(`보유 ${inv[item]}개`);
+      this.drawItemButton(item);
+    }
+  }
+
+  /** e2e: what each card shows */
+  cardsInfo(): { skin: SkinId; owned: boolean; selected: boolean; stage: DragonStage; copies: number; status: string; tint: boolean }[] {
+    return this.cards.map((c) => ({
+      skin: c.skin,
+      owned: isSkinOwned(this.skins, c.skin),
+      selected: this.skins.equipped === c.skin,
+      stage: this.skins.stage[c.skin],
+      copies: skinCopies(this.skins, c.skin),
+      status: c.status.text,
+      tint: c.art.isTinted,
+    }));
   }
 }

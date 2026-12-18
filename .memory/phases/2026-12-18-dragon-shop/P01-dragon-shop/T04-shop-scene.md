@@ -1,6 +1,6 @@
 # Task: T04 새 상점 화면 (ShopScene)
 
-## Status: pending
+## Status: done
 
 ## Goal
 시작 화면에서 상점에 들어가면 레퍼런스 스타일의 새 상점이 열린다.
@@ -527,11 +527,11 @@ describePull(r: Extract<GachaResult, { ok: true }>): string {
   13. 저장 skins 지우기(뒤의 게임 부분은 보라 1단계로).
 
 ## Acceptance Criteria
-- [ ] 레퍼런스처럼 남색 배경, 금장 테두리, 붉은 보석, 진홍 제목판, 금색 버튼으로 보인다(결과 이미지로 확인).
-- [ ] 단상의 용이 위아래로 떠 있고, 카드·단계를 고르면 바로 바뀐다.
-- [ ] 미해금 카드는 어두운 실루엣 + 자물쇠. 해금 진행도 "해금 N / 6"이 보인다.
-- [ ] 아이템 구매·코인 차감·보유 수가 기존 인벤토리와 연동된다. 숨은 탭은 클릭을 받지 않는다.
-- [ ] 다른 Scene 동작과 다른 e2e는 그대로 통과한다.
+- [x] 레퍼런스처럼 남색 배경, 금장 테두리, 붉은 보석, 진홍 제목판, 금색 버튼으로 보인다(결과 이미지로 확인).
+- [x] 단상의 용이 위아래로 떠 있고, 카드·단계를 고르면 바로 바뀐다.
+- [x] 미해금 카드는 어두운 실루엣 + 자물쇠. 해금 진행도 "해금 N / 6"이 보인다.
+- [x] 아이템 구매·코인 차감·보유 수가 기존 인벤토리와 연동된다. 숨은 탭은 클릭을 받지 않는다.
+- [x] 다른 Scene 동작과 다른 e2e는 그대로 통과한다.
 
 ## Validation
 - `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"; cd app && npx tsc --noEmit && npx vitest run && npm run build` — 통과.
@@ -554,6 +554,6 @@ Task: T04-shop-scene
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

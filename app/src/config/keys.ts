@@ -68,6 +68,10 @@ export const TextureKeys = {
   BloodStreak: 'blood-streak',
   ScreenTitle: 'screen-title',
   ScreenShop: 'screen-shop',
+  ShopEgg: 'shop-egg',
+  ShopShield: 'shop-shield',
+  ShopUlt: 'shop-ult',
+  ShopGlow: 'shop-glow', // soft round dot made in ShopScene (summon particles)
   ScreenHofRank: 'screen-hof-rank',
   ScreenHofRecords: 'screen-hof-records',
   Starfield: 'starfield',
@@ -75,3 +79,6 @@ export const TextureKeys = {
 
 /** face blood overlays 1..4 (hp 75/50/25/0%) and Codex fountains 1..4 (hp 75/50/25/break) */
 export const BOSS_BLOOD_KEYS = [TextureKeys.BossBlood1, TextureKeys.BossBlood2, TextureKeys.BossBlood3, TextureKeys.BossBlood4] as const;
+
+/** shop portrait of a dragon at a stage (app/public/assets/skins/<skin>/shop-<stage>.png, loaded by ShopScene) */
+export const dragonPortraitKey = (skin: string, stage: number): string => `shop-dragon-${skin}-${stage}`;
