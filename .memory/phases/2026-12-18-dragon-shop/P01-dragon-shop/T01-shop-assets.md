@@ -174,4 +174,4 @@ Task: T01-shop-assets
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 61e6148

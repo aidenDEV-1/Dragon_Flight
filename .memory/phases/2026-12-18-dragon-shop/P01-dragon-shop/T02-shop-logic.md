@@ -1,6 +1,6 @@
 # Task: T02 저장·추첨·진화 로직과 알 깨기 계산
 
-## Status: pending
+## Status: done
 
 ## Goal
 Phaser 없이 Vitest로 검증되는 순수 로직이 준비된다.
@@ -458,9 +458,9 @@ export function shardPose(l: ShardLaunch, ms: number): { dx: number; dy: number;
 - e2e `shop.mjs`·`skins.mjs`는 이 Task로 깨지지 않는다(저장 모양 호환). T02에서는 e2e를 돌리지 않아도 되지만, 돌리면 통과해야 한다.
 
 ## Acceptance Criteria
-- [ ] `npx tsc --noEmit`, `npx vitest run` 모두 통과(새 테스트 포함).
-- [ ] 옛 저장값이 그대로 읽힌다(jade 1마리 → jade Ⅰ).
-- [ ] 추첨 비율이 30/35/20/15, 용 6종 균등.
+- [x] `npx tsc --noEmit`, `npx vitest run` 모두 통과(새 테스트 포함).
+- [x] 옛 저장값이 그대로 읽힌다(jade 1마리 → jade Ⅰ).
+- [x] 추첨 비율이 30/35/20/15, 용 6종 균등.
 
 ## Validation
 - `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"; cd app && npx tsc --noEmit && npx vitest run` — 통과.
@@ -481,7 +481,10 @@ Task: T02-shop-logic
 - Dragon names for the shop; the ultimate card says it is chosen at entry
 ```
 
+## 실행 중 바뀐 점
+- `shardPose`의 alpha: 수명 끝(`t >= life`)에서 정확히 0을 돌려주게 함(부동소수 오차 1e-16 방지). 테스트의 0ms 비교는 `-0`(왼쪽으로 나는 조각) 때문에 근사 비교.
+
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

@@ -7,7 +7,7 @@ export type ShopItem = 'shield' | 'ult';
 /** price in coins; items stack (no limit, 2026-12-16) */
 export const SHOP_ITEMS: Record<ShopItem, { price: number; title: string; desc: string }> = {
   shield: { price: 50, title: '쉴드', desc: '게임 중 Q로 사용\n피격 1회 무효' },
-  ult: { price: 150, title: '궁극기', desc: '다음 판을\nULT ×1로 시작' },
+  ult: { price: 150, title: '궁극기', desc: '입장할 때 선택\nULT ×1로 시작' },
 };
 
 export const SHOP_KEY = 'skyadventure.shop';
