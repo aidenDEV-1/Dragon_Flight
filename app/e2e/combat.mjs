@@ -88,16 +88,16 @@ await t.sleep(400);
 const dia = await t.game((s) => ({ coins: s.run.coins, rapid: s.run.rapidFireUntilMs > s.run.elapsedMs }));
 t.check('8 Lv21 fires 5 per shot, P roll at max (Lv32) → diamond +5 coins', shots > 0 && shots % 5 === 0 && dia.coins - c0 >= 5 && !dia.rapid, { shots, c0, ...dia });
 
-// 9. fortress at cycle 2
-await setTime(t, 254500, 254000);
+// 9. fortress: the 3rd boss (cycle 2; cycle 1 is the waxball)
+await setTime(t, 434500, 434000);
 await t.game((s) => { s.run.nextFireAtMs = 1e12; return 1; });
 await t.sleep(3600);
 const f = await t.game((s) => ({ kind: s.boss?.kind, tel: s.hazards.telegraphs.length, beams: s.hazards.beams.length }));
-t.check('9 cycle-2 fortress with telegraph → beams', f.kind === 'B' && f.beams >= 2, f);
+t.check('9 3rd-boss fortress with telegraph → beams', f.kind === 'B' && f.beams >= 2, f);
 
 // 10. FPS: Lv21 + gunship FINAL for 30s
 await t.game((s) => { s.onBossDamaged(s.boss.hit(99999, s.run.elapsedMs, true)); s.run.nextFireAtMs = 0; return 1; });
-await setTime(t, 434500, 434000);
+await setTime(t, 614500, 614000); // cycle 3: the gunship again
 await t.sleep(2600);
 const fps = [];
 for (let i = 0; i < 30; i++) {

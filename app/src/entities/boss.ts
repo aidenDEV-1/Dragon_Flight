@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
 import { ENEMY_SPRITE_SCALE } from '../logic/artScale';
 import { GAME_WIDTH } from '../config/constants';
-import { BOSS_BLOOD_KEYS, TextureKeys } from '../config/keys';
+import { BOSS_BLOOD_KEYS, TextureKeys, WAX_FRAME_KEYS } from '../config/keys';
 import { faceBlend, faceDamageStage } from '../logic/bossGore';
 import { BOSS_ART, bossArtScale, bossHitShape, bossMouthOffsetY, FALLBACK_MOUTH_Y, type BossHitShape } from '../logic/bossArt';
 import { applyBossDamage, BOSS, BossDamageResult, BossHealth, BossKind, bossIntervalFactor, bossMaxHp, eyeLaserBusy } from '../logic/boss';
 import { updateBossA } from './bossA';
 import { updateBossB } from './bossB';
+import { updateBossW } from './bossW';
+import { pressSquash, squishAmount, WAXBALL, waxballScale, waxFrameBlend, waxScale } from '../logic/waxball';
 import type { Sprite, World } from './world';
 
 const FIRST_SHOT_DELAY_MS = 600;
@@ -38,6 +40,17 @@ export class Boss {
   faceStage: 0 | 1 | 2 | 3 = 0;
   /** dragon face blood overlays (boss-dragon-blood-1..4), stacked over the sprite; empty without the files */
   readonly faceLayers: Phaser.GameObjects.Image[] = [];
+  /** waxball: the two stage images drawn over the (hidden) physics sprite, [lo, hi]; empty for the dragons */
+  readonly waxImages: Phaser.GameObjects.Image[] = [];
+  /** waxball: the 5 stage images exist (false = the drawn ball) */
+  readonly waxArt: boolean = false;
+  /** waxball: game time of the last hit squeeze */
+  squishAtMs = -Infinity;
+  /** waxball: game time the press attack started its squash (T05), null = none */
+  pressAtMs: number | null = null;
+  /** waxball: attacks started so far (the phase's order) */
+  waxIndex = 0;
+  private readonly now: () => number;
   private readonly scene: Phaser.Scene;
   /** false after destroy(): pending telegraphs/beams check this */
   alive = true;
@@ -50,20 +63,38 @@ export class Boss {
     this.spawnedAtMs = world.now();
     this.phaseStartedAtMs = this.spawnedAtMs;
 
-    this.dragon = world.scene.textures.exists(TextureKeys.BossDragon);
-    const key = this.dragon ? TextureKeys.BossDragon : kind === 'A' ? TextureKeys.BossA : TextureKeys.BossB;
-    this.sprite = world.scene.physics.add.sprite(GAME_WIDTH / 2, BOSS.startY, key);
-    this.sprite.setDepth(9).setScale(this.dragon ? bossArtScale(kind) : ENEMY_SPRITE_SCALE);
-    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-    body.setImmovable(true);
-    if (this.dragon) {
-      const b = BOSS_ART.body; // texture px (Arcade scales it with the sprite)
-      body.setSize(b.w, b.h, false);
-      body.setOffset(b.x, b.y);
+    this.now = () => world.now();
+    // the waxball is never the dragon art, even when that file exists
+    this.dragon = kind !== 'W' && world.scene.textures.exists(TextureKeys.BossDragon);
+    if (kind === 'W') {
+      this.waxArt = WAX_FRAME_KEYS.every((k) => world.scene.textures.exists(k));
+      const key = this.waxArt ? WAX_FRAME_KEYS[0] : TextureKeys.BossW;
+      this.sprite = world.scene.physics.add.sprite(GAME_WIDTH / 2, BOSS.startY, key);
+      const k = waxballScale();
+      // the sprite is only the hit circle: the drawing (squashed freely) is waxImages
+      this.sprite.setDepth(9).setScale(k).setVisible(false);
+      const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+      body.setImmovable(true);
+      const half = WAXBALL.textureSize / 2;
+      const r = WAXBALL.hitRadius / k; // texture px (Arcade scales it)
+      body.setCircle(r, half - r, half - r);
+      for (let i = 0; i < 2; i += 1) this.waxImages.push(world.scene.add.image(this.sprite.x, this.sprite.y, key).setDepth(9).setScale(k));
+      world.scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncWax, this);
     } else {
-      this.sprite.setBodySize(this.sprite.width * 0.8, this.sprite.height * 0.7, true);
+      const key = this.dragon ? TextureKeys.BossDragon : kind === 'A' ? TextureKeys.BossA : TextureKeys.BossB;
+      this.sprite = world.scene.physics.add.sprite(GAME_WIDTH / 2, BOSS.startY, key);
+      this.sprite.setDepth(9).setScale(this.dragon ? bossArtScale(kind) : ENEMY_SPRITE_SCALE);
+      const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+      body.setImmovable(true);
+      if (this.dragon) {
+        const b = BOSS_ART.body; // texture px (Arcade scales it with the sprite)
+        body.setSize(b.w, b.h, false);
+        body.setOffset(b.x, b.y);
+      } else {
+        this.sprite.setBodySize(this.sprite.width * 0.8, this.sprite.height * 0.7, true);
+      }
     }
-    this.mouthOffsetY = this.dragon ? bossMouthOffsetY(kind) : FALLBACK_MOUTH_Y[kind];
+    this.mouthOffsetY = kind === 'W' ? WAXBALL.mouthOffsetY : this.dragon ? bossMouthOffsetY(kind) : FALLBACK_MOUTH_Y[kind];
     this.sprite.setVelocity(0, (BOSS.fightY - BOSS.startY) / (BOSS.enterMs / 1000));
     this.scene = world.scene;
     if (this.dragon && BOSS_BLOOD_KEYS.every((k) => world.scene.textures.exists(k))) {
@@ -84,6 +115,33 @@ export class Boss {
       img.setPosition(this.sprite.x, this.sprite.y);
       img.setAlpha((i === lo ? 1 : i === hi ? t : 0) * a);
     });
+  }
+
+  /** waxball: the two stage images follow the sprite; blend from the hp ratio, flatten / squeeze / press scale, invulnerable blink */
+  private syncWax(): void {
+    if (!this.alive || this.waxImages.length === 0) return;
+    const now = this.now();
+    const { lo, hi, t } = waxFrameBlend(this.health.hp, this.health.maxHp);
+    const keyOf = (i: number): string => (this.waxArt ? WAX_FRAME_KEYS[i] : TextureKeys.BossW);
+    const press = this.pressAtMs === null ? 0 : pressSquash(now - this.pressAtMs);
+    const s = waxScale(this.health.hp, this.health.maxHp, squishAmount(now - this.squishAtMs), press);
+    const k = waxballScale();
+    const a = this.sprite.alpha;
+    const [loImg, hiImg] = this.waxImages;
+    loImg.setTexture(keyOf(lo)).setPosition(this.sprite.x, this.sprite.y).setScale(k * s.sx, k * s.sy).setAlpha(a);
+    hiImg.setTexture(keyOf(hi)).setPosition(this.sprite.x, this.sprite.y).setScale(k * s.sx, k * s.sy).setAlpha(a * t);
+  }
+
+  /** waxball: a hit squeezes the ball (at most every squish.everyMs) */
+  squish(nowMs: number): void {
+    if (nowMs - this.squishAtMs >= WAXBALL.squish.everyMs) this.squishAtMs = nowMs;
+  }
+
+  /** waxball: the stage image that shows most now (the death crush starts from it) */
+  waxFrameKey(): string {
+    const { lo, hi, t } = waxFrameBlend(this.health.hp, this.health.maxHp);
+    const i = t >= 0.5 ? hi : lo;
+    return this.waxArt ? WAX_FRAME_KEYS[i] : TextureKeys.BossW;
   }
 
   /** Raises faceStage when the hp ratio crosses 75/50/25% (may skip stages). Returns true when it went up. */
@@ -141,6 +199,9 @@ export class Boss {
       case 'B':
         updateBossB(world, this, dtMs);
         break;
+      case 'W':
+        updateBossW(world, this, dtMs);
+        break;
     }
     this.sprite.setAlpha(now < this.health.invulnUntilMs && Math.floor(now / 80) % 2 ? 0.5 : 1);
   }
@@ -160,6 +221,9 @@ export class Boss {
     this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncFace, this);
     this.faceLayers.forEach((img) => img.destroy());
     this.faceLayers.length = 0;
+    this.scene.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncWax, this);
+    this.waxImages.forEach((img) => img.destroy());
+    this.waxImages.length = 0;
     this.sprite.destroy();
   }
 }

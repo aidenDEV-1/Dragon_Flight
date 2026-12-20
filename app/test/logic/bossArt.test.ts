@@ -23,7 +23,7 @@ describe('bossArt', () => {
   });
 
   it('keeps the drawn bosses origins', () => {
-    expect(FALLBACK_MOUTH_Y).toEqual({ A: 31, B: 0 });
+    expect(FALLBACK_MOUTH_Y).toEqual({ A: 31, B: 0, W: 40 });
   });
 });
 

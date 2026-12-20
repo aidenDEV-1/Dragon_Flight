@@ -21,7 +21,7 @@ await t.sleep(100);
 const p5 = await t.game((s) => s.diff.pressure);
 await t.game((s, k) => { s.run.lastBossKillAtMs = k; return 1; }, killAt);
 t.check('21s after the kill: pressure 4.05 (3.8 → 4.3 ramp)', Math.abs(p5 - 4.05) < 0.02, p5);
-// the second boss (fortress) comes 40s after the kill
+// the second boss (waxball) comes 40s after the kill
 await t.game((s, k) => { s.run.elapsedMs = k + 39500; return 1; }, killAt);
 let spawnAt = null;
 for (let i = 0; i < 40 && spawnAt === null; i++) {
@@ -29,7 +29,7 @@ for (let i = 0; i < 40 && spawnAt === null; i++) {
   if (spawnAt === null) await t.sleep(50);
 }
 const second = await t.game((s) => ({ kind: s.boss?.kind, cycle: s.boss?.cycle }));
-t.check('2nd boss (fortress) comes 40s after the 1st kill', second.kind === 'B' && second.cycle === 1 && spawnAt - killAt >= 39000 && spawnAt - killAt <= 41500, { ...second, gap: spawnAt - killAt });
+t.check('2nd boss (waxball) comes 40s after the 1st kill', second.kind === 'W' && second.cycle === 1 && spawnAt - killAt >= 39000 && spawnAt - killAt <= 41500, { ...second, gap: spawnAt - killAt });
 await t.sleep(300);
 const pFight = await t.game((s) => s.diff.pressure);
 t.check('2nd boss fight pressure holds at 4.0', Math.abs(pFight - 4.0) < 0.01, pFight);
@@ -51,9 +51,9 @@ await t.sleep(100);
 const restarted = await t.game((s) => ({ clock: s.cycleClock, ct: s.prevCycleTime, p: s.diff.pressure, boss: s.boss }));
 t.check('late kill starts cycle 1 at its 35s mark, breather 1.0', restarted.clock.cycle === 1 && Math.abs(restarted.clock.startMs - (deathAt - 35000)) < 1 && restarted.ct.inCycleMs >= 35000 && restarted.ct.inCycleMs < 35500 && Math.abs(restarted.p - 1.0) < 0.01 && restarted.boss === null, { deathAt, ...restarted });
 
-// next boss (fortress) comes 40s after the kill, not at the old 255s mark
+// next boss (waxball) comes 40s after the kill, not at the old 255s mark
 await t.game((s, d) => { s.run.elapsedMs = d + 39500; return 1; }, deathAt);
 await t.sleep(900);
 const next = await t.game((s) => ({ kind: s.boss?.kind, cycle: s.boss?.cycle, inCycle: s.prevCycleTime.inCycleMs }));
-t.check('cycle-1 fortress spawns 40s after the late kill', next.kind === 'B' && next.cycle === 1 && next.inCycle >= 75000, next);
+t.check('cycle-1 waxball spawns 40s after the late kill', next.kind === 'W' && next.cycle === 1 && next.inCycle >= 75000, next);
 await t.finish();

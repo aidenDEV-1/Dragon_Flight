@@ -64,6 +64,16 @@ export const TextureKeys = {
   BossBlood3: 'boss-dragon-blood-3',
   BossBlood4: 'boss-dragon-blood-4',
   BossDragonDead: 'boss-dragon-dead',
+  BossW: 'boss-w', // drawn waxball (no art files)
+  BossWax1: 'boss-waxball-1',
+  BossWax2: 'boss-waxball-2',
+  BossWax3: 'boss-waxball-3',
+  BossWax4: 'boss-waxball-4',
+  BossWax5: 'boss-waxball-5',
+  WaxChip: 'wax-chip',
+  WaxShard: 'wax-shard',
+  WaxCapsule: 'wax-capsule',
+  WaxWave: 'wax-wave',
   BloodDrop: 'blood-drop',
   BloodStreak: 'blood-streak',
   ScreenTitle: 'screen-title',
@@ -79,6 +89,9 @@ export const TextureKeys = {
 
 /** face blood overlays 1..4 (hp 75/50/25/0%) and Codex fountains 1..4 (hp 75/50/25/break) */
 export const BOSS_BLOOD_KEYS = [TextureKeys.BossBlood1, TextureKeys.BossBlood2, TextureKeys.BossBlood3, TextureKeys.BossBlood4] as const;
+
+/** waxball HP stages 100/75/50/25/0% (gitignored app/src/assets/boss/waxball-1..5.png) */
+export const WAX_FRAME_KEYS = [TextureKeys.BossWax1, TextureKeys.BossWax2, TextureKeys.BossWax3, TextureKeys.BossWax4, TextureKeys.BossWax5] as const;
 
 /** shop portrait of a dragon at a stage (app/public/assets/skins/<skin>/shop-<stage>.png, loaded by ShopScene) */
 export const dragonPortraitKey = (skin: string, stage: number): string => `shop-dragon-${skin}-${stage}`;

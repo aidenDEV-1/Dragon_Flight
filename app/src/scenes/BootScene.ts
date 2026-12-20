@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { RENDER_SCALE } from '../logic/artScale';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, HOF_FONT_FAMILY, HOF_FONT_TEXT, TITLE_FONT_FAMILY } from '../config/constants';
-import { AnimKeys, BOSS_BLOOD_KEYS, SceneKeys, TextureKeys } from '../config/keys';
+import { AnimKeys, BOSS_BLOOD_KEYS, SceneKeys, TextureKeys, WAX_FRAME_KEYS } from '../config/keys';
 import { defenderRingAlpha, type ShipKind } from '../logic/enemyStats';
 import { UFO_FACE, UFO_SIZE } from '../logic/ufoArt';
 import { createDragonFlyAnim, LOADED_SKIN_KEY, loadSkinTextures, lookId } from './skinTextures';
@@ -35,6 +35,13 @@ const BOSS_DRAGON_URL: string | undefined = Object.values(
 /** face blood overlays (gitignored, app/src/assets/boss/boss-dragon-blood-1..4.png); used only when all 4 exist */
 const BOSS_BLOOD_URLS: string[] = Object.entries(
   import.meta.glob('../assets/boss/boss-dragon-blood-*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
+)
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([, url]) => url);
+
+/** waxball stages (gitignored: a real face); used only when all 5 exist, else the drawn ball */
+const WAX_URLS: string[] = Object.entries(
+  import.meta.glob('../assets/boss/waxball-*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>,
 )
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([, url]) => url);
@@ -381,6 +388,32 @@ const TEXTURES: TextureSpec[] = [
     },
   },
   {
+    // drawn waxball: same 424x424 texture px as the art, so every size / hit number is shared
+    key: TextureKeys.BossW,
+    density: RENDER_SCALE,
+    width: 212,
+    height: 212,
+    draw: (g) => {
+      const c = 106;
+      const r = 100;
+      g.fillStyle(0xf28aa8).fillCircle(c, c, r);
+      g.fillStyle(0xf6c453).slice(c, c, r, Phaser.Math.DegToRad(-90), 0, false).fillPath();
+      g.fillStyle(0x8ec5e8).slice(c, c, r, Phaser.Math.DegToRad(90), Phaser.Math.DegToRad(180), false).fillPath();
+      g.fillStyle(0xfbe3d3).fillEllipse(c, c + 6, 120, 140);
+      g.fillStyle(0xffffff, 0.35).fillCircle(c - 45, c - 50, 18);
+    },
+  },
+  {
+    // white wax chip (tinted pink / yellow / blue by the emitters)
+    key: TextureKeys.WaxChip,
+    density: RENDER_SCALE,
+    width: 6,
+    height: 5,
+    draw: (g) => {
+      g.fillStyle(0xffffff).fillPoints([{ x: 1, y: 0 }, { x: 5, y: 1 }, { x: 6, y: 4 }, { x: 2, y: 5 }, { x: 0, y: 2 }], true);
+    },
+  },
+  {
     key: TextureKeys.Starfield,
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
@@ -409,6 +442,10 @@ export class BootScene extends Phaser.Scene {
     if (BOSS_DRAGON_URL && BOSS_BLOOD_URLS.length === BOSS_BLOOD_KEYS.length) {
       BOSS_BLOOD_KEYS.forEach((key, i) => this.load.image(key, BOSS_BLOOD_URLS[i]));
     }
+    if (WAX_URLS.length === WAX_FRAME_KEYS.length) WAX_FRAME_KEYS.forEach((key, i) => this.load.image(key, WAX_URLS[i]));
+    this.load.image(TextureKeys.WaxShard, `${base}wax-shard.png`);
+    this.load.image(TextureKeys.WaxCapsule, `${base}wax-capsule.png`);
+    this.load.image(TextureKeys.WaxWave, `${base}wax-wave.png`);
     const screens = 'assets/screens/';
     this.load.image(TextureKeys.ScreenTitle, `${screens}title.jpg`);
     this.load.image(TextureKeys.ScreenShop, `${screens}shop.jpg`);

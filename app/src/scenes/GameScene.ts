@@ -27,6 +27,7 @@ import {
 } from '../logic/difficulty';
 import { BOSS_NAMES, BOSS_SCORE, bossKillScore, bossKindForCycle, shouldSpawnBoss, type BossDamageResult } from '../logic/boss';
 import { Boss } from '../entities/boss';
+import { crushScale, WAXBALL, waxballScale, waxScale } from '../logic/waxball';
 import { BOSS_BAR, BossBar } from '../ui/BossBar';
 import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
 import { spawnMines } from '../entities/mines';
@@ -216,6 +217,10 @@ export class GameScene extends Phaser.Scene {
   private bloodBurst!: Phaser.GameObjects.Particles.ParticleEmitter;
   /** round drops falling from the chin under 25% hp */
   private bloodDrip!: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** waxball hits: tiny wax chips, gone fast (no blood) */
+  private waxChips!: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** waxball stage up / pop: a round burst of wax chips */
+  private waxBurst!: Phaser.GameObjects.Particles.ParticleEmitter;
   /** the face spurts at most every SPRAY.faceEveryMs */
   private nextFaceSprayAtMs = 0;
   private nextBloodDripAtMs = 0;
@@ -270,7 +275,7 @@ export class GameScene extends Phaser.Scene {
 
   private playerHitsBoss = (_p: unknown, o: unknown): boolean => {
     const shape = this.boss?.hitShape();
-    if (!shape) return this.playerHitsRect(_p, o);
+    if (!shape) return this.boss?.kind === 'W' ? this.playerHitsCircle(_p, o) : this.playerHitsRect(_p, o); // the waxball body is a circle
     const poly = this.playerHitbox();
     return polygonHitsCircle(poly, shape.circle.x, shape.circle.y, shape.circle.r) || polygonsOverlap(poly, shape.triangle);
   };
@@ -440,6 +445,24 @@ export class GameScene extends Phaser.Scene {
         alpha: { start: 1, end: 0.25 },
         emitting: false,
         maxAliveParticles: 40,
+      })
+      .setDepth(SPRAY.depth);
+    const C = WAXBALL.chips;
+    const chipTint = [...WAXBALL.colors];
+    // wax chips: tiny and gone fast, no gravity (they must not look like the boss's shots)
+    this.waxChips = this.add
+      .particles(0, 0, TextureKeys.WaxChip, {
+        speed: { min: C.speedMin, max: C.speedMax }, angle: { min: 0, max: 360 },
+        lifespan: { min: C.lifeMinMs, max: C.lifeMaxMs },
+        scale: { start: ENEMY_SPRITE_SCALE * 1.2, end: ENEMY_SPRITE_SCALE * 0.4 }, alpha: { start: 1, end: 0 },
+        rotate: { min: 0, max: 360 }, tint: chipTint, emitting: false, maxAliveParticles: 120,
+      })
+      .setDepth(SPRAY.depth);
+    this.waxBurst = this.add
+      .particles(0, 0, TextureKeys.WaxChip, {
+        speed: { min: 120, max: C.burstSpeedMax }, angle: { min: 0, max: 360 }, lifespan: C.burstLifeMs, gravityY: C.burstGravityY,
+        scale: { start: ENEMY_SPRITE_SCALE * 1.6, end: ENEMY_SPRITE_SCALE * 0.4 }, alpha: { start: 1, end: 0 },
+        rotate: { min: 0, max: 360 }, tint: chipTint, emitting: false, maxAliveParticles: 260,
       })
       .setDepth(SPRAY.depth);
     this.nextFaceSprayAtMs = 0;
@@ -866,11 +889,17 @@ export class GameScene extends Phaser.Scene {
     if (this.boss.isEntering(now)) return;
     this.hitSpark(bullet.x, bullet.y, shot.color); // after isEntering: no sparks on an invulnerable boss
     // blood sprays to the sides and down from the hit, and the face spurts too (at most every SPRAY.faceEveryMs)
-    this.blood.explode(SPRAY.hitDrops, bullet.x, bullet.y);
-    if (now >= this.nextFaceSprayAtMs) {
-      this.nextFaceSprayAtMs = now + SPRAY.faceEveryMs;
-      const face = this.boss.facePoint(FACE.cy);
-      this.blood.explode(SPRAY.faceDrops, face.x, face.y);
+    if (this.boss.kind === 'W') {
+      // the waxball: short wax chips and a squeeze, no blood
+      this.waxChips.explode(WAXBALL.chips.hit, bullet.x, bullet.y);
+      this.boss.squish(now);
+    } else {
+      this.blood.explode(SPRAY.hitDrops, bullet.x, bullet.y);
+      if (now >= this.nextFaceSprayAtMs) {
+        this.nextFaceSprayAtMs = now + SPRAY.faceEveryMs;
+        const face = this.boss.facePoint(FACE.cy);
+        this.blood.explode(SPRAY.faceDrops, face.x, face.y);
+      }
     }
     this.run.ultGauge = chargeUlt(this.run.ultGauge, ULT_PER_BOSS_HIT * ultChargeMultiplier(this.run.powerLevel));
     this.damageBoss(shot.damage, now);
@@ -899,9 +928,13 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(200, 0.006);
     }
     if (this.boss?.updateFace()) {
-      // stage up (75/50/25%): a round burst from the face
-      const p = this.boss.facePoint(FACE.cy);
-      this.bloodBurst.explode(SPRAY.stageDrops, p.x, p.y);
+      // stage up (75/50/25%): a round burst from the face (the waxball: wax chips)
+      if (this.boss.kind === 'W') {
+        this.waxBurst.explode(WAXBALL.chips.stage, this.boss.sprite.x, this.boss.sprite.y);
+      } else {
+        const p = this.boss.facePoint(FACE.cy);
+        this.bloodBurst.explode(SPRAY.stageDrops, p.x, p.y);
+      }
       this.cameras.main.shake(120, 0.004);
     }
   }
@@ -934,6 +967,60 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Waxball death: the last stage is crushed flat (trembling, blinking white), then pops. */
+  private popWaxball(boss: Boss): void {
+    const P = WAXBALL.pop;
+    const x = boss.sprite.x;
+    const y = boss.sprite.y;
+    const k = waxballScale();
+    const flat = waxScale(0, 1, 0, 0); // fully flattened at 0% hp
+    const img = this.add.image(x, y, boss.waxFrameKey()).setDepth(9).setScale(k * flat.sx, k * flat.sy).setData('waxPop', true);
+    this.tweens.addCounter({
+      from: 0,
+      to: P.crushMs,
+      duration: P.crushMs,
+      onUpdate: (tw) => {
+        const ms = tw.getValue() ?? 0;
+        const c = crushScale(ms);
+        img.setScale(k * flat.sx * c.sx, k * flat.sy * c.sy).setX(x + Phaser.Math.Between(-1, 1) * P.tremblePx * c.k);
+        if (c.k >= P.blinkFrom && Math.floor(ms / P.blinkMs) % 2 === 1) img.setTintFill(0xffffff);
+        else img.clearTint();
+      },
+      onComplete: () => this.waxPop(img, x, y),
+    });
+  }
+
+  /** the pop: flash, shock ring, 4 shell pieces, a big wax burst */
+  private waxPop(img: Phaser.GameObjects.Image, x: number, y: number): void {
+    const P = WAXBALL.pop;
+    const tex = img.texture;
+    const src = tex.getSourceImage() as { width: number; height: number };
+    const kx = img.scaleX;
+    const ky = img.scaleY;
+    img.destroy();
+    const flash = this.add.circle(x, y, 40, 0xffffff, 0.95).setBlendMode(Phaser.BlendModes.ADD).setDepth(12);
+    this.tweens.add({ targets: flash, scale: 3.5, alpha: 0, duration: P.flashMs, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
+    const ring = this.add.circle(x, y, P.ringR / 5).setStrokeStyle(6, 0xfff0f6, 0.9).setDepth(12);
+    this.tweens.add({ targets: ring, scale: 5, alpha: 0, duration: P.ringMs, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+    for (const p of gridPieces(src.width, src.height)) {
+      const frame = `pop-${p.name}`;
+      if (!tex.has(frame)) tex.add(frame, 0, p.x, p.y, p.w, p.h);
+      const dx = p.x + p.w / 2 - src.width / 2;
+      const dy = p.y + p.h / 2 - src.height / 2;
+      const piece = this.physics.add.image(x + dx * kx, y + dy * ky, tex.key, frame).setScale(kx, ky).setDepth(SHATTER.depth);
+      piece.setData('bossPiece', true);
+      const l = pieceLaunch(dx, dy, Math.random);
+      const body = piece.body as Phaser.Physics.Arcade.Body;
+      body.setVelocity(l.vx * P.pieceSpeedMul, l.vy * P.pieceSpeedMul);
+      body.setGravityY(SHATTER.gravityY);
+      body.setAngularVelocity(l.spinDeg);
+      body.setAllowGravity(true);
+      this.tweens.add({ targets: piece, alpha: 0, delay: SHATTER.fadeFromMs, duration: SHATTER.lifeMs - SHATTER.fadeFromMs, onComplete: () => piece.destroy() });
+    }
+    this.waxBurst.explode(WAXBALL.chips.pop, x, y);
+    this.cameras.main.shake(P.shakeMs, P.shakeIntensity);
+  }
+
   private onBossDefeated(): void {
     if (!this.boss) return;
     this.run.bossesDefeated += 1;
@@ -941,7 +1028,11 @@ export class GameScene extends Phaser.Scene {
     const finale = this.finaleOn && isFinalBossKill(this.run.bossesDefeated);
     const reward = bossKillScore(this.run.bossesDefeated);
     this.run.bossScore += reward;
-    this.dropCoins(this.boss.sprite.x, this.boss.sprite.y, COIN.bossCount, true);
+    const bx = this.boss.sprite.x;
+    const by = this.boss.sprite.y;
+    // the waxball's coins come out with the pop
+    if (this.boss.kind === 'W') this.time.delayedCall(WAXBALL.pop.crushMs, () => this.dropCoins(bx, by, COIN.bossCount, true));
+    else this.dropCoins(bx, by, COIN.bossCount, true);
     // the next cycle starts at its 35s mark: its boss (75s) comes 40s after this kill
     if (!finale) {
       this.cycleClock = restartCycleAfterBoss(this.cycleClock, this.run.elapsedMs);
@@ -955,7 +1046,8 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.enemies.getChildren() as Sprite[]) {
       if (e.active && getEnemyState(e).kind === 'drone') e.disableBody(true, true);
     }
-    this.shatterBoss(this.boss);
+    if (this.boss.kind === 'W') this.popWaxball(this.boss);
+    else this.shatterBoss(this.boss);
     this.boss.destroy();
     this.boss = null;
     this.bossBar.hide();

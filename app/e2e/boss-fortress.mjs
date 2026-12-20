@@ -1,12 +1,13 @@
 // Fortress boss: column/cross lasers, eye laser sweep, mines, pending lasers cancelled on death, wifi-wave drones.
-import { open, OUT } from './lib.mjs';
+import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 await t.start();
 // natural spawns off: all snipers are lasers now, and stray beams/snipers would pollute the boss-pattern counts
-await t.game((s) => { s.run.elapsedMs = 254500; s.run.spawnAccumulatorMs = -1e12; s.run.health.invincibleUntilMs = 1e12; s.run.nextFireAtMs = 1e12; return 1; });
+await t.game((s) => { s.run.spawnAccumulatorMs = -1e12; s.run.health.invincibleUntilMs = 1e12; s.run.nextFireAtMs = 1e12; return 1; });
+await setTime(t, 434500, 434000); // the fortress is the 3rd boss: cycle 2, boss at 360000 + 75000
 await t.sleep(1000);
 const b = await t.game((s) => ({ kind: s.boss?.kind, max: s.boss?.health.maxHp, label: s.bossBar.label.text }));
-t.check('cycle 2 boss is the fortress (525 HP)', b.kind === 'B' && b.max === 525 && b.label.startsWith('요새'), b);
+t.check('cycle 3 boss is the fortress (600 HP)', b.kind === 'B' && b.max === 600 && b.label.startsWith('요새'), b);
 const artB = await t.game((s) => ({ key: s.boss.sprite.texture.key, w: Math.round(s.boss.sprite.displayWidth), mouth: Math.round(s.boss.mouthOffsetY) }));
 t.check('fortress art: 200px dragon (or the drawn fortress without the file)',
   (artB.key === 'boss-dragon' && artB.w === 200 && artB.mouth === 58) || (artB.key === 'boss-b' && artB.w === 182 && artB.mouth === 0), artB);
@@ -105,11 +106,11 @@ await t.game((s) => { s.onBossDamaged(s.boss.hit(99999, s.run.elapsedMs, true));
 await t.sleep(80);
 const cancel = await t.game((s) => ({ boss: s.boss, tel: s.hazards.telegraphs.length, pendingBeams: s.hazards.beams.filter((b) => b.fromMs > s.run.elapsedMs).length, firing: s.hazards.beams.length, drones: s.enemies.getChildren().filter((e) => e.active && e.getData('state').kind === 'drone').length }));
 t.check('boss death cancels pending telegraphs/beams and removes drones', pend.tel >= 2 && cancel.boss === null && cancel.tel === 0 && cancel.pendingBeams === 0 && cancel.drones === 0, { pend, cancel });
-// cycle 3 boss A, 700 HP, faster: comes 40s after the fortress kill
+// cycle 4 boss A, 875 HP, faster: comes 40s after the fortress kill
 await t.game((s) => { s.run.elapsedMs = s.run.lastBossKillAtMs + 39500; return 1; });
 await t.sleep(1000);
 const c3 = await t.game((s) => ({ kind: s.boss?.kind, max: s.boss?.health.maxHp, cycle: s.boss?.cycle }));
-t.check('cycle 3: gunship returns with 700 HP', c3.kind === 'A' && c3.max === 700 && c3.cycle === 2, c3);
+t.check('cycle 4: gunship returns with 875 HP', c3.kind === 'A' && c3.max === 875 && c3.cycle === 3, c3);
 const fps = [];
 for (let i = 0; i < 5; i++) { await t.sleep(1000); fps.push(await t.page.evaluate(() => Math.round(window.__SKY_GAME__.loop.actualFps))); }
 t.check('fps', Math.min(...fps) >= 55, fps.join(','));

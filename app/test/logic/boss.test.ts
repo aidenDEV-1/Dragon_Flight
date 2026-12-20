@@ -3,14 +3,15 @@ import { toCycleTime } from '../../src/logic/difficulty';
 import { applyBossDamage, BOSS_B_EYE_LASER, eyeLaserBusy, eyeSweepX, bossKillScore, bossKindForCycle, bossMaxHp, bossPhaseFor, shouldSpawnBoss } from '../../src/logic/boss';
 
 describe('boss rotation and HP', () => {
-  it('alternates A and B by cycle', () => {
-    expect([0, 1, 2, 3].map(bossKindForCycle)).toEqual(['A', 'B', 'A', 'B']);
+  it('rotates gunship, waxball, fortress by cycle', () => {
+    expect([0, 1, 2, 3, 4, 5].map(bossKindForCycle)).toEqual(['A', 'W', 'B', 'A', 'W', 'B']);
   });
 
-  it('grows HP by 50% per cycle', () => {
+  it('HP 350 / 525 / 600 for the run\'s 3 bosses, then +50% of the base per cycle', () => {
     expect(bossMaxHp(0)).toBe(350);
     expect(bossMaxHp(1)).toBe(525);
-    expect(bossMaxHp(2)).toBe(700);
+    expect(bossMaxHp(2)).toBe(600);
+    expect(bossMaxHp(3)).toBe(875);
   });
 });
 

@@ -1,6 +1,6 @@
 # Task: T03 보스 순서 A→W→B, 왁뿌볼 보스의 모습·피격·죽음
 
-## Status: pending
+## Status: done
 
 ## Goal
 2차 보스(사이클 1)로 왁뿌볼이 나온다(이름 "왁뿌볼", 525 HP).
@@ -389,7 +389,14 @@ Task: T03-waxball-boss
   burst) and drops its coins with the pop
 ```
 
+## 실행 중 바뀐 점
+- 3차 보스(요새 드래곤) 체력 600: 사용자 요청. `bossMaxHp`가 `BOSS_HP = [350, 525, 600]` 표를 먼저 보고, 4번째 보스부터는 기존 공식(875…)을 쓴다.
+- `e2e/combat.mjs`: 9·10단계가 "사이클 1 = 요새, 사이클 2 = 건쉽"을 가정하고 있어 사이클 2(434500)·3(614500)으로 옮겼다. 계획에서 빠졌던 파일.
+- `e2e/boss-waxball.mjs` 피격 대기 250 → 900ms: 총알이 보스까지 닿기 전에 검사하고 있었다.
+- `test/logic/bossArt.test.ts`: `FALLBACK_MOUTH_Y`에 W: 40 추가 반영.
+- 왁뿌볼 그림(waxball-*.png)을 치운 채로도 boss-waxball e2e가 'boss-w' 대체 텍스처로 통과하는 것을 확인했다.
+
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

@@ -9,7 +9,7 @@ export const BOSS_ART = {
   /** the photo's mouth, texture px from the top (x is the centre) */
   mouthY: 364,
   /** on-screen width per boss: gunship 240, fortress 200 (height follows the ratio) */
-  displayWidth: { A: 240, B: 200 } as Record<BossKind, number>,
+  displayWidth: { A: 240, B: 200, W: 210 } as Record<BossKind, number>, // W: type filler (the waxball uses logic/waxball.ts)
   /** Arcade body in texture px: the box around the hit shape (T07: chest triangle + head circle), the broad phase for overlaps */
   body: { x: 105, y: 105, w: 270, h: 300 },
   /** hit shape in texture px: chest triangle (wide top, apex down) and the head circle (face + dragon head) */
@@ -18,7 +18,7 @@ export const BOSS_ART = {
 } as const;
 
 /** shot / beam origin below the sprite centre for the old drawn bosses (gunship muzzle, fortress eye) */
-export const FALLBACK_MOUTH_Y: Record<BossKind, number> = { A: 31, B: 0 };
+export const FALLBACK_MOUTH_Y: Record<BossKind, number> = { A: 31, B: 0, W: 40 };
 
 /** sprite scale for the dragon texture */
 export function bossArtScale(kind: BossKind): number {

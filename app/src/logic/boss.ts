@@ -2,7 +2,7 @@
 import { GAME_WIDTH } from '../config/constants';
 import { bossSpawnMarkMs, type CycleTime } from './difficulty';
 
-export type BossKind = 'A' | 'B';
+export type BossKind = 'A' | 'B' | 'W';
 export type BossPhase = 'P1' | 'P2' | 'FINAL';
 
 export const BOSS = {
@@ -23,7 +23,7 @@ export function bossKillScore(nth: number): number {
   return Math.max(0, Math.trunc(nth)) * BOSS_SCORE.killBase;
 }
 
-export const BOSS_NAMES: Record<BossKind, string> = { A: '포격함', B: '요새' };
+export const BOSS_NAMES: Record<BossKind, string> = { A: '포격함', B: '요새', W: '왁뿌볼' };
 
 /** Pattern intervals shrink each cycle (cycle 1 ≈ 13% faster). */
 export function bossIntervalFactor(cycle: number): number {
@@ -64,12 +64,22 @@ export function pickSecondColumn(rand: () => number, firstX: number): number {
   return right <= maxX ? right : Math.max(minX, firstX - 120);
 }
 
+/** 1st gunship (dragon), 2nd waxball, 3rd fortress (dragon); later cycles (finale off, e2e only) repeat */
+const BOSS_ORDER: readonly BossKind[] = ['A', 'W', 'B'];
+
 export function bossKindForCycle(cycle: number): BossKind {
-  return cycle % 2 === 0 ? 'A' : 'B';
+  const n = BOSS_ORDER.length;
+  return BOSS_ORDER[((Math.trunc(cycle) % n) + n) % n];
 }
 
+/** the run's 3 bosses (2026-12-20: the 3rd, the fortress dragon, has 600 by request) */
+const BOSS_HP: readonly number[] = [350, 525, 600];
+
+/** HP per cycle: the table above, then +50% of the base per cycle (later cycles: finale off, e2e only) */
 export function bossMaxHp(cycle: number): number {
-  return Math.round(BOSS.baseHp * (1 + BOSS.hpPerCycle * Math.max(0, cycle)));
+  const c = Math.max(0, Math.trunc(cycle));
+  if (c < BOSS_HP.length) return BOSS_HP[c];
+  return Math.round(BOSS.baseHp * (1 + BOSS.hpPerCycle * c));
 }
 
 export function bossPhaseFor(hp: number, maxHp: number): BossPhase {
