@@ -1,6 +1,6 @@
 # Task: T02 왁뿌볼 순수 로직 + 유닛 테스트
 
-## Status: pending
+## Status: done
 
 ## Goal
 `app/src/logic/waxball.ts`(phaser 없음)에 다음을 한 곳에 모은다. T03~T05는 이 숫자와 함수만 쓴다.
@@ -336,9 +336,9 @@ export function ballStep(b: WaxBall, dtMs: number, width: number = GAME_WIDTH): 
   - **waxballScale** → 210/424
 
 ## Acceptance Criteria
-- [ ] `logic/waxball.ts`가 phaser를 import하지 않는다(`grep -n phaser app/src/logic/waxball.ts` 없음).
-- [ ] 새 테스트를 포함해 vitest 전부 통과, tsc 통과.
-- [ ] 게임 동작 변화 없음(어디서도 아직 import하지 않음 → `noUnusedLocals`와 무관, 모듈 export만).
+- [x] `logic/waxball.ts`가 phaser를 import하지 않는다(`grep -n phaser app/src/logic/waxball.ts` 없음).
+- [x] 새 테스트를 포함해 vitest 전부 통과, tsc 통과.
+- [x] 게임 동작 변화 없음(어디서도 아직 import하지 않음 → `noUnusedLocals`와 무관, 모듈 export만).
 
 ## Validation
 - `export PATH="/opt/homebrew/opt/node@22/bin:$PATH"; cd app && npx tsc --noEmit && npx vitest run` — 통과.
@@ -357,6 +357,6 @@ Task: T02-waxball-logic
 ```
 
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
