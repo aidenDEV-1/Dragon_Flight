@@ -4,6 +4,7 @@ import type { DefenderShield, ShipKind } from '../logic/enemyStats';
 import type { Segment } from '../logic/geometry';
 import type { EdgeSide, SniperMode, SniperPhase } from '../logic/sniper';
 import type { HazardLayer } from './hazards';
+import type { WaxShots } from './waxShots';
 
 export type Sprite = Phaser.Physics.Arcade.Sprite;
 
@@ -29,6 +30,8 @@ export interface World {
   difficulty(): DifficultyParams;
   fireEnemyBullet(spec: EnemyBulletSpec): Sprite | null;
   readonly hazards: HazardLayer;
+  /** the waxball's shots and booked attack steps */
+  readonly wax: WaxShots;
   /** bosses killed this run (stage-dependent enemy behaviour) */
   bossesDefeated(): number;
   /** a boss is on screen (this.boss !== null) */

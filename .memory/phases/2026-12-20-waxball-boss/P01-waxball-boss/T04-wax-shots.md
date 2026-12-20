@@ -1,6 +1,6 @@
 # Task: T04 왁뿌볼 공격 레이어 + 껍질 부채탄 · 왁스 방울
 
-## Status: pending
+## Status: done
 
 ## Goal
 왁뿌볼이 공격을 차례로 한다.
@@ -311,7 +311,11 @@ Task: T04-wax-shots
   and wax capsules that hang, blink twice and split
 ```
 
+## 실행 중 바뀐 점
+- `waxball-fan.png` 스크린샷을 체크 시점(발사 후 100ms)보다 300ms 뒤로 옮겼다. 그 시점에는 파편이 아직 보스 그림(depth 9) 아래에 가려져 사진에 보이지 않는다. 체크 자체는 그대로다.
+- 검증 중 `ultimate`의 "time charges ~1%/s"가 한 번 실패했다(알려진 무작위 실패). 단독으로 다시 돌려 통과했다.
+
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

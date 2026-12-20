@@ -13,6 +13,8 @@ const b = await t.game((s) => {
 await t.page.screenshot({ path: `${OUT}/waxball-spawn.png` });
 t.check('2nd boss is the waxball (525 HP), drawn by two stage images over a hidden circle body',
   b.kind === 'W' && b.max === 525 && b.label.startsWith('왁뿌볼') && !b.visible && b.imgs === 2 && (b.key === 'boss-waxball-1' || b.key === 'boss-w') && b.w === 210 && b.circle && b.r === 92, b);
+await t.game((s) => { s.boss.timers.waxNext = 1e12; return 1; }); // no attacks for now (a phase change restarts them)
+const wax = (k) => t.game((s, a) => s.waxShots.count(a ?? undefined), k ?? null);
 await t.sleep(2200); // entering
 // wax chips, no blood: stand under it and shoot
 await t.game((s) => { s.player.setPosition(s.boss.sprite.x, 650); s.run.nextFireAtMs = 0; return 1; });
@@ -24,6 +26,40 @@ await t.game((s) => { s.run.nextFireAtMs = 1e12; s.playerBullets.getChildren().f
 await t.sleep(400);
 const life = await t.game((s) => s.waxChips.getAliveParticleCount());
 t.check('the chips are gone within 0.4s', life === 0, life);
+// a wax shard hurts
+const hp0 = await t.game((s) => { s.run.health = { ...s.run.health, invincibleUntilMs: 0, shield: false }; s.waxShots.fireShard(s.player.x, s.player.y - 30, 0, 200); return s.run.health.hp; });
+await t.sleep(250);
+const shardHit = { hp0, hp: await t.game((s) => s.run.health.hp), shards: await wax('shard') };
+await t.game((s) => { s.run.health = { ...s.run.health, invincibleUntilMs: 1e12 }; return 1; });
+t.check('a wax shard hurts the player and is gone', shardHit.hp === hp0 - 1 && shardHit.shards === 0, shardHit);
+// shell fan
+await t.game((s) => { s.waxShots.clear(); s.boss.waxIndex = 0; s.boss.timers.waxNext = s.run.elapsedMs; return 1; });
+await t.sleep(150);
+const tele = await t.game((s) => s.hazards.telegraphs.length);
+const fan0 = await wax('shard');
+t.check('shell fan: 5 pink lines first', tele === 5 && fan0 === 0, { tele, fan0 });
+await t.sleep(800);
+const fan1 = await t.game((s) => ({ n: s.waxShots.count('shard'), spun: s.waxShots.group.getChildren().some((x) => x.active && x.rotation !== 0) }));
+t.check('then 5 spinning shards', fan1.n === 5 && fan1.spun, fan1);
+await t.sleep(300); // out from under the ball
+await t.page.screenshot({ path: `${OUT}/waxball-fan.png` });
+await t.sleep(250);
+const fan2 = await wax('shard');
+t.check('a second volley (10)', fan2 >= 9, fan2);
+// wax capsule (waxIndex is 1 now)
+await t.game((s) => { s.waxShots.clear(); s.boss.timers.waxNext = s.run.elapsedMs; return 1; });
+await t.sleep(600);
+const cap0 = await t.game((s) => { const c = s.waxShots.group.getChildren().find((x) => x.active && x.getData('wax').kind === 'capsule'); return { n: s.waxShots.count('capsule'), y: c?.y, top: s.boss.sprite.y + 40 }; });
+t.check('capsule: one drops toward the player', cap0.n === 1 && cap0.y > cap0.top && cap0.y < cap0.top + 170, cap0);
+await t.sleep(900);
+const cap1 = await t.game((s) => { const c = s.waxShots.group.getChildren().find((x) => x.active && x.getData('wax').kind === 'capsule'); const d = c?.getData('wax').capsule; return { x: c?.x, y: c?.y, toY: d ? d.fromY + 170 : 0, want: Math.min(660, Math.max(60, s.player.x)) }; });
+await t.page.screenshot({ path: `${OUT}/waxball-capsule.png` });
+t.check('it hangs 170px below the mouth at the player x', Math.abs(cap1.y - cap1.toY) <= 2 && Math.abs(cap1.x - cap1.want) <= 2, cap1);
+await t.sleep(800);
+const split = { caps: await wax('capsule'), shards: await wax('shard') };
+await t.page.screenshot({ path: `${OUT}/waxball-split.png` });
+t.check('after two blinks it splits into 6 shards', split.caps === 0 && split.shards === 6, split);
+await t.game((s) => { s.waxShots.clear(); s.boss.timers.waxNext = 1e12; return 1; });
 // half hp: stage 3 shows, the ball is flatter
 await t.game((s) => { s.damageBoss(s.boss.health.hp - s.boss.health.maxHp * 0.5, s.run.elapsedMs, true); return 1; });
 await t.sleep(80);
@@ -31,12 +67,14 @@ const half = await t.game((s) => { const [lo] = s.boss.waxImages; return { lo: l
 await t.page.screenshot({ path: `${OUT}/waxball-half.png` });
 t.check('50% hp: stage 3 image, flatter, a round chip burst', (half.lo === 'boss-waxball-3' || half.lo === 'boss-w') && half.sy < half.sx && half.burst > 0, half);
 // death: crushed flat, then the pop
+await t.game((s) => { s.boss.timers.waxNext = s.run.elapsedMs; return 1; }); // an attack under way
+await t.sleep(200);
 const coins0 = await t.game((s) => s.coins.countActive(true));
 await t.game((s) => { s.onBossDamaged(s.boss.hit(99999, s.run.elapsedMs, true)); return 1; });
 await t.sleep(300);
-const crush = await t.game((s) => { const img = s.children.list.find((o) => o.getData && o.getData('waxPop')); return { boss: s.boss, img: !!img, ratio: img ? img.scaleX / img.scaleY : 0, coins: s.coins.countActive(true) }; });
+const crush = await t.game((s) => { const img = s.children.list.find((o) => o.getData && o.getData('waxPop')); return { boss: s.boss, img: !!img, ratio: img ? img.scaleX / img.scaleY : 0, coins: s.coins.countActive(true), wax: s.waxShots.count(), tele: s.hazards.telegraphs.length }; });
 await t.page.screenshot({ path: `${OUT}/waxball-crush.png` });
-t.check('death: crushed flat first (no coins yet)', crush.boss === null && crush.img && crush.ratio > 1.5 && crush.coins === coins0, { coins0, crush });
+t.check('death: crushed flat first (no coins yet), its shots vanish', crush.boss === null && crush.img && crush.ratio > 1.5 && crush.coins === coins0 && crush.wax === 0 && crush.tele === 0, { coins0, crush });
 await t.sleep(300);
 const pop = await t.game((s) => ({ img: s.children.list.some((o) => o.getData && o.getData('waxPop')), pieces: s.children.list.filter((o) => o.getData && o.getData('bossPiece')).length, burst: s.waxBurst.getAliveParticleCount(), coins: s.coins.countActive(true) }));
 await t.page.screenshot({ path: `${OUT}/waxball-pop.png` });

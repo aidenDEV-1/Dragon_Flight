@@ -33,6 +33,7 @@ import { onEnemyBulletHit, spawnShip, updateEnemy } from '../entities/enemies';
 import { spawnMines } from '../entities/mines';
 import { HazardLayer } from '../entities/hazards';
 import { type EnemyBulletSpec, getEnemyState, type World } from '../entities/world';
+import { type WaxShotData, WaxShots } from '../entities/waxShots';
 import { DEFENDER, defenderChargeProgress, isInvulnerableKind, type ShipKind } from '../logic/enemyStats';
 import { SNIPER, sniperCapApplies } from '../logic/sniper';
 import { applyHit, isInvincible } from '../logic/playerHealth';
@@ -155,6 +156,7 @@ export class GameScene extends Phaser.Scene {
   private hud!: Hud;
   private world!: World;
   private hazards!: HazardLayer;
+  private waxShots!: WaxShots;
   // reset in create(): the scene instance is reused, so a stale boss would leak into the next run
   private boss!: Boss | null;
   private bossBar!: BossBar;
@@ -265,6 +267,10 @@ export class GameScene extends Phaser.Scene {
     return polygonHitsCircle(this.playerHitbox(), b.center.x, b.center.y, b.halfWidth);
   };
 
+  /** waves are wide bands (box), the rest round */
+  private playerHitsWax = (_p: unknown, o: unknown): boolean =>
+    ((o as Sprite).getData('wax') as WaxShotData | undefined)?.kind === 'wave' ? this.playerHitsRect(_p, o) : this.playerHitsCircle(_p, o);
+
   /** boss overlaps: the arcade body is only the box around the dragon's hit shape */
   private bulletHitsBoss = (_b: unknown, bullet: unknown): boolean => {
     const shape = this.boss?.hitShape();
@@ -299,6 +305,7 @@ export class GameScene extends Phaser.Scene {
     const final = isUltFinal(lv);
     if (ultClearsBullets(lv)) {
       for (const b of this.enemyBullets.getChildren() as Sprite[]) if (b.active) b.disableBody(true, true);
+      this.waxShots.clear();
     }
     if (this.boss && !this.boss.isEntering(now)) {
       this.damageBoss(this.boss.health.maxHp * (final ? ULT_FINAL_BOSS_RATIO : ULT_BOSS_DAMAGE_RATIO), now, true);
@@ -472,6 +479,7 @@ export class GameScene extends Phaser.Scene {
 
     this.diff = getDifficulty(this.prevCycleTime, { bossAlive: false });
     this.hazards = new HazardLayer(this);
+    this.waxShots = new WaxShots(this);
     this.world = {
       scene: this,
       player: this.player,
@@ -480,6 +488,7 @@ export class GameScene extends Phaser.Scene {
       difficulty: () => this.diff,
       fireEnemyBullet: (spec) => this.fireEnemyBullet(spec),
       hazards: this.hazards,
+      wax: this.waxShots,
       bossesDefeated: () => this.run.bossesDefeated,
       bossAlive: () => this.boss !== null,
       sinceBossKillMs: () => this.run.elapsedMs - this.run.lastBossKillAtMs,
@@ -500,6 +509,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, this.playerHitsCircle, this); // UFO bodies are circles
     this.physics.add.overlap(this.player, this.enemyBullets, this.onPlayerHitBullet, this.playerHitsCircle, this);
+    this.physics.add.overlap(this.player, this.waxShots.group, this.onPlayerHitWax, this.playerHitsWax, this);
     this.physics.add.overlap(this.player, this.powerups, this.onPlayerGetPowerup, undefined, this);
     this.physics.add.overlap(this.player, this.coins, this.onPlayerGetCoin, undefined, this);
 
@@ -647,6 +657,7 @@ export class GameScene extends Phaser.Scene {
         this.bloodDrip.emitParticleAt(p.x, p.y, 1);
       }
     }
+    this.waxShots.update(now, dt);
     this.hazards.update(
       now,
       this.player,
@@ -658,6 +669,7 @@ export class GameScene extends Phaser.Scene {
     this.recycleOffscreen(this.playerBullets);
     this.recycleOffscreen(this.enemies);
     this.recycleOffscreen(this.enemyBullets);
+    this.recycleOffscreen(this.waxShots.group);
     this.updateMagnet(this.coins);
     this.updateMagnet(this.powerups);
     this.recycleOffscreen(this.powerups);
@@ -1042,6 +1054,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(400, 0.01);
     this.bossColliders.forEach((c) => c.destroy());
     this.bossColliders = [];
+    this.waxShots.clear(); // the waxball's shots go with it (the pop covers it)
     // fortress drones leave with their boss (no kill credit, no coins)
     for (const e of this.enemies.getChildren() as Sprite[]) {
       if (e.active && getEnemyState(e).kind === 'drone') e.disableBody(true, true);
@@ -1063,6 +1076,7 @@ export class GameScene extends Phaser.Scene {
     // no kill credit, no coins
     for (const e of this.enemies.getChildren() as Sprite[]) if (e.active) e.disableBody(true, true);
     for (const b of this.enemyBullets.getChildren() as Sprite[]) if (b.active) b.disableBody(true, true);
+    this.waxShots.clear();
     this.hud.banner('GOLD FESTIVAL!', this.run.elapsedMs);
   }
 
@@ -1335,6 +1349,14 @@ export class GameScene extends Phaser.Scene {
     const bullet = bulletObj as Sprite;
     if (!bullet.active) return;
     bullet.disableBody(true, true);
+    this.damagePlayer();
+  }
+
+  private onPlayerHitWax(_playerObj: unknown, shotObj: unknown): void {
+    const shot = shotObj as Sprite;
+    if (!shot.active) return;
+    // a wave keeps coming down (the hit's invincibility keeps it from hitting every frame)
+    if ((shot.getData('wax') as WaxShotData).kind !== 'wave') shot.disableBody(true, true);
     this.damagePlayer();
   }
 
