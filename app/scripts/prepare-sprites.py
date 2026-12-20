@@ -9,6 +9,7 @@ Needs Pillow and numpy. Outputs are committed so the game build never needs Pyth
 - screen backgrounds (title / shop / hall of fame) are fitted to the 720x768 screen as JPEG in app/public/assets/screens/
 - the boss dragon is cut from design-assets/dragon-boss-*.png into app/src/assets/boss/ (gitignored: it has the user's photo), its red body recoloured black
 - dragon skins (jade / ice / ember / pearl / obsidian) are copied from design-assets/dragon-variants/ into app/public/assets/skins/<skin>/ (same names and sizes as the violet sprites) with a hue-turned leaf
+- the waxball boss (2026-12-20): 5 HP stages cut from design-assets/waxball-boss-full-face-evolution-sheet.png into app/src/assets/boss/waxball-1..5.png (gitignored: a real face), its 3 skill sprites into app/public/assets/sprites/wax-*.png
 - the shop (2026-12-18): the reference background / egg / shield / orb from reference/sky_adventure_shop_source/, 512px dragon portraits for 3 stages and the stage 2-3 flight frames per skin
 """
 import base64
@@ -227,6 +228,17 @@ DMG_BROW_Y = 1110  # source row: drips start only from streak ends below the bro
 DMG_CRACKS = ((200, 620, 3), (880, 620, 3), (900, 1180, 3), (180, 1180, 4), (330, 760, 4), (750, 760, 4), (540, 560, 4))
 DMG_FACE_HOLE = (545, 1160, 125)  # source circle with no cracks (the face)
 BOSS_BLOOD_OUT = ROOT / 'app' / 'src' / 'assets' / 'boss'  # boss-dragon-blood-{1..4}.png
+# Waxball boss (2026-12-20-waxball-boss D02): the sheet has 5 balls (100/75/50/25/0% HP) on an opaque navy background
+WAX_SHEET = 'waxball-boss-full-face-evolution-sheet.png'  # 2004x785 RGBA, alpha all 255
+WAX_RUNS = ((6, 398), (400, 788), (791, 1181), (1185, 1579), (1583, 1995))  # x ranges of the 5 balls (measured)
+WAX_ROWS = (150, 700)  # y range holding every ball (the HP labels are above 100)
+WAX_TEX = 424  # square texture px (2x); app/src/logic/waxball.ts WAXBALL.textureSize
+WAX_OUT = ROOT / 'app' / 'src' / 'assets' / 'boss'  # waxball-{1..5}.png (gitignored)
+WAX_SKILLS = (  # (source in design-assets/waxball-boss-skills/, output in OUT, box in 1x units)
+    ('shell-shard.png', 'wax-shard.png', (34, 38)),
+    ('split-capsule.png', 'wax-capsule.png', (44, 58)),
+)
+WAX_WAVE = ('press-wave.png', 'wax-wave.png', (300, 66))  # stretched to the box: the game sizes each wave piece itself
 
 # Screen backgrounds (codex art without text): the game draws the text on top. JPEG, committed.
 SCREENS_OUT = ROOT / 'app' / 'public' / 'assets' / 'screens'
@@ -447,6 +459,55 @@ def boss_face_blood(box):
         path = BOSS_BLOOD_OUT / f'boss-dragon-blood-{i + 1}.png'
         out.save(path)
         print(path.name, out.size, 'blood px', int((np.array(out)[..., 3] > 0).sum()))
+
+
+def waxball_cut(sheet, x0, x1):
+    """One ball of the sheet: navy pixels connected to the crop's corners become transparent (dark hair inside stays)."""
+    y0, y1 = WAX_ROWS
+    crop = np.asarray(sheet.crop((x0 - 4, y0, x1 + 4, y1)).convert('RGB')).astype(int)
+    r, g, b = crop[..., 0], crop[..., 1], crop[..., 2]
+    navy = (0.3 * r + 0.59 * g + 0.11 * b < 45) & (b >= r)
+    # Image.new (not fromarray): ImageDraw.floodfill silently does nothing on a read-only fromarray image
+    m = Image.new('L', (crop.shape[1], crop.shape[0]))
+    m.putdata(np.where(navy, 0, 255).astype(np.uint8).ravel().tolist())
+    for c in ((0, 0), (m.width - 1, 0), (0, m.height - 1), (m.width - 1, m.height - 1)):
+        ImageDraw.floodfill(m, c, 128)
+    alpha = Image.fromarray(np.where(np.array(m) == 128, 0, 255).astype(np.uint8))
+    alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2))  # no navy halo, soft edge
+    im = Image.fromarray(crop.astype(np.uint8)).convert('RGBA')
+    im.putalpha(alpha)
+    # gap=1: thin specks of the neighbouring ball sit only 2-3 columns off the edge
+    return trim(drop_slivers(clean(im), gap=1))
+
+
+def waxball_frames():
+    src = SRC / WAX_SHEET
+    if not src.exists():
+        print('skip waxball (no', src.name, ')')
+        return
+    sheet = Image.open(src)
+    WAX_OUT.mkdir(parents=True, exist_ok=True)
+    for i, (x0, x1) in enumerate(WAX_RUNS):
+        ball = waxball_cut(sheet, x0, x1)
+        if ball.width > WAX_TEX or ball.height > WAX_TEX:
+            ball = fit(ball, WAX_TEX, WAX_TEX)
+        canvas = Image.new('RGBA', (WAX_TEX, WAX_TEX), (0, 0, 0, 0))
+        # the ball's centre stays at the canvas centre: the squashed stages shrink around it
+        canvas.alpha_composite(ball, ((WAX_TEX - ball.width) // 2, (WAX_TEX - ball.height) // 2))
+        path = WAX_OUT / f'waxball-{i + 1}.png'
+        canvas.save(path)
+        print(path.name, canvas.size, 'ball', ball.size)
+
+
+def wax_skills():
+    d = SRC / 'waxball-boss-skills'
+    if not d.exists():
+        print('skip wax skills (no', d.name, ')')
+        return
+    for name, out, (w, h) in WAX_SKILLS:
+        save(out, fit(trim(clean(Image.open(d / name))), w * DENSITY, h * DENSITY))
+    name, out, (w, h) = WAX_WAVE
+    save(out, trim(clean(Image.open(d / name))).resize((w * DENSITY, h * DENSITY), Image.LANCZOS))
 
 
 def cover_screen(im):
@@ -676,6 +737,8 @@ def main():
     ufo_sprites()
     box = boss_dragon()
     boss_face_blood(box)
+    waxball_frames()
+    wax_skills()
     screen_backgrounds()
     if REF.exists():
         shop_screen()
