@@ -6,4 +6,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | 그림 → 순수 로직 → 보스 교체·피격·죽음 연출 → 공격(부채탄·방울) → 공격(압착파·튕기는 공) | [P01](../phases/2026-12-20-waxball-boss/P01-waxball-boss/phase.md) |
+| P01 | `done` | 그림 → 순수 로직 → 보스 교체·피격·죽음 연출 → 공격(부채탄·방울) → 공격(압착파·튕기는 공) | [P01](../phases/2026-12-20-waxball-boss/P01-waxball-boss/phase.md) |

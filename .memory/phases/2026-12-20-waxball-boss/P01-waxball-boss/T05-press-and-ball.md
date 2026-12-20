@@ -216,4 +216,4 @@ Task: T05-press-and-ball
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 66c9af8

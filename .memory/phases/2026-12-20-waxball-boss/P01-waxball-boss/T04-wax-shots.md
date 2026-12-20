@@ -318,4 +318,4 @@ Task: T04-wax-shots
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 5b4f8c5
