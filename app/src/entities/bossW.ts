@@ -1,5 +1,5 @@
 import { bossIntervalFactor } from '../logic/boss';
-import { capsuleXs, fanVelocity, WAXBALL, waxAttackAt, waxAttackMs, waxDriftBounds, type WaxAttack } from '../logic/waxball';
+import { ballLaunch, capsuleXs, fanVelocity, pressSegments, WAXBALL, waxAttackAt, waxAttackMs, waxDriftBounds, type WaxAttack } from '../logic/waxball';
 import type { Boss } from './boss';
 import type { World } from './world';
 
@@ -25,7 +25,8 @@ export function updateBossW(world: World, boss: Boss, _dtMs: number): void {
 function startWaxAttack(world: World, boss: Boss, kind: WaxAttack): void {
   if (kind === 'fan') shellFan(world, boss);
   else if (kind === 'capsule') waxCapsules(world, boss);
-  // 'press' and 'ball': T05 (until then the turn is a pause)
+  else if (kind === 'press') pressWaves(world, boss);
+  else bouncingBall(world, boss);
 }
 
 /** 5 pink lines from the mouth, then volleys of 5 spinning shards along them */
@@ -57,4 +58,29 @@ function waxCapsules(world: World, boss: Boss): void {
   for (const x of capsuleXs(world.player.x, C.count[phase])) {
     world.wax.dropCapsule(s.x, fromY, x, fromY + C.dropPx, world.now(), C.pieces[phase]);
   }
+}
+
+/** the boss flattens; two waves, the first with a gap on the left, the next on the right, each warned in pink */
+function pressWaves(world: World, boss: Boss): void {
+  const P = WAXBALL.press;
+  const phase = boss.health.phase;
+  const now = world.now();
+  boss.pressAtMs = now; // Boss.syncWax squashes the drawing (pressSquash)
+  const y = boss.sprite.y + P.startDy;
+  const alive = () => boss.alive;
+  P.gaps.forEach((gapX, j) => {
+    const at = now + P.firstAtMs + j * P.waveGapMs;
+    const segs = pressSegments(gapX, P.gapHalf[phase]);
+    world.wax.warnPress(segs, y, at - P.warnMs, at, alive);
+    world.wax.at(at, () => world.wax.sendWave(segs, y, P.speed[phase]), alive);
+  });
+}
+
+/** one diagonal shot toward the player's side; it bounces off the side walls and grows */
+function bouncingBall(world: World, boss: Boss): void {
+  const B = WAXBALL.ball;
+  if (world.wax.count('ball') >= B.maxAlive[boss.health.phase]) return;
+  const s = boss.sprite;
+  const v = ballLaunch(s.x, world.player.x);
+  world.wax.launchBall(s.x, s.y + boss.mouthOffsetY, v.vx, v.vy, B.radius0);
 }

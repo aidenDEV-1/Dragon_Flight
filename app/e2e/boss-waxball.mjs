@@ -66,6 +66,51 @@ await t.sleep(80);
 const half = await t.game((s) => { const [lo] = s.boss.waxImages; return { lo: lo.texture.key, sx: lo.scaleX, sy: lo.scaleY, burst: s.waxBurst.getAliveParticleCount() }; });
 await t.page.screenshot({ path: `${OUT}/waxball-half.png` });
 t.check('50% hp: stage 3 image, flatter, a round chip burst', (half.lo === 'boss-waxball-3' || half.lo === 'boss-w') && half.sy < half.sx && half.burst > 0, half);
+// two-sided press (P2 order: fan, capsule, press, ball)
+const ratio0 = await t.game((s) => { s.waxShots.clear(); const [lo] = s.boss.waxImages; return lo.scaleX / lo.scaleY; });
+await t.game((s) => { s.boss.waxIndex = 2; s.boss.timers.waxNext = s.run.elapsedMs; return 1; });
+await t.sleep(300);
+const pr = await t.game((s) => { const [lo] = s.boss.waxImages; return { at: s.boss.pressAtMs, ratio: lo.scaleX / lo.scaleY, warns: s.waxShots.warnCount(s.run.elapsedMs) }; });
+t.check('press: the boss flattens and the danger zones light up', pr.at !== null && pr.ratio >= ratio0 * 1.1 && pr.warns === 1, { ratio0, pr });
+await t.sleep(950);
+const waves = await t.game((s) => s.waxShots.group.getChildren().filter((x) => x.active && x.getData('wax').kind === 'wave').map((x) => ({ x: x.x, w: x.displayWidth })).sort((p, q) => p.x - q.x));
+await t.page.screenshot({ path: `${OUT}/waxball-press.png` });
+const near = (v, w) => Math.abs(v - w) <= 2;
+t.check('the first wave comes down in two pieces, the gap on the left',
+  waves.length === 2 && near(waves[0].x, 83.5) && near(waves[1].x, 518.5) && near(waves[0].w, 167) && near(waves[1].w, 403), waves);
+// a wave hurts and keeps going
+const hpW = await t.game((s) => { s.waxShots.clear(); s.boss.timers.waxNext = 1e12; s.run.health = { ...s.run.health, invincibleUntilMs: 0, shield: false }; s.player.setPosition(100, 650); s.waxShots.sendWave([[0, 300]], 610, 220); return s.run.health.hp; });
+await t.sleep(300);
+const waveHit = { hpW, hp: await t.game((s) => s.run.health.hp), waves: await wax('wave') };
+t.check('a wave hurts and keeps going', waveHit.hp === hpW - 1 && waveHit.waves === 1, waveHit);
+// the gap is safe
+const hpG = await t.game((s) => { s.waxShots.clear(); s.run.health = { ...s.run.health, invincibleUntilMs: 0, shield: false }; s.player.setPosition(242, 650); s.waxShots.sendWave([[0, 167], [317, 720]], 610, 220); return s.run.health.hp; });
+await t.sleep(400);
+const hpG1 = await t.game((s) => s.run.health.hp);
+t.check('standing in the gap is safe', hpG1 === hpG, { hpG, hpG1 });
+await t.game((s) => { s.run.health = { ...s.run.health, invincibleUntilMs: 1e12 }; s.waxShots.clear(); return 1; });
+// the bouncing waxball
+await t.game((s) => { s.player.setPosition(120, 650); s.waxShots.clear(); s.boss.waxIndex = 3; s.boss.timers.waxNext = s.run.elapsedMs; return 1; });
+await t.sleep(150);
+const ball = await t.game((s) => { const b = s.waxShots.group.getChildren().find((x) => x.active && x.getData('wax').kind === 'ball'); const d = b?.getData('wax').ball; return { n: s.waxShots.count('ball'), vx: d?.vx, vy: d?.vy, key: b?.texture.key, w: b?.displayWidth }; });
+t.check('ball: one complete waxball flies down-left toward the player',
+  ball.n === 1 && ball.vx < 0 && ball.vy > 0 && (ball.key === 'boss-waxball-1' || ball.key === 'boss-w') && ball.w >= 28 && ball.w <= 34, ball);
+await t.game((s) => { s.boss.waxIndex = 3; s.boss.timers.waxNext = s.run.elapsedMs; return 1; });
+await t.sleep(50);
+const one = await wax('ball');
+t.check('P2 keeps one ball at a time', one === 1, one);
+await t.game((s) => { s.boss.timers.waxNext = 1e12; const b = s.waxShots.group.getChildren().find((x) => x.active && x.getData('wax').kind === 'ball'); const d = b.getData('wax'); d.ball = { ...d.ball, x: d.ball.r + 2 }; return 1; });
+await t.sleep(100);
+const bounce = await t.game((s) => { const b = s.waxShots.group.getChildren().find((x) => x.active && x.getData('wax').kind === 'ball'); return b ? { vx: b.getData('wax').ball.vx, r: b.getData('wax').ball.r } : null; });
+await t.page.screenshot({ path: `${OUT}/waxball-ball.png` });
+t.check('it bounces off the wall and grows', bounce && bounce.vx > 0 && bounce.r > 14 * 1.25, bounce);
+// FINAL phase fps
+await t.game((s) => { s.waxShots.clear(); s.boss.health = { ...s.boss.health, hp: s.boss.health.maxHp * 0.2, phase: 'P2', invulnUntilMs: 0 }; s.onBossDamaged(s.boss.hit(1, s.run.elapsedMs)); return 1; });
+const fps = [];
+for (let i = 0; i < 8; i += 1) { await t.sleep(1000); fps.push(Math.round(await t.game((s) => s.game.loop.actualFps))); }
+const finalInfo = await t.game((s) => ({ phase: s.boss.health.phase, shots: s.waxShots.count() }));
+await t.page.screenshot({ path: `${OUT}/waxball-final.png` });
+t.check('FINAL waxball fps', finalInfo.phase === 'FINAL' && Math.min(...fps) >= 55, { fps, finalInfo });
 // death: crushed flat, then the pop
 await t.game((s) => { s.boss.timers.waxNext = s.run.elapsedMs; return 1; }); // an attack under way
 await t.sleep(200);

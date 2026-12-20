@@ -1,6 +1,6 @@
 # Task: T05 양면 압착파 · 튕기며 커지는 왁뿌볼 + 전체 검증
 
-## Status: pending
+## Status: done
 
 ## Goal
 왁뿌볼의 나머지 두 공격을 넣는다.
@@ -207,7 +207,13 @@ Task: T05-press-and-ball
   the side walls and grows (one at a time in P2, two in FINAL)
 ```
 
+## 실행 중 바뀐 점
+- e2e의 파도 피해·틈 체크 동안 `timers.waxNext = 1e12`로 공격을 멈췄다(압착파가 예약한 다음 공격이 끼어들지 않게).
+- README: 보스 설명을 3종(포격함 → 왁뿌볼 → 요새)과 체력 350/525/600으로 고쳤다. 패턴 파일 표와 e2e 묶음 목록에 왁뿌볼을 넣었다.
+- 전체 e2e에서 `combat`의 "2 unlock schedule"이 한 번 실패했다(125초 구간에서 지뢰가 우연히 안 나옴). 단독 2회 통과.
+- FINAL fps: 8초 동안 최소 60.
+
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
