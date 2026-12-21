@@ -12,4 +12,4 @@
 ## Phases
 | Phase | Status | Summary | Blueprint |
 | :--- | :--- | :--- | :--- |
-| P01 | `in_progress` | API bossScore 수정 + 랭킹 클라이언트 → 게임오버 전송·명예의 전당 사내 순위 → Azure 스크립트(로그인·셋업·배포) → Pages 내리기·문서 | [P01](../phases/2026-12-21-azure-entra-deploy/P01-azure-entra-deploy/phase.md) |
+| P01 | `done` | API bossScore 수정 + 랭킹 클라이언트 → 게임오버 전송·명예의 전당 사내 순위 → Azure 스크립트(로그인·셋업·배포) → Pages 내리기·문서 | [P01](../phases/2026-12-21-azure-entra-deploy/P01-azure-entra-deploy/phase.md) |
