@@ -18,14 +18,16 @@ const wax = (k) => t.game((s, a) => s.waxShots.count(a ?? undefined), k ?? null)
 await t.sleep(2200); // entering
 // wax chips, no blood: stand under it and shoot
 await t.game((s) => { s.player.setPosition(s.boss.sprite.x, 650); s.run.nextFireAtMs = 0; return 1; });
-await t.sleep(900); // the shots need ~0.7s to reach it from y 650
+// the shots need ~0.7s to reach it from y 650; chips live under 0.4s, so wait for them instead of sampling once
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.getScene('Game').waxChips.getAliveParticleCount() > 0, null, { timeout: 3000, polling: 'raf' }).catch(() => {});
 const hit = await t.game((s) => ({ chips: s.waxChips.getAliveParticleCount(), blood: s.blood.getAliveParticleCount(), squish: s.run.elapsedMs - s.boss.squishAtMs, hp: s.boss.health.hp, max: s.boss.health.maxHp }));
 await t.page.screenshot({ path: `${OUT}/waxball-hit.png` });
 t.check('hits throw short wax chips (no blood) and squeeze the ball', hit.chips > 0 && hit.blood === 0 && hit.squish < 400 && hit.hp < hit.max, hit);
-await t.game((s) => { s.run.nextFireAtMs = 1e12; s.playerBullets.getChildren().forEach((x) => x.active && x.disableBody(true, true)); return 1; });
-await t.sleep(400);
-const life = await t.game((s) => s.waxChips.getAliveParticleCount());
-t.check('the chips are gone within 0.4s', life === 0, life);
+const stopMs = await t.game((s) => { s.run.nextFireAtMs = 1e12; s.playerBullets.getChildren().forEach((x) => x.active && x.disableBody(true, true)); return s.run.elapsedMs; });
+// judged on game time: under load 0.4s of wall time can be less game time
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.getScene('Game').waxChips.getAliveParticleCount() === 0, null, { timeout: 3000, polling: 'raf' }).catch(() => {});
+const life = await t.game((s, a) => ({ alive: s.waxChips.getAliveParticleCount(), gameMs: Math.round(s.run.elapsedMs - a) }), stopMs);
+t.check('the chips are gone within 0.4s', life.alive === 0 && life.gameMs <= 450, life);
 // a wax shard hurts
 const hp0 = await t.game((s) => { s.run.health = { ...s.run.health, invincibleUntilMs: 0, shield: false }; s.waxShots.fireShard(s.player.x, s.player.y - 30, 0, 200); return s.run.health.hp; });
 await t.sleep(250);

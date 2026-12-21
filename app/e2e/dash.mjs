@@ -34,12 +34,15 @@ t.check('HUD dash bar empty after use', bar0 <= 2, bar0);
 await t.game((s) => { s.player.setPosition(150, 600); return 1; });
 await t.page.keyboard.down('ArrowRight');
 await t.sleep(30);
-const y0 = await t.game((s) => s.player.x);
+const cd0 = await t.game((s) => ({ x: s.player.x, ms: s.run.elapsedMs, readyAt: s.run.dash.readyAtMs }));
 await t.page.keyboard.press('Shift');
 await t.sleep(150);
 await t.page.keyboard.up('ArrowRight');
-const y1 = await t.game((s) => s.player.x);
-t.check('no dash during cooldown (normal move only)', y1 - y0 < 70, { moved: Math.round(y1 - y0) });
+const cd1 = await t.game((s) => ({ x: s.player.x, ms: s.run.elapsedMs, readyAt: s.run.dash.readyAtMs, dashing: s.run.dash.activeUntilMs > s.run.elapsedMs }));
+// judged on game time: normal move is 450px/s, so a slow frame under load may move more than a fixed pixel limit
+const normalMax = (450 * (cd1.ms - cd0.ms)) / 1000 + 15;
+t.check('no dash during cooldown (normal move only)', cd1.readyAt === cd0.readyAt && !cd1.dashing && cd1.x - cd0.x <= normalMax,
+  { moved: Math.round(cd1.x - cd0.x), normalMax: Math.round(normalMax), readyAt: [cd0.readyAt, cd1.readyAt] });
 
 // 4. no direction → nothing, cooldown not spent
 await t.sleep(3000);

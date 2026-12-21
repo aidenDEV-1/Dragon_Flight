@@ -95,8 +95,9 @@ const i3 = await t.game((s) => s.run.elapsedMs);
 t.check('boss intro ends and the game resumes', i2.left === 0 && !i2.paused && !i2.shown && i3 > i2.ms, { ...i2, i3 });
 // dragon: 4-frame wing animation, 56px tall, trapezoid hitbox (bullets on the wing miss, on the chest hit)
 const dragon = await t.game((s) => ({ key: s.player.texture.key, h: s.player.height, anim: s.player.anims.currentAnim?.key, bw: s.player.body.width, bh: s.player.body.height }));
-await t.sleep(300);
-const frame2 = await t.game((s) => s.player.texture.key);
+// a single sample 300ms later can land on the same frame again (the cycle repeats), so watch for any other frame for up to 1s
+const frame2 = await t.page.waitForFunction((k) => { const key = window.__SKY_GAME__.scene.getScene('Game').player.texture.key; return key !== k && key; }, dragon.key, { timeout: 1000, polling: 20 })
+  .then((h) => h.jsonValue()).catch(() => dragon.key);
 await t.game((s) => {
   s.enemyBullets.getChildren().forEach((b) => b.active && b.disableBody(true, true));
   s.run.health = { ...s.run.health, hp: 3, invincibleUntilMs: 0, shield: false };

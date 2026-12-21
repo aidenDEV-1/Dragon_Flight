@@ -2,10 +2,15 @@
 import { open, OUT, setTime } from './lib.mjs';
 const t = await open();
 await t.start();
-await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; return 1; });
+// time charge alone: no spawns, no fire (each kill adds +2%), rate measured on game time (wall time drifts under load)
+await t.game((s) => { s.run.health.invincibleUntilMs = 1e12; s.run.spawnAccumulatorMs = -1e12; s.run.nextFireAtMs = 1e12; return 1; });
+const tc0 = await t.game((s) => ({ g: s.run.ultGauge, ms: s.run.elapsedMs }));
 await t.sleep(2000);
-const g1 = await t.game((s) => s.run.ultGauge);
-t.check('time charges ~1%/s', g1 > 1.5 && g1 < 3, g1);
+const tc1 = await t.game((s) => ({ g: s.run.ultGauge, ms: s.run.elapsedMs }));
+const g1 = tc1.g;
+const perSec = ((tc1.g - tc0.g) * 1000) / Math.max(1, tc1.ms - tc0.ms);
+t.check('time charges ~1%/s', perSec > 0.9 && perSec < 1.1 && tc1.ms - tc0.ms > 500, { perSec, gameMs: Math.round(tc1.ms - tc0.ms) });
+await t.game((s) => { s.run.spawnAccumulatorMs = 0; s.run.nextFireAtMs = 0; return 1; });
 await t.page.keyboard.press('Space');
 await t.sleep(100);
 const notUsed = await t.game((s) => s.run.ultGauge);
@@ -32,7 +37,12 @@ await t.page.keyboard.press('r');
 await t.sleep(50);
 const rGauge = await t.game((s) => s.run.ultGauge);
 t.check('R no longer fires the ultimate', rGauge >= 99, rGauge);
-await t.game((s) => { s.run.health.invincibleUntilMs = 0; return 1; });
+// two parked enemy bullets far from the player: the ultimate must leave them (live bullets may leave the screen on their own under load)
+await t.game((s) => {
+  s.run.health.invincibleUntilMs = 0;
+  window.__parked = [[40, 120], [680, 120]].map(([x, y]) => s.fireEnemyBullet({ x, y, angleRad: Math.PI / 2, speed: 0, size: 'small' }));
+  return 1;
+});
 const before = await t.game((s) => ({
   onScreen: s.enemies.getChildren().filter((e) => e.active && e.y >= -20 && e.y <= 820 && e.getData('state').kind !== 'sniper').length,
   kills: s.run.kills, bullets: s.enemyBullets.countActive(true), ready: s.hud.ultReady.visible, readyText: s.hud.ultReady.text,
@@ -42,7 +52,7 @@ await t.sleep(50);
 const after = await t.game((s) => ({
   onScreen: s.enemies.getChildren().filter((e) => e.active && e.y >= -20 && e.y <= 820 && e.getData('state').kind !== 'sniper').length,
   kills: s.run.kills, gauge: s.run.ultGauge, inv: s.run.health.invincibleUntilMs - s.run.elapsedMs,
-  bullets: s.enemyBullets.countActive(true), flash: s.hud.flashText.text,
+  bullets: s.enemyBullets.countActive(true), flash: s.hud.flashText.text, parked: window.__parked.filter((b) => b && b.active).length,
 }));
 const sniperAlive = await t.game((s, id) => s.enemies.getChildren().some((e) => e.active && e.getData('state').spawnId === id), sniperId);
 t.check('SPACE! shown at 100%', before.ready && before.readyText === 'SPACE!', before);
@@ -55,7 +65,8 @@ await t.page.screenshot({ path: `${OUT}/ultimate-wave.png` });
 await t.sleep(1100);
 const waveGone = await t.game((s) => s.ultWave.visible || s.ultFlame.visible);
 t.check('ultimate shockwave and dragon flame rise, then fade', wave.visible && wave.flame && wave.flameY < -100 && wave.since > 200 && wave.since < 600 && waveGone === false, { wave, waveGone });
-t.check('enemy bullets kept', before.bullets === 0 || after.bullets > 0, { before: before.bullets, after: after.bullets });
+t.check('enemy bullets kept', after.parked === 2, { parked: after.parked, before: before.bullets, after: after.bullets });
+await t.game(() => { window.__parked.forEach((b) => b && b.active && b.disableBody(true, true)); return 1; });
 t.check('sniper survives the ultimate', sniperAlive, { sniperId });
 // stored charges: usable below 100% (gauge untouched), a full gauge is spent first, label hidden at zero
 await t.game((s) => { s.run.ultGauge = 30; s.run.ultCharges = 2; return 1; });
