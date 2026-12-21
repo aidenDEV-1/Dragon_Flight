@@ -2,11 +2,12 @@
 
 사내 전용 2D 종스크롤 슈팅 게임과 Entra ID 기반 랭킹.
 
-**바로 플레이:** https://aidendev-1.github.io/Dragon_Flight/ (설치 없이 브라우저에서 실행, `main`에 push하면 자동 갱신)
+**플레이:** 회사 Azure에 배포된 주소에서 회사 계정으로 로그인해 실행합니다(아래 [회사 Azure 배포](#회사-azure-배포-entra-id-로그인-전용)). 공개 GitHub Pages 사이트는 없앴습니다.
 
 - `app/` — Phaser 3 + TypeScript + Vite 게임 클라이언트
 - `api/` — Azure Functions(Node v4 모델, TypeScript) 랭킹 API, Azure Table Storage 저장
-- `app/staticwebapp.config.json` — Azure Static Web Apps 라우팅/인증 설정
+- `app/staticwebapp.config.json` — Azure Static Web Apps 라우팅/인증 설정 (`<TENANT_ID>`는 배포 때 배포본에만 채움)
+- `scripts/azure/` — Azure 로그인·셋업·배포 스크립트
 
 ## 요구사항
 
@@ -30,7 +31,8 @@ npm run dev        # 게임만 (Vite, http://localhost:5180) — 로그인·랭�
 npm run dev:full   # 배포 환경 흉내: Azurite + Functions + Vite + SWA 에뮬레이터(http://localhost:4280)
 ```
 
-- 지금은 **로컬 전용 모드**입니다. 최고 기록은 브라우저(localStorage)에만 저장되고, 로그인·서버 랭킹은 배포 단계에서 연결합니다(`api/` 코드는 보존).
+- 로컬 `npm run dev`에는 API가 없어 명예의 전당 '순위' 탭에 "랭킹을 불러올 수 없습니다"가 나옵니다(게임은 정상). 사내 랭킹까지 보려면 `npm run dev:full`(SWA 에뮬레이터 + Functions + Azurite)을 씁니다.
+- 코인·스킨·상점·'기록' 탭·브라우저 최고 기록은 브라우저(localStorage)에 저장됩니다. 사내 랭킹(직원별 최고 점수)만 서버(Table Storage)에 저장됩니다.
 - `dev:full` 사용 시 SWA 에뮬레이터 로그인 폼에서 `User ID`가 사용자 식별 키, `Username`이 표시 이름이 됩니다. 로컬 에뮬레이터는 아무 사용자나 로그인시켜 주므로 회사 테넌트 제한은 검증되지 않습니다.
 
 ## 조작
@@ -104,12 +106,23 @@ npm --prefix app run e2e -- mines   # 특정 묶음만: weapon-powerups, ultimat
 - 스크린샷은 `app/e2e/out/`에 저장됩니다(git 제외).
 - 환경변수: `CHROME_PATH`(기본 macOS Chrome 경로), `E2E_URL`(기본 `http://localhost:5180/`), `E2E_OUT`.
 
-## 배포 메모 (아직 범위 밖)
+## 회사 Azure 배포 (Entra ID 로그인 전용)
 
-- 게임 화면만 GitHub Pages로 게시한다(.github/workflows/pages.yml). 랭킹·로그인(API)은 아직 범위 밖이다.
-- Azure Static Web Apps **Standard** 플랜 (커스텀 Entra 공급자는 Standard 전용)
-- 회사 테넌트 단일 테넌트 App Registration 생성 → 리디렉션 URI `https://<host>/.auth/login/aad/callback`
-- SWA 앱 설정: `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `STORAGE_CONNECTION_STRING`, `BEST_SCORES_TABLE`
-- `app/staticwebapp.config.json`의 `<TENANT_ID>`를 회사 테넌트 ID로 교체
-- 랭킹 이름은 `userDetailsClaim: "name"` 설정으로 Entra 실명을 사용합니다. 배포 후 한 번 로그인해 랭킹에 실명이 보이는지 확인하세요 (`알 수 없음`이 보이면 토큰에 `name` 클레임이 없는 것 — App Registration의 토큰 구성 확인).
-- 기록 관리(삭제·초기화)는 Azure Portal / Storage Explorer에서 `BestScores` 테이블을 직접 편집
+회사 테넌트 계정으로 로그인한 사람만 들어올 수 있습니다(Static Web Apps **Standard** + 단일 테넌트 App Registration, 게스트 포함).
+이 Mac에서 빌드해 올리므로 git에 없는 보스 얼굴 그림(`app/src/assets/boss/`)도 함께 배포됩니다. 공개 GitHub Pages 배포는 없앴습니다.
+
+1. **로그인** — 이 저장소 전용 Azure CLI 프로필(`.azure/`, git 제외)에 저장되어 다른 폴더의 `az` 로그인과 섞이지 않습니다.
+   `npm run azure:login -- <테넌트 ID 또는 도메인> [구독]`
+2. **셋업(처음 한 번, 다시 해도 안전)** — 리소스 그룹·Storage·SWA(Standard, 월 약 9달러)·App Registration·secret·앱 설정을 만듭니다.
+   `npm run azure:setup` (확인 질문에 y. 기본 이름: `dragonflight-rg`, `dragonflight-swa`, SWA 지역 eastasia, Storage koreacentral — `AZ_RG=… AZ_SWA_NAME=…` 등 환경 변수로 변경)
+3. **배포(매번)** — 게임·API를 빌드해 `.deploy/`에 모으고, 테넌트 ID를 배포본 설정에만 넣어 올립니다.
+   `npm run deploy` (빌드·스테이징만 확인: `npm run deploy:dry`)
+4. 출력된 `https://<이름>.azurestaticapps.net`에 회사 계정으로 접속 → 게임 한 판 → 명예의 전당 '순위'에 실명이 보이는지 확인.
+
+- 이 폴더의 VS Code 터미널은 `.vscode/settings.json`으로 `AZURE_CONFIG_DIR=.azure`를 씁니다(새로 연 터미널부터). VS Code Azure 확장(사이드바)은 폴더별로 나뉘지 않지만 배포에는 쓰지 않습니다.
+- `App Registration을 만들 권한이 없습니다`: 테넌트 관리자에게 '애플리케이션 개발자' 역할 또는 앱 생성을 요청하세요.
+- 로그인 때 "관리자 승인 필요"가 뜨면 사용자 동의가 막힌 테넌트입니다. 관리자가 Entra 관리 센터 → 엔터프라이즈 애플리케이션 → `Dragon Flight` → 권한 → 관리자 동의를 누르면 됩니다.
+- 랭킹 이름은 `userDetailsClaim: "name"`(Entra 표시 이름)입니다. `알 수 없음`이 보이면 토큰에 `name` 클레임이 없는 것이니 App Registration의 토큰 구성을 확인하세요.
+- secret은 2년 뒤 만료됩니다: `AZ_ROTATE_SECRET=1 npm run azure:setup`.
+- 기록 관리(삭제·초기화)는 Azure Portal / Storage Explorer에서 `BestScores` 테이블을 직접 편집합니다. 점수는 브라우저가 보낸 처치·생존·보스 점수를 서버가 범위 검사 후 다시 계산합니다(위조 방지는 범위 검사까지).
+- 모두 지우기: `AZURE_CONFIG_DIR=.azure az group delete -n dragonflight-rg` + Entra에서 `Dragon Flight` 앱 삭제.

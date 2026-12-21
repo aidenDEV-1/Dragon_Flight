@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  // relative asset URLs: the build also works under a sub-path (GitHub Pages: /Dragon_Flight/)
+  // relative asset URLs: the build works at any path (Azure Static Web Apps serves it at /)
   base: './',
   resolve: {
     // api/src/domain is pure TS shared with the server (scoring formula, API types)

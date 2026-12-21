@@ -280,4 +280,4 @@ Task: T03-azure-scripts
 ## Progress
 - [x] 구현 완료
 - [x] 검증 통과
-- commit: pending
+- commit: 11d37d3

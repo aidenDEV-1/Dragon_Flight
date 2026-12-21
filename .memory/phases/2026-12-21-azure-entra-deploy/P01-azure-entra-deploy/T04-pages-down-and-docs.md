@@ -1,6 +1,6 @@
 # Task: T04 공개 GitHub Pages 내리기 + 배포 문서
 
-## Status: pending
+## Status: done
 
 ## Goal
 - **Pages 내리기**: 누구나 접속하던 `https://aidendev-1.github.io/Dragon_Flight/`를 내리고, main push 때 다시 게시되지 않게 한다.
@@ -84,7 +84,12 @@ Task: T04-pages-down-and-docs
 - README: login -> setup -> deploy, troubleshooting, clean-up
 ```
 
+## 실행 중 바뀐 점
+- README 5행의 '바로 플레이: GitHub Pages 링크'(이제 404)도 회사 배포 안내로 바꿨다. 청사진에 빠져 있던 곳이다.
+- Pages 끄기: `gh api -X DELETE …/pages` 성공, 조회 404, `https://aidendev-1.github.io/Dragon_Flight/` 404를 확인했다.
+- 전체 e2e: boss-waxball "hits throw short wax chips"(조각 수명 안에 확인하지 못함), dash "no dash during cooldown"이 무작위로 실패했다. 단독 재실행에서 통과와 실패가 섞였다. 이번 변경과 무관(요청 밖 발견으로 보고).
+
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending
