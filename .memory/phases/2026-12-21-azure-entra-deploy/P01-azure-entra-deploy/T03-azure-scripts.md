@@ -1,6 +1,6 @@
 # Task: T03 Azure 로그인 · 셋업 · 배포 스크립트
 
-## Status: pending
+## Status: done
 
 ## Goal
 대상 회사 테넌트로 로그인만 하면 아래 세 명령으로 배포가 끝나게 한다.
@@ -272,7 +272,12 @@ Task: T03-azure-scripts
   deploy:dry stops before Azure
 ```
 
+## 실행 중 바뀐 점
+- 청사진 코드 그대로. 추가 확인:
+  - `swa deploy` 플래그는 가짜 토큰(`SWA_CLI_DEPLOYMENT_TOKEN=dummy`)으로 `--dry-run`을 돌려 확인했다. 플래그가 모두 받아들여졌고, 토큰 검증 단계에서 'deployment_token provided was invalid'로 멈췄다(예상대로). SWA CLI의 `--dry-run`도 배포 바이너리를 띄워 토큰을 검사하므로, 우리 `deploy:dry`는 swa를 부르기 전에 멈춘다.
+  - 저장소 전용 프로필(`.azure/`)은 로그인 전이라 dry-run의 테넌트가 0으로 채워졌다. `~/.azure`의 ms.kpc.or.kr 로그인과 분리된 것을 확인했다.
+
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

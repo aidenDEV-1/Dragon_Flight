@@ -1,0 +1,5 @@
+{
+  // this folder's terminals use the repo's own Azure CLI login (.azure/), separate from other projects
+  "terminal.integrated.env.osx": { "AZURE_CONFIG_DIR": "${workspaceFolder}/.azure" },
+  "terminal.integrated.env.linux": { "AZURE_CONFIG_DIR": "${workspaceFolder}/.azure" }
+}

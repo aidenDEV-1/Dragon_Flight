@@ -14,7 +14,11 @@
     "dev:api": "npm --prefix api start",
     "dev:swa": "swa start http://localhost:5180 --run \"npm --prefix app run dev\" --api-devserver-url http://localhost:7071 --swa-config-location app --port 4280",
     "test": "npm --prefix api test && npm --prefix app test",
-    "build": "npm --prefix api run build && npm --prefix app run build"
+    "build": "npm --prefix api run build && npm --prefix app run build",
+    "azure:login": "bash scripts/azure/login.sh",
+    "azure:setup": "bash scripts/azure/setup.sh",
+    "deploy": "bash scripts/azure/deploy.sh",
+    "deploy:dry": "bash scripts/azure/deploy.sh --dry-run"
   },
   "devDependencies": {
     "@azure/static-web-apps-cli": "^2.1.0",
