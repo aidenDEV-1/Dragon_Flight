@@ -1,6 +1,21 @@
 // Hall of fame records (this browser): counters during a run, saved on game over; shop purchases.
 import { open, OUT } from './lib.mjs';
 const t = await open();
+// the ranking API (Azure) is mocked: ok first, 500 later
+let posted = null;
+let boardStatus = 200;
+const board = {
+  top: [
+    { rank: 1, name: '김용용', score: 182340, kills: 900, survivalMs: 420000 },
+    { rank: 2, name: '테스트', score: 5123, kills: 3, survivalMs: 12500 },
+  ],
+  me: { rank: 2, name: '테스트', score: 5123, kills: 3, survivalMs: 12500 },
+};
+await t.page.route('**/api/leaderboard', (r) => boardStatus === 200 ? r.fulfill({ json: board }) : r.fulfill({ status: boardStatus, body: 'x' }));
+await t.page.route('**/api/scores', (r) => {
+  posted = JSON.parse(r.request().postData() ?? 'null');
+  return r.fulfill({ json: { score: 5123, best: { score: 5123, kills: 3, survivalMs: 12500 }, isNewBest: true, rank: 2 } });
+});
 await t.page.evaluate(() => localStorage.removeItem('skyadventure.hof'));
 await t.start();
 // count: 1 dash, 1 ult, 1 heal pickup, 1 hit
@@ -17,13 +32,21 @@ await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('GameOver'
 await t.sleep(200);
 const hof = await t.page.evaluate(() => JSON.parse(localStorage.getItem('skyadventure.hof')));
 t.check('game over saves rank 1 and the best counters', hof.ranks.length === 1 && hof.best.ults === 1 && hof.best.hits === 2, hof);
+await t.sleep(300);
+const go = await t.page.evaluate(() => window.__SKY_GAME__.scene.getScene('GameOver').rankText.text);
+t.check('game over sends the run (integers) and shows the company rank',
+  posted && Number.isInteger(posted.kills) && Number.isInteger(posted.survivalMs) && Number.isInteger(posted.bossScore) && go.startsWith('사내 순위 2위'), { posted, go });
 // hall of fame screen: rank tab first, click the 기록 tab, ESC back to the title
 await t.page.evaluate(() => { const m = window.__SKY_GAME__.scene; m.stop('GameOver'); m.start('HallOfFame'); });
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('HallOfFame'));
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.getScene('HallOfFame').rankState !== 'loading');
 await t.sleep(200);
-const h1 = await t.page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('HallOfFame'); return { tab: s.tab, bg: s.bg.texture.key, texts: [...s.children.list, ...s.pages.rank.list].filter((o) => o.type === 'Text').map((o) => o.text) }; });
+const h1 = await t.page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('HallOfFame'); return { tab: s.tab, bg: s.bg.texture.key, state: s.rankState, texts: [...s.children.list, ...s.pages.rank.list].filter((o) => o.type === 'Text').map((o) => o.text) }; });
 await t.page.screenshot({ path: `${OUT}/hof-rank.png` });
-t.check('hall of fame opens on the rank tab with the saved run', h1.tab === 'rank' && h1.bg === 'screen-hof-rank' && h1.texts.includes('명예의 전당') && h1.texts.some((x) => x.endsWith('점')), h1);
+t.check('hall of fame rank tab shows the company top 7 and my rank',
+  h1.tab === 'rank' && h1.bg === 'screen-hof-rank' && h1.texts.includes('명예의 전당') && h1.state === 'ready'
+    && h1.texts.includes('1  김용용') && h1.texts.includes('182340') && h1.texts.includes('내 순위 2위 · 5123점')
+    && h1.texts.filter((x) => x === '—').length === 5, h1);
 const hh = () => t.page.evaluate(() => { const h = window.__SKY_GAME__.scene.getScene('HallOfFame').hovers; return { rank: h.rank.amount, records: h.records.amount, back: h.back.amount }; });
 await t.page.mouse.move(430, 676); await t.sleep(250);
 const hh1 = await hh();
@@ -40,9 +63,13 @@ await t.page.keyboard.press('Escape');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));
 t.check('ESC returns to the title', true, '');
 // title: the 2nd panel is the hall of fame entrance; Space opens the guide, Space again starts
+boardStatus = 500;
 await t.page.mouse.click(359, 246);
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('HallOfFame'));
 t.check('title 2nd panel opens the hall of fame', true, '');
+await t.page.waitForFunction(() => window.__SKY_GAME__.scene.getScene('HallOfFame').rankState !== 'loading');
+const err = await t.page.evaluate(() => { const s = window.__SKY_GAME__.scene.getScene('HallOfFame'); return { state: s.rankState, texts: s.pages.rank.list.map((o) => o.text) }; });
+t.check('API down: the rank tab says it cannot load', err.state === 'error' && err.texts.includes('랭킹을 불러올 수 없습니다'), err);
 await t.page.keyboard.press('Escape');
 await t.page.waitForFunction(() => window.__SKY_GAME__.scene.isActive('Title'));
 await t.sleep(150);

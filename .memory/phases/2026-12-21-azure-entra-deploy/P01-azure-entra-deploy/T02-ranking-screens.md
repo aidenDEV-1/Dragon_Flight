@@ -1,6 +1,6 @@
 # Task: T02 게임오버 점수 전송 + 명예의 전당 사내 순위
 
-## Status: pending
+## Status: done
 
 ## Goal
 - **게임오버**: 판이 끝나면 게임오버 화면이 점수를 서버로 한 번 보낸다. 성공하면 "사내 순위 N위"를 보여 준다.
@@ -179,7 +179,11 @@ Task: T02-ranking-screens
 - e2e hof: mocked API (ok and 500)
 ```
 
+## 실행 중 바뀐 점
+- 날짜 표시에만 쓰던 `pad2` 헬퍼를 지웠다(새 순위 화면은 날짜를 안 보여 줘 미사용 변수 오류).
+- 전체 e2e에서 dash "no dash during cooldown", effects "dragon: animated…"(애니메이션 프레임 타이밍)가 한 번씩 실패했다. 변경 전 2회, 변경 후 단독 3회 연속 통과해 시점 의존 무작위 실패로 판단했다.
+
 ## Progress
-- [ ] 구현 완료
-- [ ] 검증 통과
+- [x] 구현 완료
+- [x] 검증 통과
 - commit: pending

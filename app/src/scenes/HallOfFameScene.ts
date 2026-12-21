@@ -6,6 +6,8 @@ import { SceneKeys, TextureKeys } from '../config/keys';
 import { RENDER_SCALE } from '../logic/artScale';
 import { formatClock } from '../logic/format';
 import { type CounterKey, loadHallOfFame } from '../logic/hallOfFame';
+import type { LeaderboardResponse } from '@shared/types';
+import { fetchLeaderboard, RANKING_ROWS, shortName } from '../logic/rankingApi';
 
 export type HofTab = 'rank' | 'records';
 
@@ -22,6 +24,7 @@ export const HOF_LAYOUT = {
   tabW: 90,
   tabH: 30,
   backY: 722,
+  meY: 645, // '내 순위' line between the 7th row (ends 630) and the tabs (top 661)
 } as const;
 
 /** record rows top to bottom (the sheet's icons): label from the design, value source */
@@ -36,7 +39,6 @@ export const HOF_RECORD_ROWS: { label: string; key: CounterKey | 'shopBuys' }[] 
 
 const GOLD = '#f3d38b';
 const DIM = '#9aa3c0';
-const pad2 = (n: number) => String(n).padStart(2, '0');
 
 export class HallOfFameScene extends Phaser.Scene {
   tab: HofTab = 'rank';
@@ -44,6 +46,10 @@ export class HallOfFameScene extends Phaser.Scene {
   private pages = {} as Record<HofTab, Phaser.GameObjects.Container>;
   private tabs = {} as Record<HofTab, { box: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }>;
   hovers = {} as Record<HofTab | 'back', Hover>;
+  /** e2e: the company ranking request */
+  rankState: 'loading' | 'ready' | 'error' = 'loading';
+  private visit = 0;
+  private textStyle!: (x: number, y: number, value: string, size: number, color: string, bold?: boolean) => Phaser.GameObjects.Text;
 
   constructor() {
     super(SceneKeys.HallOfFame);
@@ -51,6 +57,8 @@ export class HallOfFameScene extends Phaser.Scene {
 
   create(data?: { tab?: HofTab }): void {
     useHdCamera(this);
+    this.rankState = 'loading';
+    const visit = ++this.visit;
     this.hovers = {} as Record<HofTab | 'back', Hover>; // the last visit's objects are destroyed
     const hof = loadHallOfFame();
     const L = HOF_LAYOUT;
@@ -59,24 +67,17 @@ export class HallOfFameScene extends Phaser.Scene {
         fontFamily: FONT_FAMILY, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal',
         stroke: '#1a0608', strokeThickness: 3,
       }).setOrigin(0.5);
+    this.textStyle = text;
 
     this.bg = this.add.image(0, 0, TextureKeys.ScreenHofRank).setOrigin(0).setScale(1 / RENDER_SCALE).setDepth(-1);
     text(GAME_WIDTH / 2, L.titleY, HOF_FONT_TEXT, 28, GOLD, true).setFontFamily(HOF_FONT_FAMILY).setFontStyle('800');
 
-    // rank page: 7 rows, empty ones show a dash
+    // rank page: the company top 7 from the API (filled when it answers)
     const rank = this.add.container();
-    L.rankRowsY.forEach((y, i) => {
-      const r = hof.ranks[i];
-      if (!r) {
-        rank.add(text(L.midLeftX, y, '—', 16, DIM).setOrigin(0, 0.5));
-        return;
-      }
-      const d = new Date(r.atMs);
-      rank.add([
-        text(L.midLeftX, y, `${r.score}점`, 17, GOLD, true).setOrigin(0, 0.5),
-        text(L.midRightX, y, `처치 ${r.kills} · ${formatClock(r.survivalMs)}`, 12, '#c9d1e8').setOrigin(1, 0.5),
-        text(L.valueX, y, `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}`, 13, r.cleared ? GOLD : '#c9d1e8', r.cleared),
-      ]);
+    rank.add(text(L.midLeftX, L.rankRowsY[0], '불러오는 중…', 15, DIM).setOrigin(0, 0.5));
+    void fetchLeaderboard().then((board) => {
+      if (visit !== this.visit || !rank.scene) return; // left the screen (or came back: a newer visit owns it)
+      this.fillRanking(rank, board);
     });
 
     // records page: label in the middle box, value in the right box
@@ -108,6 +109,35 @@ export class HallOfFameScene extends Phaser.Scene {
     this.input.keyboard!.once('keydown-ESC', () => this.scene.start(SceneKeys.Title));
 
     this.showTab(data?.tab ?? 'rank');
+  }
+
+  /** 7 rows: "rank  name" in the middle box, the score in the right box; my row highlighted; '내 순위' under them */
+  private fillRanking(rank: Phaser.GameObjects.Container, board: LeaderboardResponse | null): void {
+    const L = HOF_LAYOUT;
+    const text = this.textStyle;
+    rank.removeAll(true);
+    if (!board) {
+      this.rankState = 'error';
+      rank.add(text(L.midLeftX, L.rankRowsY[0], '랭킹을 불러올 수 없습니다', 15, DIM).setOrigin(0, 0.5));
+      return;
+    }
+    this.rankState = 'ready';
+    const ME = '#8fe3ff';
+    L.rankRowsY.slice(0, RANKING_ROWS).forEach((y, i) => {
+      const e = board.top[i];
+      if (!e) {
+        rank.add(text(L.midLeftX, y, '—', 16, DIM).setOrigin(0, 0.5));
+        return;
+      }
+      const mine = board.me !== null && board.me.rank === e.rank && board.me.name === e.name;
+      rank.add([
+        text(L.midLeftX, y, `${e.rank}  ${shortName(e.name)}`, 17, mine ? ME : GOLD, true).setOrigin(0, 0.5),
+        text(L.midRightX, y, formatClock(e.survivalMs), 12, '#c9d1e8').setOrigin(1, 0.5),
+        text(L.valueX, y, `${e.score}`, 13, mine ? ME : GOLD, true),
+      ]);
+    });
+    const me = board.me;
+    rank.add(text(GAME_WIDTH / 2, L.meY, me ? `내 순위 ${me.rank}위 · ${me.score}점` : '아직 내 기록이 없습니다', 13, me ? ME : DIM, me !== null));
   }
 
   /** swaps the background sheet and the text page; the active tab is filled gold */
