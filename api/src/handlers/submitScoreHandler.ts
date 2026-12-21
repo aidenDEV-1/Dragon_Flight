@@ -23,8 +23,12 @@ export function createSubmitScoreHandler(
     if (!isValidGameResult(body)) return errorResponse(400, 'INVALID_RESULT');
 
     try {
-      // Only kills/survivalMs are forwarded; any name/id in the body is ignored.
-      const result = await submitScore(getRepo(), user, { kills: body.kills, survivalMs: body.survivalMs }, now());
+      // Only the game numbers are forwarded; any name/id in the body is ignored.
+      const result = await submitScore(
+        getRepo(), user,
+        { kills: body.kills, survivalMs: body.survivalMs, ...(body.bossScore !== undefined ? { bossScore: body.bossScore } : {}) },
+        now(),
+      );
       context.log(`score submitted oid=${user.oid} score=${result.score}`);
       return json(200, result);
     } catch (err) {

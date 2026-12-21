@@ -70,6 +70,13 @@ describe('submitScore handler', () => {
     expectNoStore(res);
   });
 
+  it('counts the boss score sent by the game', async () => {
+    const { submit } = setup();
+    const res = await submit(post('{"kills":3,"survivalMs":12500,"bossScore":5000}', { 'x-ms-client-principal': principal('a', 'A') }), ctx());
+    expect(res.status).toBe(200);
+    expect((res.jsonBody as { score: number }).score).toBe(3 + 12 * 10 + 5000);
+  });
+
   it('ignores a name sent in the body', async () => {
     const { submit, repo } = setup();
     await submit(post('{"kills":1,"survivalMs":0,"name":"해커"}', { 'x-ms-client-principal': principal('a', '진짜') }), ctx());
